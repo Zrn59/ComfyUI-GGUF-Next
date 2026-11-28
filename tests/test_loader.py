@@ -231,3 +231,51 @@ def test_release_mmap_policy(_comfy, monkeypatch):
     assert pol(15 << 30, available_bytes=8 << 30)
     monkeypatch.setenv("GGUF_RELEASE_MMAP", "0")
     assert not pol(1 << 30, available_bytes=8 << 30)
+
+
+def test_release_mmap_policy_slow_disk(_comfy, monkeypatch):
+    # From a slow disk the model is copied whenever RAM + free swap can hold it (benchmark issue N3);
+    # an unknown disk type (fast_storage None) keeps the RAM-only rule.
+    nodes = importlib.import_module("gguf_next.nodes")
+    pol = nodes.release_mmap_policy
+    monkeypatch.delenv("GGUF_RELEASE_MMAP", raising=False)
+    monkeypatch.setattr(nodes, "storage_is_slow", lambda path: path == "/hdd/model.gguf")
+    big, ram = 13 << 30, 9 << 30
+    assert pol(big, available_bytes=ram, path="/hdd/model.gguf", swap_free_bytes=64 << 30)
+    assert not pol(big, available_bytes=ram, path="/hdd/model.gguf", swap_free_bytes=0)  # no room to copy: stay mmap'd
+    assert not pol(big, available_bytes=ram, path="/nvme/model.gguf", swap_free_bytes=64 << 30)
+    assert not pol(big, available_bytes=ram, path=None, swap_free_bytes=64 << 30)
+    monkeypatch.setenv("GGUF_RELEASE_MMAP", "0")
+    assert not pol(big, available_bytes=ram, path="/hdd/model.gguf", swap_free_bytes=64 << 30)
+
+
+def test_storage_is_slow_unknown_is_fast(_comfy):
+    nodes = importlib.import_module("gguf_next.nodes")
+    assert nodes.storage_is_slow(None) is False
+    assert nodes.storage_is_slow("/nonexistent/model.gguf") is False
+
+
+def test_tekken_tokenizer_has_special_token_count(loader, tmp_path):
+    # Mistral 3 / Ministral-3: ComfyUI >= 0.42 parses tekken itself and needs config.default_num_special_tokens
+    import json
+    from transformers.convert_slow_tokenizer import bytes_to_unicode
+    enc = bytes_to_unicode()
+    specials = ["<unk>", "<s>", "</s>"]
+    regular = ["".join(enc[b] for b in t.encode()) for t in ("a", "b", "ab", " c")]
+    w = gguf.GGUFWriter(str(tmp_path / "m3.gguf"), "mistral3")
+    w.add_string("tokenizer.ggml.model", "gpt2")
+    w.add_token_list(specials + regular)
+    w.add_token_types([3] * len(specials) + [1] * len(regular))
+    w.add_tensor("token_embd.weight", np.zeros((4, 4), dtype=np.float32))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+    blob = loader.gguf_tekken_tokenizer_loader(str(tmp_path / "m3.gguf"), (131072, 3072))
+    data = json.loads(bytes(blob.tolist()).decode("utf-8"))
+    assert data["config"]["default_num_special_tokens"] == len(specials)
+    try:
+        from comfy.text_encoders.bpe_tokenizer import from_tekken_json
+    except ImportError:
+        pytest.skip("ComfyUI without its own tekken parser")
+    from_tekken_json(bytes(blob.tolist()))

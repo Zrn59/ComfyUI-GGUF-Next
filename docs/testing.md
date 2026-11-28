@@ -33,7 +33,7 @@ CI (`.github/workflows/tests.yml`) гоняет ядра на Python 3.10 и 3.1
 
 Перед выпуском, на RTX 3050 Laptop, torch 2.11, ComfyUI 0.42.1:
 
-- Набор pytest зелёный на CPU и CUDA, с компиляцией и без, на `gguf` 0.13.0, 0.17.1, 0.19.0 и master. Позже бенчмарк показал, что на master `test_compile_path` падает на RTX 3050: в master добавлен F8_E4M3, который Triton не умеет компилировать под sm_86.
+- Набор pytest зелёный на CPU и CUDA, с компиляцией и без, на `gguf` 0.13.0, 0.17.1, 0.19.0 и master. Позже бенчмарк показал, что на master `test_compile_path` падает на RTX 3050: в master добавлен F8_E4M3, который Triton не умеет компилировать под sm_86. Исправлено в 0.1.1: F8_E4M3 больше не компилируется.
 - Anima Q4_K_M, полная генерация 512×512 в отдельных процессах, сравнение с city96/ComfyUI-GGUF: совпадение бит-в-бит для Unet Loader (GGUF), для Advanced с `dequant_dtype=target` / `patch_dtype=float32`, с LoRA. CLIPLoader (GGUF) даёт ту же картинку, что и штатный CLIPLoader.
 - `compile_dequant` на каждом квантованном тензоре файла Anima: ни разу не дальше от fp32, чем обычный путь. Картинка меняется в деталях, как и с TorchCompileModel ComfyUI на city96.
 - Сервер ComfyUI с паком в `custom_nodes`: узлы зарегистрированы в категории `bootleg`, воркфлоу через HTTP API отрабатывают, рядом с оригинальным ComfyUI-GGUF выводится предупреждение.
@@ -53,3 +53,7 @@ CI (`.github/workflows/tests.yml`) гоняет ядра на Python 3.10 и 3.1
 - Отчёт, код стенда, воркфлоу каждой задачи, логи и замеры: [Zrn59/ComfyUI-GGUF-Next-benchmark](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark).
 - Полный пакет со всеми картинками, латентами и видео: [Hugging Face](https://huggingface.co/datasets/Zrn59/ComfyUI-GGUF-Next-benchmark).
 - `bash verify/run_all.sh` в том репозитории пересчитывает все таблицы из сырых выходов, без GPU и без моделей.
+
+## Проверка 0.1.1
+
+На том же RTX 3050 Laptop: 25 тестов pytest проходят на CUDA с `GGUF_TEST_COMPILE=1` и ComfyUI 0.42.1, с `gguf` 0.13.0 (torch 2.9.1), 0.17.1, 0.19.0 и master (torch 2.12.1), и на CPU. Тесты загрузчика проходят и с текущей ComfyUI master. `comfy.storage.fast_storage()` определяет HDD на 5400 об/мин как медленный, а разделы NVMe на btrfs — как неизвестные. Оба исправления сначала проверены на реальных моделях в бенчмарке (наборы 17d/17e и 20f); код 0.1.1 на этих моделях заново не прогонялся.

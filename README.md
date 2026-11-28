@@ -27,11 +27,11 @@ GGUF loader nodes for ComfyUI. This is a fork of [city96/ComfyUI-GGUF](https://g
 | Storage types handled in torch | 15, of them 12 quantized | 35 (all ggml storage types), of them 26 quantized |
 | IQ1/IQ2/IQ3, TQ (Unsloth "UD" files) | numpy on the CPU, every layer, every step | torch, bit-exact with gguf-py |
 | Diffusion architectures | whitelist of 12 | whatever your ComfyUI detects |
-| Text encoders | T5, Llama, Qwen2.5-VL, Qwen3, Gemma 3 | + Gemma 2, Qwen2, Mistral 3 ([broken on ComfyUI ≥ 0.42](#known-problems)), Qwen3-VL incl. 32B, ComfyUI-layout GGUFs |
+| Text encoders | T5, Llama, Qwen2.5-VL, Qwen3, Gemma 3 | + Gemma 2, Qwen2, Mistral 3, Qwen3-VL incl. 32B, ComfyUI-layout GGUFs |
 | Quantized `scale_shift_table`, `modulation` | raw blocks copied into the weight | dequantized on load |
 | Conv1d, Conv3d, ConvTranspose, RMSNorm | not quantized | quantized |
 | Embedding lookup | whole table dequantized per call | only the looked-up rows |
-| Model bigger than free RAM | copied into RAM on first load, ends up in swap | stays memory-mapped, read from the file (slower from an HDD, see [known problems](#known-problems)) |
+| Model bigger than free RAM | copied into RAM on first load, ends up in swap | stays memory-mapped, read from the file; copied when ComfyUI detects a slow disk |
 | `convert.py` / `lcpp.patch` architectures | 11 | about 30 |
 
 On regular quants the output is the same as upstream, bit for bit. In the [benchmark](#benchmark) below that held in 268 of 269 pairs (the one other pair did not repeat on a rerun) and 91 of 91 in a second round, on 5 architectures, 2 versions of torch and of ComfyUI, 6 sets of launch flags, with LoRA and on the CPU. IQ1/IQ2/IQ3 files are the exception: they differ from upstream in the last bit, PSNR 20–40 dB, and neither is closer to the original. CLIPLoader (GGUF) gives the same image as the stock CLIPLoader.
@@ -66,7 +66,7 @@ An independent benchmark: every pack ran under the same conditions (a clean Comf
 | HunyuanVideo 1.5 480p, 4 steps | **310 s** | 380 s | 23% slower |
 | Flux schnell Q8_0 from a 5400 rpm HDD, cold | **294 s** | 598 s | 2× slower |
 
-The last three rows lose because of the memory-mapped weights: with few steps, re-reading them does not pay off, and from an HDD every step re-reads the part that did not fit in the page cache. See [known problems](#known-problems).
+The last three rows lose because of the memory-mapped weights: with few steps, re-reading them does not pay off, and from an HDD every step re-reads the part that did not fit in the page cache. The HDD case is fixed in 0.1.1, see [known problems](#known-problems).
 
 Dequantizing one tensor of 25–38 M elements to fp16 on the RTX 3050, median of 30 runs (3 for the numpy ones):
 
@@ -87,7 +87,7 @@ Each model was run from its official ComfyUI template, one server per model, col
 
 | Model (text encoder) | city96 | leejet | molbal | Nif00 | GGUF-Next |
 | --- | --- | --- | --- | --- | --- |
-| ERNIE-Image Turbo (Ministral-3 3B) | ❌ | ❌ | ❌ | ❌ | ❌ `KeyError`, [fix ready](#known-problems) |
+| ERNIE-Image Turbo (Ministral-3 3B) | ❌ | ❌ | ❌ | ❌ | ❌ in 0.1.0, [fixed in 0.1.1](#known-problems) |
 | NetaYume Lumina (Gemma 2 2B) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | NewBie Exp0.1 (Gemma 3 4B) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | HiDream-I1 Fast (Quadruple loader, Llama 3.1 8B) | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -171,19 +171,24 @@ The nodes are in the `bootleg` category, as in upstream:
 - Qwen2.5-VL and Qwen3-VL need their `mmproj-*.gguf` in the same folder. The loader matches it by file name without the quant suffix. A single `mmproj` in the folder is used only if its projector type fits the encoder.
 - `compile_dequant` (or `GGUF_COMPILE_DEQUANT=1`) compiles the dequant kernels with `torch.compile`. It needs `triton`. The first steps are slower while it compiles. fp16/bf16 values are rounded differently from the regular path; the compiled path is closer to fp32 on every tensor. On few-step models this changes small details of the image, as ComfyUI's own TorchCompileModel does ([comparison](docs/en/quants.md#compile_dequant)). It works together with the TorchCompileModel node.
 - LoRAs work with the stock LoRA loaders.
-- A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file. `GGUF_RELEASE_MMAP=1` always copies, as upstream does. `GGUF_RELEASE_MMAP=0` never copies. From an HDD copying is faster, see [known problems](#known-problems).
+- A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file. `GGUF_RELEASE_MMAP=1` always copies, as upstream does. `GGUF_RELEASE_MMAP=0` never copies. When ComfyUI detects a slow disk (an HDD), the model is copied if RAM and swap can hold it.
 
 Model list, quant types and speed: [docs/en/models.md](docs/en/models.md), [docs/en/quants.md](docs/en/quants.md).
 
 ## Known problems
 
-Found by the [benchmark](#benchmark) in v0.1.0:
+Found by the [benchmark](#benchmark) in v0.1.0.
 
-- **The Mistral 3 / Ministral-3 text encoder (ERNIE-Image) does not load** on ComfyUI 0.42 and newer: `KeyError: 'default_num_special_tokens'`. A two-line fix is written and checked in the benchmark, but not merged here yet.
-- **From a slow disk, a model bigger than free RAM is 2–3× slower than upstream.** The weights that do not fit in the page cache are re-read on every step: seconds from NVMe, minutes from an HDD (Flux Q8_0 598 s against 294 s, MiniMax H3 1066 s against 331 s). `GGUF_RELEASE_MMAP=1` copies the model into RAM, as upstream does. A fix that checks the disk with ComfyUI's `comfy.storage.fast_storage()` brings the HDD runs level with upstream in the benchmark; it is not merged yet.
-- **With few steps, a model kept in mmap can be slower** than copying it: Qwen-Image 20B with 8 steps (225 s against 193 s), HunyuanVideo 1.5 with 4 steps (380 s against 310 s).
+Fixed in 0.1.1:
+
+- **The Mistral 3 / Ministral-3 text encoder (ERNIE-Image) did not load** on ComfyUI 0.42 and newer: `KeyError: 'default_num_special_tokens'`.
+- **From a slow disk, a model bigger than free RAM was 2–3× slower than upstream**, because the weights that did not fit in the page cache were re-read on every step (Flux Q8_0 598 s against 294 s on an HDD). Now, when ComfyUI's `comfy.storage.fast_storage()` reports the disk as slow, the model is copied into RAM and swap as upstream does, if they can hold it. In the benchmark this brought the HDD runs level with upstream. ComfyUI cannot tell the disk type everywhere (on btrfs it reports "unknown"); there, set `GGUF_RELEASE_MMAP=1` for a model on a slow disk.
+- **`test_compile_path` failed on gguf master on RTX 30xx.** F8_E4M3 is a single cast with nothing to fuse, so it is no longer compiled.
+
+Still open:
+
+- **With few steps, a model kept in mmap can be slower** than copying it: Qwen-Image 20B with 8 steps (225 s against 193 s), HunyuanVideo 1.5 with 4 steps (380 s against 310 s). `GGUF_RELEASE_MMAP=1` copies it, as upstream does.
 - **On 4 GB, Ideogram 4 and Qwen-Image 2.1 run out of VRAM** while dequantizing the first step. Start ComfyUI with `--reserve-vram 1`.
-- **One pytest case fails on gguf master on RTX 30xx**: `test_compile_path` on F8_E4M3, which Triton cannot compile for sm_86. Plain F8_E4M3 dequantization is still bit for bit with gguf-py.
 
 ## What it does not do
 
@@ -199,7 +204,7 @@ More: [docs/en/README.md](docs/en/README.md). Suggestions: [Discussions](https:/
 
 | Check | Result |
 | --- | --- |
-| pytest: 22 cases for kernels, layers and the loader. CPU and CUDA, with and without `torch.compile`, gguf 0.13.0, 0.17.1, 0.19.0 and master | all pass on 0.13.0, 0.17.1 and 0.19.0; on master 21 of 22 on an RTX 3050 ([why](#known-problems)) |
+| pytest: 25 cases for kernels, layers and the loader. CPU and CUDA, with and without `torch.compile`, gguf 0.13.0, 0.17.1, 0.19.0 and master | all pass |
 | Every dequant kernel that gguf-py 0.19 has a reference for (24 types), synthetic data, fp32 output, CPU and CUDA. Q1_0 and Q8_K have their own tests | bit for bit |
 | Anima image against city96: Unet Loader (GGUF), the Advanced loader, with a LoRA, `GGUF_RELEASE_MMAP=0` and `1` | bit-identical |
 | Qwen2.5-VL-7B text encoding against city96 and leejet | bit-identical |

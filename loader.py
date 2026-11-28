@@ -530,6 +530,13 @@ def gguf_tekken_tokenizer_loader(path, temb_shape):
                 "token_str": tok.decode("utf-8", errors="replace") # ?
             })
 
+    # ComfyUI >= 0.42 parses tekken itself (comfy.text_encoders.bpe_tokenizer.from_tekken_json) and needs
+    # this key: vocab ranks start after the specials, which in Mistral's GGUFs are ids 0..N-1.
+    n_special = len(data["special_tokens"])
+    if [t["rank"] for t in data["special_tokens"]] != list(range(n_special)):
+        logging.warning("ComfyUI-GGUF: tekken special tokens are not ids 0..N-1, token ids may be off")
+    data["config"]["default_num_special_tokens"] = n_special
+
     logging.info(f"Created tekken tokenizer with vocab size of {len(data['vocab'])} (+{len(data['special_tokens'])})")
     del reader
     return torch.ByteTensor(list(json.dumps(data).encode('utf-8')))

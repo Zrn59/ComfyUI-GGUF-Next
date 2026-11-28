@@ -62,22 +62,51 @@ def update_folder_names_and_paths(key, targets=[]):
 update_folder_names_and_paths("unet_gguf", ["diffusion_models", "unet"])
 update_folder_names_and_paths("clip_gguf", ["text_encoders", "clip"])
 
-def release_mmap_policy(model_bytes, available_bytes=None):
+def storage_is_slow(path):
+    """True only when ComfyUI positively detects the file's disk as slow (comfy.storage.fast_storage is False).
+    Unknown (None, e.g. btrfs, or a ComfyUI without comfy.storage) counts as fast."""
+    if not path:
+        return False
+    try:
+        import comfy.storage
+        return comfy.storage.fast_storage(path) is False
+    except Exception:
+        return False
+
+def release_mmap_policy(model_bytes, available_bytes=None, path=None, swap_free_bytes=None):
     """Whether to copy the offloaded weights out of the file mmap on first load, as upstream does.
     For a model bigger than free RAM that copy can only land in swap, so it is skipped and the weights
-    are read from the file through the page cache instead. GGUF_RELEASE_MMAP=1 / 0 forces it either way."""
+    are read from the file through the page cache instead. From a slow disk (HDD) re-reading the file
+    on every step costs more than one copy into RAM and swap, so there the model is copied whenever
+    RAM and free swap can hold it. GGUF_RELEASE_MMAP=1 / 0 forces it either way."""
     env = os.environ.get("GGUF_RELEASE_MMAP", "auto").strip().lower()
     if env in ("1", "true", "yes", "on"):
         return True
     if env in ("0", "false", "no", "off"):
         return False
+    try:
+        import psutil
+    except Exception:
+        psutil = None
     if available_bytes is None:
+        if psutil is None:
+            return True
         try:
-            import psutil
             available_bytes = psutil.virtual_memory().available
         except Exception:
             return True
-    return model_bytes < available_bytes * 0.8
+    if model_bytes < available_bytes * 0.8:
+        return True
+    if storage_is_slow(path):
+        if swap_free_bytes is None:
+            try:
+                swap_free_bytes = psutil.swap_memory().free if psutil is not None else 0
+            except Exception:
+                swap_free_bytes = 0
+        if model_bytes < (available_bytes + swap_free_bytes) * 0.8:
+            logging.info("ComfyUI-GGUF: model file is on a slow disk, copying it to RAM instead of re-reading it on every step")
+            return True
+    return False
 
 class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     patch_on_device = False
@@ -137,7 +166,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     named_modules_to_munmap = {}
 
     def load(self, *args, force_patch_weights=False, **kwargs):
-        if not self.mmap_released and not release_mmap_policy(self.model_size()):
+        if not self.mmap_released and not release_mmap_policy(self.model_size(), path=getattr(self, "gguf_path", None)):
             logging.info(f"ComfyUI-GGUF: model ({self.model_size() / 2**30:.1f} GiB) is larger than free RAM, keeping it memory-mapped instead of copying it to RAM")
             self.mmap_released = True # nothing to release, weights stay file-backed
         if not self.mmap_released:
@@ -178,6 +207,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         # GGUF specific clone values below
         n.patch_on_device = getattr(self, "patch_on_device", False)
         n.mmap_released = getattr(self, "mmap_released", False)
+        n.gguf_path = getattr(self, "gguf_path", None)
         if src_cls != GGUFModelPatcher:
             n.size = 0 # force recalc
         return n
@@ -236,6 +266,7 @@ class UnetLoaderGGUF:
                     unet_path, extra.get("arch_str")))
         model = GGUFModelPatcher.clone(model)
         model.patch_on_device = patch_on_device
+        model.gguf_path = unet_path
         return (model,)
 
 class UnetLoaderGGUFAdvanced(UnetLoaderGGUF):

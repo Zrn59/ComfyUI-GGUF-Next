@@ -43,6 +43,9 @@ _COMPILE = {"enabled": os.environ.get("GGUF_COMPILE_DEQUANT", "0").lower() in ("
 _compiled_fns = {}
 _compile_failed = set()
 _compile_warm = set()
+# Kernels with nothing to fuse stay eager. F8_E4M3 is a single dtype cast, and Triton can't
+# compile fp8e4nv below sm_89 (RTX 30xx), so compiling it only fails there.
+_NO_COMPILE = {_qt("F8_E4M3")} - {None}
 
 def set_compile_dequant(enabled):
     enabled = bool(enabled)
@@ -60,7 +63,7 @@ _maybe_mark_dynamic = getattr(getattr(torch, "_dynamo", None), "maybe_mark_dynam
 
 def _get_block_fn(qtype):
     fn = dequantize_functions[qtype]
-    if not _COMPILE["enabled"] or qtype in _compile_failed:
+    if not _COMPILE["enabled"] or qtype in _compile_failed or qtype in _NO_COMPILE:
         return fn
     cfn = _compiled_fns.get(qtype)
     if cfn is None:

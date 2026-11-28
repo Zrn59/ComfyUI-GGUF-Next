@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## Next 0.1.1
 
+Fixes for the problems the [benchmark](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) found in 0.1.0.
+
+- The Mistral 3 / Ministral-3 text encoder (ERNIE-Image) loads again on ComfyUI 0.42 and newer. The tekken tokenizer rebuilt from GGUF metadata now sets `default_num_special_tokens`, which ComfyUI's own tekken parser requires (`KeyError: 'default_num_special_tokens'`).
+- A model bigger than free RAM on a slow disk is copied into RAM and swap, as upstream does, when `comfy.storage.fast_storage()` reports the disk as slow and RAM plus free swap can hold the model. Re-reading the mmap from an HDD on every step made such models 2–3× slower than upstream. An unknown disk type (for example btrfs) keeps the RAM-only rule; `GGUF_RELEASE_MMAP=1` / `0` still forces either way. Applies to Unet Loader (GGUF).
+- `compile_dequant` no longer compiles F8_E4M3: it is a single cast, and Triton cannot compile fp8e4nv on RTX 30xx, which failed `test_compile_path` on gguf master.
+- Tests for the slow-disk policy and the tekken fix (25 cases).
+- README: results of the benchmark and the problems it found.
 - `tests/test_dequant.py` compares the kernels with the gguf-py reference exactly instead of within a 1e-5 tolerance. Passes on CUDA with gguf 0.13.0 and 0.19.0.
 - README and docs say precisely what is checked: 24 types against the gguf-py 0.19 reference, 26 quantized types out of 35 storage types, and bit-identical output in the comparisons that were actually run (Anima, Qwen2.5-VL-7B).
 
