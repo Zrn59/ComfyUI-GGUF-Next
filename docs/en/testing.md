@@ -33,7 +33,7 @@ CI (`.github/workflows/tests.yml`) runs the kernels on Python 3.10 and 3.12 with
 
 Before the release, on an RTX 3050 Laptop, torch 2.11, ComfyUI 0.42.1:
 
-- The pytest suite is green on CPU and CUDA, with and without compile, on `gguf` 0.13.0, 0.17.1, 0.19.0 and master.
+- The pytest suite is green on CPU and CUDA, with and without compile, on `gguf` 0.13.0, 0.17.1, 0.19.0 and master. The later benchmark found that on master `test_compile_path` fails on an RTX 3050: master added F8_E4M3, which Triton cannot compile for sm_86.
 - Anima Q4_K_M, full 512×512 generation in separate processes, compared with city96/ComfyUI-GGUF: bit-identical for Unet Loader (GGUF), for Advanced with `dequant_dtype=target` / `patch_dtype=float32`, and with a LoRA. CLIPLoader (GGUF) gives the same image as the stock CLIPLoader.
 - `compile_dequant` on every quantized tensor of the Anima file: never further from fp32 than the regular path. The image changes in details, as with ComfyUI's TorchCompileModel on city96.
 - A ComfyUI server with the pack in `custom_nodes`: the nodes register in the `bootleg` category, workflows run over the HTTP API, and a warning is printed next to the original ComfyUI-GGUF.
@@ -45,3 +45,11 @@ Before the release, on an RTX 3050 Laptop, torch 2.11, ComfyUI 0.42.1:
 ## Exact reference check
 
 The 0.1.0 runs compared the kernels with the gguf-py reference within a 1e-5 tolerance. On 2026-11-25 the check was made exact. It passes on CUDA with `gguf` 0.13.0 and 0.19.0. It has not been re-run against master gguf-py yet, which is the only place Q1_0, Q2_0 and F8_E4M3 have a reference.
+
+## Benchmark
+
+After the release, 2481 jobs were run on the same laptop (RTX 3050 4 GB, 15 GB RAM, NVMe and a 5400 rpm HDD): 22 diffusion models, 10 text-encoder families, GGUF-Next v0.1.0 (`29360ec`) against city96 and nine other packs, 25–28 November 2026, every pack under the same conditions. The goal was to find what GGUF-Next lacks and what to work on next, not to rank the packs. The summary and the problems it found are in the [README](../../README.md#benchmark).
+
+- Report, harness, the workflow of every job, logs and timings: [Zrn59/ComfyUI-GGUF-Next-benchmark](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark).
+- Full package with every image, latent and video: [Hugging Face](https://huggingface.co/datasets/Zrn59/ComfyUI-GGUF-Next-benchmark).
+- `bash verify/run_all.sh` in that repository recomputes every table from the raw outputs, with no GPU and no models.

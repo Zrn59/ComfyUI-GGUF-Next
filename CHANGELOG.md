@@ -28,7 +28,7 @@
 ### Nodes (`nodes.py`)
 - `compile_dequant` option on the advanced UNet loader.
 - A startup warning when another GGUF node pack with the same node IDs is installed.
-- A model bigger than free RAM is no longer copied out of the file mmap on first load (upstream does this for every model). The copy could only go to swap: LTX-2.5 Q4_K_M (15.7 GB) on 15 GB RAM takes 114–129 s per step instead of 547–580 s, with the same 2.3 GB in VRAM. `GGUF_RELEASE_MMAP=1` / `0` forces either behaviour. Output is unchanged.
+- A model bigger than free RAM is no longer copied out of the file mmap on first load (upstream does this for every model). The copy could only go to swap: LTX-2.5 Q4_K_M (15.7 GB) on 15 GB RAM takes 114–129 s for the whole 8-step sampling instead of 547–580 s, with the same 2.3 GB in VRAM (the benchmark measured 129–229 s against 435–482 s). `GGUF_RELEASE_MMAP=1` / `0` forces either behaviour. Output is unchanged.
 
 ### Loading (`loader.py`)
 - Any diffusion `general.architecture` is accepted, with a warning when it's unknown, and ComfyUI's model detection decides. Text encoder GGUFs loaded in the UNet loader now get a clear error message.

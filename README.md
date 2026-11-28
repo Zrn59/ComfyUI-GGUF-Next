@@ -27,35 +27,100 @@ GGUF loader nodes for ComfyUI. This is a fork of [city96/ComfyUI-GGUF](https://g
 | Storage types handled in torch | 15, of them 12 quantized | 35 (all ggml storage types), of them 26 quantized |
 | IQ1/IQ2/IQ3, TQ (Unsloth "UD" files) | numpy on the CPU, every layer, every step | torch, bit-exact with gguf-py |
 | Diffusion architectures | whitelist of 12 | whatever your ComfyUI detects |
-| Text encoders | T5, Llama, Qwen2.5-VL, Qwen3, Gemma 3 | + Gemma 2, Qwen2, Mistral 3, Qwen3-VL incl. 32B, ComfyUI-layout GGUFs |
+| Text encoders | T5, Llama, Qwen2.5-VL, Qwen3, Gemma 3 | + Gemma 2, Qwen2, Mistral 3 ([broken on ComfyUI ≥ 0.42](#known-problems)), Qwen3-VL incl. 32B, ComfyUI-layout GGUFs |
 | Quantized `scale_shift_table`, `modulation` | raw blocks copied into the weight | dequantized on load |
 | Conv1d, Conv3d, ConvTranspose, RMSNorm | not quantized | quantized |
 | Embedding lookup | whole table dequantized per call | only the looked-up rows |
-| Model bigger than free RAM | copied into RAM on first load, ends up in swap | stays memory-mapped, read from the file |
+| Model bigger than free RAM | copied into RAM on first load, ends up in swap | stays memory-mapped, read from the file (slower from an HDD, see [known problems](#known-problems)) |
 | `convert.py` / `lcpp.patch` architectures | 11 | about 30 |
 
-In the comparisons with upstream the output is the same bit for bit: the Anima image, with and without a LoRA, and the Qwen2.5-VL-7B text encoding. CLIPLoader (GGUF) gives the same image as the stock CLIPLoader.
+On regular quants the output is the same as upstream, bit for bit. In the [benchmark](#benchmark) below that held in 268 of 269 pairs (the one other pair did not repeat on a rerun) and 91 of 91 in a second round, on 5 architectures, 2 versions of torch and of ComfyUI, 6 sets of launch flags, with LoRA and on the CPU. IQ1/IQ2/IQ3 files are the exception: they differ from upstream in the last bit, PSNR 20–40 dB, and neither is closer to the original. CLIPLoader (GGUF) gives the same image as the stock CLIPLoader.
 
-## Checked on real files
+## Benchmark
 
-Each file was loaded with six GGUF packs on the same ComfyUI: RTX 3050 Laptop 4 GB, 15 GB RAM.
+An independent benchmark: every pack ran under the same conditions (a clean ComfyUI per pack, the same workflows, models, seeds and launch flags), and every job can be reproduced from the published data. Its main goal was not to find out which pack is best, but to find where GGUF-Next falls short and what to work on next.
+
+41 suites, 2481 jobs, 119 model files (22 diffusion models, 10 text-encoder families), GGUF-Next against city96 and nine other packs. RTX 3050 Laptop **4 GB**, **15 GB RAM**, NVMe and a 5400 rpm HDD, Linux, ComfyUI 0.42.1 and 0.46.0, 25–28 November 2026. GGUF-Next v0.1.0 (tested at `29360ec`, which adds only tests and docs), city96 `6ea2651`.
+
+- Report, harness, the workflow of every job, logs and timings: [Zrn59/ComfyUI-GGUF-Next-benchmark](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark).
+- Full package with every image, latent and video (6.7 GB): [Hugging Face](https://huggingface.co/datasets/Zrn59/ComfyUI-GGUF-Next-benchmark).
+- `bash verify/run_all.sh` recomputes every table from the raw outputs, with no GPU and no models, in about 1.5 minutes.
+
+### Speed
+
+| Scenario | city96 | GGUF-Next | |
+| --- | --- | --- | --- |
+| Anima Q4_K_M 512², s/step | 0.683 | **0.617** | 11% faster |
+| Anima Q4_K_M 1024², s/step | 1.750 | **1.691** | 3.5% faster |
+| Z-Image, Flux Q4, Wan 2.2 5B, model fits in RAM | | | level (±1%) |
+| Anima IQ3_XXS (synthetic), s/step | 49.7 | **2.03** | 24× |
+| Anima TQ1_0 / TQ2_0 (synthetic), s/step | 13.8 / 10.4–11.1 | **1.88 / 1.59** | 6.5–7.3× |
+| Qwen3-4B UD-IQ1_S text encoder, s | 43.8 | **10.8** | 4× |
+| LTX-2.5 22B Q4_K_M (15.7 GB file, 15 GB RAM), whole 8-step sampling | 435–482 s | **129–229 s** | 2–3.7× |
+| LTX-2.5 full two-stage template, 1280×704×97 | 960 s | **339 s** | 2.8× |
+| Wan 2.2 14B, two 7.2 GB models | 299 s | **257 s** | 14% less time |
+| Six model switches in one server | 707 s | **495 s** | 30% less time |
+| Flux schnell Q8_0, 8 GB RAM, no swap | ❌ killed by the OOM killer | **65 s** | |
+| Flux schnell Q8_0, 8 GB RAM with swap | 609 s | **303 s** | 2× |
+| Qwen-Image 20B Q3_K_M, 1328², 8 steps | **193 s** | 225 s | 16% slower |
+| HunyuanVideo 1.5 480p, 4 steps | **310 s** | 380 s | 23% slower |
+| Flux schnell Q8_0 from a 5400 rpm HDD, cold | **294 s** | 598 s | 2× slower |
+
+The last three rows lose because of the memory-mapped weights: with few steps, re-reading them does not pay off, and from an HDD every step re-reads the part that did not fit in the page cache. See [known problems](#known-problems).
+
+Dequantizing one tensor of 25–38 M elements to fp16 on the RTX 3050, median of 30 runs (3 for the numpy ones):
+
+| Type | city96 | GGUF-Next | GGUF-Next + `compile_dequant` |
+| --- | --- | --- | --- |
+| Q4_K | 4.37 ms | 3.90 ms | 1.10 ms |
+| Q6_K | 5.91 ms | 5.21 ms | 2.08 ms |
+| IQ4_XS | 6.29 ms | 5.78 ms | 0.60 ms |
+| IQ3_XXS | 888 ms (numpy) | 10.5 ms | 3.09 ms |
+| IQ2_XXS | 505 ms (numpy) | 14.1 ms | 1.72 ms |
+| IQ1_S | 426 ms (numpy) | 11.4 ms | 0.39 ms |
+
+Every kernel of every pack, the compiled ones included, is bit for bit with gguf-py in fp32. `compile_dequant` speeds up the kernels but not a whole Anima step (1.679–1.691 s against 1.690 s), because the step is bound by matmuls. Peak VRAM is the same as city96 (at most 2970 MiB on Anima).
+
+### New models from official templates
+
+Each model was run from its official ComfyUI template, one server per model, cold page cache.
+
+| Model (text encoder) | city96 | leejet | molbal | Nif00 | GGUF-Next |
+| --- | --- | --- | --- | --- | --- |
+| ERNIE-Image Turbo (Ministral-3 3B) | ❌ | ❌ | ❌ | ❌ | ❌ `KeyError`, [fix ready](#known-problems) |
+| NetaYume Lumina (Gemma 2 2B) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| NewBie Exp0.1 (Gemma 3 4B) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| HiDream-I1 Fast (Quadruple loader, Llama 3.1 8B) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| SD3.5 Medium, SD3.5 Large Turbo (Triple loader) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Chroma1-HD, FLUX.1 dev | ✅ | ✅ | ✅ | ✅ | ✅ |
+| FLUX.2 klein 4B (sd.cpp, Qwen3-4B) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| FLUX.3 klein (Qwen3-VL-4B) | ❌ | ❌ | ✅ | ❌ | ✅ |
+| Krea 2 Turbo (Qwen3-VL) | ❌ | ❌ | ✅ | ✅ | ✅ |
+| Ideogram 4 (sd.cpp, Qwen3-VL-8B) | ❌ | ❌ | ✅ | ✅ | ⚠️ needs `--reserve-vram 1` |
+| Qwen-Image 2.1 Turbo | ❌ | ❌ | ⚠️ | ✅ | ⚠️ needs `--reserve-vram 1` |
+| Qwen-Image 2.1 (sd.cpp) | ❌ | ❌ | ❌ | ❌ | ⚠️ needs `--reserve-vram 1` |
+| Qwen-Image Q3_K_M + Lightning | ✅ | ✅ | ✅ | ✅ | ✅ |
+| HunyuanVideo 1.5 480p | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+Wherever both ran, GGUF-Next and city96 gave the same image bit for bit. NewBie is the exception: its stock path differs from run to run in every pack.
+
+### Real files from the release
+
+The six files from the release notes, in six packs. leejet is [leejet/ComfyUI-GGUF](https://github.com/leejet/ComfyUI-GGUF), Nif00 is [Nif00/ComfyUI-GGUF](https://github.com/Nif00/ComfyUI-GGUF), molbal is [molbal/ComfyUI-GGUF](https://github.com/molbal/ComfyUI-GGUF) at `3ae2b68`, ChrisColeTech is [ChrisColeTech/ComfyUI-GGUF-Loader](https://github.com/ChrisColeTech/ComfyUI-GGUF-Loader) at `109a281`.
 
 | File | city96 | leejet | Nif00 | molbal | ChrisColeTech | GGUF-Next |
 | --- | --- | --- | --- | --- | --- | --- |
-| Anima turbo Q4_K_M | ✅ | ✅ | ✅ | ✅ image differs from city96 | ✅ bit-identical to city96 | ✅ full generation, bit-identical to city96 |
+| Anima turbo Q4_K_M | ✅ | ✅ | ✅ image differs from city96 | ✅ image differs from city96 | ✅ bit-identical to city96 | ✅ bit-identical to city96 |
 | LTX-2.5 Distilled Q4_K_M | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ full generation |
 | MiniMax H3 Q4_K (sd.cpp, no metadata) | ❌ unknown architecture | ✅ | ❌ unknown architecture | ✅ | ✅ | ✅ full generation |
-| Qwen2.5-VL-7B Q4_K_M | ✅ | ✅ | ✅ | ✅ bit-identical to city96 | ❌ CUDA OOM | ✅ encoding bit-identical to city96 |
-| Gemma 4 12B Q5_K_M (LTX-2.5 encoder) | ❌ `gemma4` rejected | ❌ `gemma4` rejected | ❌ `KeyError` | ✅ same encoding as GGUF-Next | ❌ I16 not supported | ✅ |
-| Qwen3-VL-32B UD-Q2_K_XL (MiniMax H3 encoder) | ❌ `TypeError` | ❌ wrong keys | ❌ CUDA OOM | ❌ CUDA OOM | ❌ wrong layer sizes | ✅ |
+| Qwen2.5-VL-7B Q4_K_M | ✅ | ✅ bit-identical | ✅ differs slightly | ✅ bit-identical | ✅ bit-identical | ✅ bit-identical |
+| Gemma 4 12B Q5_K_M (LTX-2.5 encoder) | ❌ `gemma4` rejected | ❌ `gemma4` rejected | ❌ `KeyError` | ✅ | ❌ I16 not supported | ✅ |
+| Qwen3-VL-32B UD-Q2_K_XL (MiniMax H3 encoder) | ❌ `TypeError` | ❌ wrong keys | ✅ 50 s, 3.0 GB VRAM | ✅ 101 s, 2.7 GB VRAM | ❌ wrong layer sizes | ✅ **20 s, 1.8 GB VRAM** |
 
-leejet is [leejet/ComfyUI-GGUF](https://github.com/leejet/ComfyUI-GGUF), Nif00 is [Nif00/ComfyUI-GGUF](https://github.com/Nif00/ComfyUI-GGUF), molbal is [molbal/ComfyUI-GGUF](https://github.com/molbal/ComfyUI-GGUF) at `3ae2b68`, ChrisColeTech is [ChrisColeTech/ComfyUI-GGUF-Loader](https://github.com/ChrisColeTech/ComfyUI-GGUF-Loader) at `109a281`.
+- molbal and Nif00 differ from city96 on most images. The difference comes from their DynamicVRAM path, not from molbal's Triton backend: with that backend turned off the image is the same. Nif00 matches city96 with `--disable-dynamic-vram`.
+- ChrisColeTech needs OpenCV and torchaudio, which neither its `requirements.txt` nor ComfyUI installs, and its `requirements.txt` cannot be satisfied as written. Both were installed by hand for the test.
 
-- CUDA OOM means the encoder did not fit on this 4 GB card. GGUF-Next encodes the same files on it.
-- molbal's Anima image differs from city96 with a PSNR of 25.9 dB. With its Triton backend turned off the image is the same, so the difference comes from elsewhere. On a 6-step turbo model small rounding differences already show up this much.
-- ChrisColeTech imports OpenCV at startup, and neither its `requirements.txt` nor ComfyUI installs it. Without it the whole pack fails to load. It was installed for this test.
-
-Only GGUF-Next and molbal load the Gemma 4 encoder of LTX-2.5, and only GGUF-Next runs the Qwen3-VL-32B encoder of MiniMax H3 on 4 GB. In GGUF-Next both models run end to end:
+Only GGUF-Next and molbal load the Gemma 4 encoder of LTX-2.5. In GGUF-Next, LTX-2.5 and MiniMax H3 run end to end from GGUF files only:
 
 <p align="center">
   <img src="docs/ltx25.webp" alt="LTX-2.5 video made from GGUF files" width="720"><br>
@@ -106,24 +171,19 @@ The nodes are in the `bootleg` category, as in upstream:
 - Qwen2.5-VL and Qwen3-VL need their `mmproj-*.gguf` in the same folder. The loader matches it by file name without the quant suffix. A single `mmproj` in the folder is used only if its projector type fits the encoder.
 - `compile_dequant` (or `GGUF_COMPILE_DEQUANT=1`) compiles the dequant kernels with `torch.compile`. It needs `triton`. The first steps are slower while it compiles. fp16/bf16 values are rounded differently from the regular path; the compiled path is closer to fp32 on every tensor. On few-step models this changes small details of the image, as ComfyUI's own TorchCompileModel does ([comparison](docs/en/quants.md#compile_dequant)). It works together with the TorchCompileModel node.
 - LoRAs work with the stock LoRA loaders.
-- A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file. `GGUF_RELEASE_MMAP=1` always copies, as upstream does. `GGUF_RELEASE_MMAP=0` never copies.
+- A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file. `GGUF_RELEASE_MMAP=1` always copies, as upstream does. `GGUF_RELEASE_MMAP=0` never copies. From an HDD copying is faster, see [known problems](#known-problems).
 
 Model list, quant types and speed: [docs/en/models.md](docs/en/models.md), [docs/en/quants.md](docs/en/quants.md).
 
-## Speed
+## Known problems
 
-RTX 3050 Laptop, 4 GB. One 3072×12288 weight to fp16:
+Found by the [benchmark](#benchmark) in v0.1.0:
 
-| Type | upstream | Next | Next + `compile_dequant` |
-| --- | --- | --- | --- |
-| Q4_K | 4.5 ms | 4.5 ms | 0.8 ms |
-| Q6_K | 6.3 ms | 6.3 ms | 2.8 ms |
-| IQ2_XS | 638 ms | 21.7 ms | 0.6 ms |
-| IQ3_XXS | 735 ms | 11.6 ms | 1.0 ms |
-
-A full Anima 2B Q4_K_M step at a 64×64 latent takes 639 ms instead of 724 ms. Peak VRAM is not higher.
-
-LTX-2.5 Q4_K_M is a 15.7 GB file, on a machine with 15 GB RAM, in ComfyUI's automatic memory mode, at 640×352 and 97 frames. Both packs put the same 2.3 GB of weights in VRAM and stream the rest. A step takes 547–580 s with upstream, which copies the weights into RAM and so into swap, and 114–129 s with GGUF-Next, which reads them from the file. Two alternating runs each.
+- **The Mistral 3 / Ministral-3 text encoder (ERNIE-Image) does not load** on ComfyUI 0.42 and newer: `KeyError: 'default_num_special_tokens'`. A two-line fix is written and checked in the benchmark, but not merged here yet.
+- **From a slow disk, a model bigger than free RAM is 2–3× slower than upstream.** The weights that do not fit in the page cache are re-read on every step: seconds from NVMe, minutes from an HDD (Flux Q8_0 598 s against 294 s, MiniMax H3 1066 s against 331 s). `GGUF_RELEASE_MMAP=1` copies the model into RAM, as upstream does. A fix that checks the disk with ComfyUI's `comfy.storage.fast_storage()` brings the HDD runs level with upstream in the benchmark; it is not merged yet.
+- **With few steps, a model kept in mmap can be slower** than copying it: Qwen-Image 20B with 8 steps (225 s against 193 s), HunyuanVideo 1.5 with 4 steps (380 s against 310 s).
+- **On 4 GB, Ideogram 4 and Qwen-Image 2.1 run out of VRAM** while dequantizing the first step. Start ComfyUI with `--reserve-vram 1`.
+- **One pytest case fails on gguf master on RTX 30xx**: `test_compile_path` on F8_E4M3, which Triton cannot compile for sm_86. Plain F8_E4M3 dequantization is still bit for bit with gguf-py.
 
 ## What it does not do
 
@@ -139,12 +199,12 @@ More: [docs/en/README.md](docs/en/README.md). Suggestions: [Discussions](https:/
 
 | Check | Result |
 | --- | --- |
-| pytest: 22 cases for kernels, layers and the loader. CPU and CUDA, with and without `torch.compile`, gguf 0.13.0, 0.17.1, 0.19.0 and master | all pass |
+| pytest: 22 cases for kernels, layers and the loader. CPU and CUDA, with and without `torch.compile`, gguf 0.13.0, 0.17.1, 0.19.0 and master | all pass on 0.13.0, 0.17.1 and 0.19.0; on master 21 of 22 on an RTX 3050 ([why](#known-problems)) |
 | Every dequant kernel that gguf-py 0.19 has a reference for (24 types), synthetic data, fp32 output, CPU and CUDA. Q1_0 and Q8_K have their own tests | bit for bit |
 | Anima image against city96: Unet Loader (GGUF), the Advanced loader, with a LoRA, `GGUF_RELEASE_MMAP=0` and `1` | bit-identical |
 | Qwen2.5-VL-7B text encoding against city96 and leejet | bit-identical |
 | `compile_dequant` on every quantized tensor of the Anima file | never further from fp32 than the regular path |
-| Six real GGUF files in six packs | [table above](#checked-on-real-files) |
+| Benchmark: 2481 jobs, 22 diffusion models, 10 text-encoder families, 10 other packs | [results above](#benchmark), raw data on [GitHub](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) and [Hugging Face](https://huggingface.co/datasets/Zrn59/ComfyUI-GGUF-Next-benchmark) |
 | LTX-2.5 and MiniMax H3 text-to-video with sound, GGUF files only | videos above |
 | `pip install -r requirements.txt` in a ComfyUI venv | adds only `gguf` and `protobuf`, `pip check` is clean |
 
@@ -152,8 +212,8 @@ CI runs the pytest suite on every push. How to run it and the full list of check
 
 ## Authors
 
-- **[Zrn59](https://github.com/Zrn59)**, lead developer. Started the fork and decided what it had to do: which models, quant types and text encoders to support, which packs to compare against, what counts as done. Wrote code together with Claude, tested the changes on real models and found most of the bugs fixed here, reviewed every result and decided what went into the release.
-- **Claude** (Opus 5.5, Anthropic's AI agent, in Claude Code), co-developer. Wrote code together with Zrn59: the dequant kernels, the loader and layer changes, the tests and the docs. Ran the comparisons with the other packs and the benchmarks, and generated the example videos.
+- **[Zrn59](https://github.com/Zrn59)**, lead developer. Started the fork and decided what it had to do: which models, quant types and text encoders to support, which packs to compare against, what counts as done. Wrote code together with Claude, tested the changes on real models and found most of the bugs fixed here, reviewed every result and decided what went into the release. For the benchmark, set what to test (models, packs, scenarios), corrected how it was measured, and decided which runs to add next.
+- **Claude** (Opus 5.5, Anthropic's AI agent, in Claude Code), co-developer. Wrote code together with Zrn59: the dequant kernels, the loader and layer changes, the tests and the docs. Ran the first comparisons with the other packs and generated the example videos. In a separate session, wrote the benchmark harness and ran the benchmark for three days, watching the jobs, logs and results.
 
 Commits are authored by Zrn59, with Claude as co-author.
 
