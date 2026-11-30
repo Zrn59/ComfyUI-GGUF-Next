@@ -1,5 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: open architecture detection, more text encoders, comfy-layout passthrough
+import json
 import warnings
 import logging
 import torch
@@ -8,7 +9,7 @@ import re
 import os
 
 from .ops import GGMLTensor
-from .dequant import is_quantized, dequantize_tensor, TORCH_NATIVE_DTYPES, INTEGER_QTYPES
+from .dequant import is_quantized, dequantize_tensor, TORCH_NATIVE_DTYPES, INTEGER_QTYPES, INT8_CONVROT, INT4_CONVROT, INT1_CONVROT
 
 # Architectures we know load correctly. Diffusion models are detected by ComfyUI
 # itself from the tensor names, so unknown arch strings are accepted with a warning
@@ -99,6 +100,84 @@ def get_gguf_metadata(reader):
             continue
     return metadata
 
+COMFY_QUANT_PREFIX = "comfy.gguf.quant."
+RAW_BYTE_TENSOR_KEYS = ("tokenizer_json", "spiece_model", "tekken_model") # tokenizer blobs stored as I8
+
+def _plain(t):
+    return t.as_subclass(torch.Tensor) if isinstance(t, GGMLTensor) else t
+
+def apply_comfy_quant(reader, state_dict, tensors):
+    """
+    ComfyUI-native ConvRot weights inside a GGUF (molbal's "*_CR" and "U16G" files). For each
+    "comfy.gguf.quant.<tensor>" key the file holds the weight codes as I8 and the scales as a
+    separate "<tensor>_scale". They become one quantized tensor that carries its scales:
+      int8_tensorwise           Q8_CR      int8 [N, K], F32 scale per row
+      int4_cr (w4a4 / w4a8)     Q4_CR(_L)  signed int4 packed [N, K/2], F16 scale per row
+      int1_cr (w1a16)           Q1_CR_XL   sign bits packed [N, K/8], F16 scale per row and group
+    Other formats stop with a clear error instead of loading raw integers as weights.
+    """
+    names = {tensor.name: sd_key for sd_key, tensor in tensors}
+    counts, unrotated = {}, False
+    for field_name in reader.fields:
+        if not field_name.startswith(COMFY_QUANT_PREFIX):
+            continue
+        name = field_name[len(COMFY_QUANT_PREFIX):]
+        conf = json.loads(get_field(reader, field_name, str))
+        fmt = conf.get("format")
+        if fmt in ("int4_compact_gemm", "int4_pytorch"):
+            raise NotImplementedError(f"'{fmt}' (Q4_PT) GGUF files are retired by their converter, reconvert them ({name})")
+        if fmt not in ("int8_tensorwise", "int4_cr", "int1_cr"):
+            raise NotImplementedError(f"ComfyUI-GGUF-Next can't load '{fmt}' tensors yet ({name})")
+        w_key, s_key = names.get(name), names.get(f"{name}_scale")
+        if w_key not in state_dict or s_key not in state_dict:
+            logging.warning(f"ComfyUI-GGUF: missing weight or scale for quantized tensor {name}")
+            continue
+        weight = _plain(state_dict[w_key])
+        if weight.dtype != torch.int8 or weight.ndim != 2:
+            raise ValueError(f"Unexpected {fmt} weight for {name}: {weight.dtype} {tuple(weight.shape)}")
+        scale = _plain(state_dict.pop(s_key)).float()
+        group, quant_group = 0, 0
+        if fmt == "int8_tensorwise":
+            qtype, shape = INT8_CONVROT, tuple(weight.shape)
+            scale = scale.reshape(-1)
+            if scale.numel() not in (1, shape[0]):
+                raise ValueError(f"Unexpected scale shape for {name}: {scale.numel()} values for {shape[0]} rows")
+            if conf.get("convrot"):
+                if not conf.get("weight_rotated", False):
+                    unrotated = True # converter didn't rotate the weights: read them as plain INT8
+                elif shape[1] % int(conf.get("convrot_groupsize", 256)) == 0:
+                    group = int(conf.get("convrot_groupsize", 256))
+        else:
+            shape = tuple(int(v) for v in conf.get("orig_shape", ()))
+            group = int(conf.get("convrot_groupsize", 256))
+            if len(shape) != 2 or shape[1] % group:
+                raise ValueError(f"Invalid {fmt} shape/group metadata for {name}: {shape} / {group}")
+            if fmt == "int4_cr":
+                if conf.get("backing") not in ("w4a4", "w4a8"):
+                    raise NotImplementedError(f"Unsupported Q4_CR backing {conf.get('backing')!r} for {name}")
+                qtype, packed, scale_numel = INT4_CONVROT, (shape[0], shape[1] // 2), shape[0]
+            else:
+                if conf.get("backing") != "w1a16":
+                    raise NotImplementedError(f"Unsupported Q1_CR backing {conf.get('backing')!r} for {name}")
+                quant_group = int(conf.get("quant_group_size", 64))
+                if quant_group % 8 or shape[1] % quant_group:
+                    raise ValueError(f"Invalid Q1_CR group size {quant_group} for {name} {shape}")
+                qtype, packed, scale_numel = INT1_CONVROT, (shape[0], shape[1] // 8), shape[0] * (shape[1] // quant_group)
+            if tuple(weight.shape) != packed or scale.numel() != scale_numel:
+                raise ValueError(f"Unexpected {fmt} storage for {name}: {tuple(weight.shape)} / {scale.numel()} scales")
+            scale = scale.reshape(-1)
+        q = GGMLTensor(weight, tensor_type=qtype, tensor_shape=torch.Size(shape))
+        q.comfy_scale = scale
+        q.convrot_groupsize = group
+        q.comfy_quant_group = quant_group
+        state_dict[w_key] = q
+        counts[qtype.name] = counts.get(qtype.name, 0) + 1
+    if unrotated:
+        logging.warning("ComfyUI-GGUF: this GGUF marks ConvRot without pre-rotated weights, reading them as plain INT8")
+    if counts:
+        logging.info("ComfyUI-GGUF: ConvRot tensors: " + ", ".join(f"{k} ({v})" for k, v in counts.items()))
+    return sum(counts.values())
+
 def uses_lcpp_names(keys):
     return any(k.startswith(LCPP_KEY_MARKERS) or ".blk." in k for k in keys)
 
@@ -187,6 +266,9 @@ def gguf_sd_loader(path, handle_prefix="model.diffusion_model.", is_text_model=F
         if tensor.tensor_type in INTEGER_QTYPES:
             # integer payloads (tokenizer blobs, index tables) - plain tensors, never dequantized
             state_dict[sd_key] = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(*shape)
+            if sd_key in RAW_BYTE_TENSOR_KEYS and tensor.tensor_type == gguf.GGMLQuantizationType.I8 and len(shape) == 1:
+                # GGUF has no U8 type: byte blobs come as I8, ComfyUI expects uint8
+                state_dict[sd_key] = state_dict[sd_key].view(torch.uint8)
         else:
             if tensor.tensor_type in TORCH_NATIVE_DTYPES:
                 torch_tensor = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(*shape)
@@ -200,6 +282,8 @@ def gguf_sd_loader(path, handle_prefix="model.diffusion_model.", is_text_model=F
         # keep track of loaded tensor types
         tensor_type_str = getattr(tensor.tensor_type, "name", repr(tensor.tensor_type))
         qtype_dict[tensor_type_str] = qtype_dict.get(tensor_type_str, 0) + 1
+
+    apply_comfy_quant(reader, state_dict, tensors)
 
     # print loaded tensor type counts
     logging.info("gguf qtypes: " + ", ".join(f"{k} ({v})" for k, v in qtype_dict.items()))
@@ -264,6 +348,93 @@ GEMMA3_SD_MAP.update({
 })
 # Gemma2 shares the 4-norm sandwich layout with Gemma3 (minus q/k norm)
 GEMMA2_SD_MAP = GEMMA3_SD_MAP
+
+def qwen3vl_detection_markers(sd):
+    """Placeholder visual tensors so ComfyUI detects a Qwen3-VL text encoder whose mmproj is missing.
+    Shapes match ComfyUI's vision config: 1024-wide vision for the 2B/4B, 1152 for the 8B/32B."""
+    lm_hidden = int(sd["model.layers.0.input_layernorm.weight"].shape[0])
+    merge_dim = (1024 if lm_hidden in (2048, 2560) else 1152) * 4 # spatial merge 2x2
+    if lm_hidden == 5120: # MiniMax H3's truncated 32B encoder is detected by an unprefixed key + layer 49
+        return {"visual.deepstack_merger_list.0.norm.weight": torch.zeros(merge_dim)}
+    return {"model.visual.deepstack_merger_list.0.norm.weight": torch.zeros(merge_dim),
+            "model.visual.merger.linear_fc2.weight": torch.zeros(lm_hidden, merge_dim)}
+
+# Gemma 4, llama.cpp layout -> HF names. The per-layer-input keys must be replaced before the
+# generic ones (sd_map_replace works on substrings, in order). Follows molbal/ComfyUI-GGUF (Apache-2.0).
+GEMMA4_SD_MAP = {
+    "per_layer_token_embd": "model.embed_tokens_per_layer",
+    "per_layer_model_proj": "model.per_layer_model_projection",
+    "per_layer_proj_norm": "model.per_layer_projection_norm",
+    "inp_gate": "per_layer_input_gate",
+    "layer_output_scale.weight": "layer_scalar",
+    "post_norm": "post_per_layer_input_norm",
+    ".proj.": ".per_layer_projection.",
+    **GEMMA3_SD_MAP,
+}
+
+# Gemma 4's own tokenizer.json (ComfyUI ships none, so it's rebuilt from the GGUF vocab and merges).
+GEMMA4_SPECIAL_TOKENS = (
+    "<pad>", "<eos>", "<bos>", "<unk>", "<mask>", "<|tool>", "<tool|>", "<|tool_call>", "<tool_call|>",
+    "<|tool_response>", "<tool_response|>", '<|"|>', "<|think|>", "<|channel>", "<channel|>", "<|turn>",
+    "<turn|>", "<|image>", "<|audio>", "<|image|>", "<|audio|>", "<image|>", "<audio|>", "<|video|>",
+)
+
+def gemma4_tokenizer_json(tokens, merges, token_types):
+    """HF tokenizers JSON with the same normalizer, pre-tokenizer, decoder and BPE flags as Gemma 4's
+    official tokenizer.json; special tokens are the control tokens plus Gemma 4's own special set."""
+    if not tokens or not merges:
+        raise ValueError("Gemma 4 GGUF has no tokenizer vocab/merges")
+    special = set(GEMMA4_SPECIAL_TOKENS)
+    types = token_types or ()
+    added = [
+        {"id": i, "content": t, "single_word": False, "lstrip": False, "rstrip": False, "normalized": False, "special": True}
+        for i, t in enumerate(tokens) if t in special or (i < len(types) and types[i] == 3)
+    ]
+    data = {
+        "version": "1.0", "truncation": None, "padding": None, "added_tokens": added,
+        "normalizer": {"type": "Replace", "pattern": {"String": " "}, "content": "\u2581"},
+        "pre_tokenizer": {"type": "Split", "pattern": {"String": " "}, "behavior": "MergedWithPrevious", "invert": False},
+        "post_processor": {"type": "TemplateProcessing", "single": [{"Sequence": {"id": "A", "type_id": 0}}],
+                           "pair": [{"Sequence": {"id": "A", "type_id": 0}}, {"Sequence": {"id": "B", "type_id": 1}}],
+                           "special_tokens": {}},
+        "decoder": {"type": "Sequence", "decoders": [
+            {"type": "Replace", "pattern": {"String": "\u2581"}, "content": " "}, {"type": "ByteFallback"}, {"type": "Fuse"}]},
+        "model": {"type": "BPE", "dropout": None, "unk_token": "<unk>", "continuing_subword_prefix": None,
+                  "end_of_word_suffix": None, "fuse_unk": True, "byte_fallback": True, "ignore_merges": False,
+                  "vocab": {t: i for i, t in enumerate(tokens)},
+                  "merges": [m.split(" ", 1) for m in merges]},
+    }
+    return torch.ByteTensor(list(json.dumps(data, ensure_ascii=False).encode("utf-8")))
+
+def gguf_gemma4_tokenizer_loader(path):
+    logging.info("Recreating the Gemma 4 tokenizer from GGUF metadata...")
+    reader = gguf.GGUFReader(path)
+    out = gemma4_tokenizer_json(
+        get_list_field(reader, "tokenizer.ggml.tokens", str),
+        get_list_field(reader, "tokenizer.ggml.merges", str),
+        get_list_field(reader, "tokenizer.ggml.token_type", int),
+    )
+    del reader
+    return out
+
+# Qwen3.5 (hybrid Gated DeltaNet + full attention), llama.cpp layout -> HF names.
+# Ported from leejet/ComfyUI-GGUF (Apache-2.0).
+QWEN35_SD_MAP = {
+    "attn_qkv": "linear_attn.in_proj_qkv",
+    "attn_gate": "linear_attn.in_proj_z",
+    "ssm_alpha": "linear_attn.in_proj_a",
+    "ssm_beta": "linear_attn.in_proj_b",
+    "ssm_conv1d": "linear_attn.conv1d",
+    "ssm_dt.bias": "linear_attn.dt_bias",
+    "ssm_norm": "linear_attn.norm",
+    "ssm_out": "linear_attn.out_proj",
+    "ssm_a": "linear_attn.A_log",
+    "post_attention_norm": "post_attention_layernorm",
+    **LLAMA_SD_MAP,
+    "blk.": "model.language_model.layers.",
+    "token_embd": "model.language_model.embed_tokens",
+    "output_norm": "model.language_model.norm",
+}
 
 CLIP_VISION_SD_MAP = {
     "mm.": "visual.merger.mlp.",
@@ -335,6 +506,53 @@ def gemma_norm_corrections(sd):
 
 gemma3_norm_corrections = gemma_norm_corrections # backwards compat alias
 
+def qwen35_permute(tensor, n_head, n_head_kv, dim=0, qk_rows=0):
+    # undo llama.cpp's reordering of the linear-attention value heads (grouped -> interleaved)
+    quantized = is_quantized(tensor)
+    shape = tensor.shape
+    # row permutations keep whole quant blocks together; column permutations would split them
+    if quantized and dim == 1:
+        tensor = dequantize_tensor(tensor, dtype=torch.float16)
+        quantized = False
+    data = torch.Tensor(tensor)
+    qk = data[:qk_rows]
+    if qk_rows:
+        data = data[qk_rows:]
+    data = data.unflatten(dim, (n_head // n_head_kv, n_head_kv, -1)).transpose(dim, dim + 1).reshape(data.shape)
+    if qk_rows:
+        data = torch.cat((qk, data), dim=0)
+    if quantized:
+        return GGMLTensor(data, tensor_type=tensor.tensor_type, tensor_shape=shape)
+    return data
+
+def qwen35_corrections(sd):
+    # Reverse llama.cpp's Qwen3.5 conversion: norm weights stored as w+1, A_log stored as -exp(A_log),
+    # value-head order, and the depthwise conv1d kernel shape. Ported from leejet/ComfyUI-GGUF (Apache-2.0).
+    prefix = "model.language_model.layers.0.linear_attn."
+    n_head = sd[prefix + "A_log"].shape[0]
+    value_dim = sd[prefix + "in_proj_z.weight"].shape[0]
+    qk_rows = sd[prefix + "in_proj_qkv.weight"].shape[0] - value_dim
+    n_head_kv = qk_rows // 2 // (value_dim // n_head)
+    norm_suffixes = ("input_layernorm.weight", "post_attention_layernorm.weight",
+                     "self_attn.q_norm.weight", "self_attn.k_norm.weight", "model.language_model.norm.weight")
+    for key, value in sd.items():
+        if key.endswith(norm_suffixes):
+            value = torch.Tensor(dequantize_tensor(value, dtype=torch.float32)) - 1.0
+        elif key.endswith(".linear_attn.A_log"):
+            value = (-torch.Tensor(dequantize_tensor(value, dtype=torch.float32))).log()
+        if n_head != n_head_kv:
+            if key.endswith((".linear_attn.in_proj_qkv.weight", ".linear_attn.conv1d.weight")):
+                value = qwen35_permute(value, n_head, n_head_kv, qk_rows=qk_rows)
+            elif key.endswith((".linear_attn.in_proj_z.weight", ".linear_attn.in_proj_a.weight",
+                               ".linear_attn.in_proj_b.weight", ".linear_attn.A_log", ".linear_attn.dt_bias")):
+                value = qwen35_permute(value, n_head, n_head_kv)
+            elif key.endswith(".linear_attn.out_proj.weight"):
+                value = qwen35_permute(value, n_head, n_head_kv, dim=1)
+        if key.endswith(".linear_attn.conv1d.weight"):
+            value = torch.Tensor(dequantize_tensor(value, dtype=torch.float32)).unsqueeze(1)
+        sd[key] = value
+    return sd
+
 def strip_quant_suffix(name):
     pattern = r"[-_.]?(?:ud-)?i?q[0-9]_[a-z0-9_\-]{1,8}$"
     match = re.search(pattern, name, re.IGNORECASE)
@@ -350,7 +568,10 @@ MMPROJ_PROJECTORS = {
     "qwen2vl": {"qwen2vl_merger", "qwen2.5vl_merger"},
     "qwen25vl": {"qwen2vl_merger", "qwen2.5vl_merger"},
     "qwen3vl": {"qwen3vl_merger"},
+    "qwen35": {"qwen3vl_merger"},
 }
+# text encoders that are mostly used for text only: a missing mmproj is a warning, not an error
+OPTIONAL_MMPROJ_ARCHS = {"qwen3vl", "qwen35"}
 
 def _mmproj_projector(path):
     try:
@@ -396,7 +617,10 @@ def gguf_mmproj_loader(path, arch=None):
     logging.info("Attempting to find mmproj file for text encoder...")
     target, tenc = find_mmproj(path, MMPROJ_PROJECTORS.get(arch))
     if target is None:
-        logging.error(f"Error: Can't find mmproj file for '{os.path.basename(path)}' (matching:'{tenc}')! Vision input (e.g. Qwen-Image-Edit) will be broken!")
+        if arch in OPTIONAL_MMPROJ_ARCHS:
+            logging.warning(f"ComfyUI-GGUF: no mmproj for '{os.path.basename(path)}' (matching:'{tenc}'), text works but image inputs won't")
+        else:
+            logging.error(f"Error: Can't find mmproj file for '{os.path.basename(path)}' (matching:'{tenc}')! Vision input (e.g. Qwen-Image-Edit) will be broken!")
         return {}
 
     logging.info(f"Using mmproj '{os.path.basename(target)}' for text encoder '{os.path.basename(path)}'.")
@@ -647,15 +871,35 @@ def gguf_clip_loader(path):
 
         if arch in {"qwen2vl", "qwen25vl", "qwen3vl"}:
             vsd = gguf_mmproj_loader(path, arch)
-            if arch == "qwen3vl":
-                if not vsd:
-                    raise ValueError(f"Qwen3-VL requires a matching mmproj GGUF alongside the text encoder: {path}")
+            if arch == "qwen3vl" and not vsd:
+                # text-only use (Krea 2, FLUX.3 klein, Ideogram 4 prompts) works without the mmproj:
+                # add the two visual tensors ComfyUI detects Qwen3-VL by. Follows molbal/ComfyUI-GGUF.
+                vsd = qwen3vl_detection_markers(sd)
+            elif arch == "qwen3vl":
                 # ComfyUI expects HF layout (model.visual.*) for the 4B/8B variants and a
                 # flat layout (visual.*) for the truncated 32B MiniMax-H3 encoder.
                 hidden = metadata.get("qwen3vl.embedding_length")
                 if hidden in (2560, 4096):
                     vsd = {f"model.{k}": v for k, v in vsd.items()}
             sd.update(vsd)
+    elif arch == "gemma4":
+        temb_key = "token_embd.weight"
+        if "tokenizer_json" not in sd:
+            sd["tokenizer_json"] = gguf_gemma4_tokenizer_loader(path)
+        if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
+            logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
+            sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
+        sd.pop("rope_freqs.weight", None) # ComfyUI computes Gemma 4's RoPE frequencies itself
+        sd = sd_map_replace(sd, GEMMA4_SD_MAP)
+    elif arch == "qwen35":
+        temb_key = "token_embd.weight"
+        if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
+            logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
+            sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
+        sd = sd_map_replace(sd, QWEN35_SD_MAP)
+        sd = qwen35_corrections(sd)
+        # the vision tower is optional: text-only workflows don't need the mmproj
+        sd.update(gguf_mmproj_loader(path, arch))
     else:
         logging.warning(f"ComfyUI-GGUF: no llama.cpp key mapping for text architecture {arch!r}, loading tensor names as-is")
     return sd

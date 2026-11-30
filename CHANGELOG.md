@@ -1,5 +1,22 @@
 # Changelog
 
+## Next 0.1.2
+
+Fixes for models and formats of other GGUF packs (molbal, leejet, Nif00). Checked on an RTX 3050 Laptop 4 GB with Linux and CUDA only.
+
+- Quantized tensors outside GGML layers are dequantized after loading. ComfyUI's dynamic VRAM loader assigns state-dict tensors instead of copying them, so a bare parameter such as Fibo2's `perceiver.latent_queries` stored as BF16 stayed as raw bytes and failed with `normalized_shape=[3584] ... got input of size [1, 320, 7168]` (molbal's Fibo2 GGUFs).
+- molbal's ConvRot formats load (`comfy.gguf.quant.*` metadata). Before, their integer codes were used as weights and the scales were dropped, which gave noise. Each weight and its scales become one quantized tensor, decoded and rotated back on use:
+  - Q8_CR (`int8_tensorwise`): bit for bit with comfy_kitchen's reference;
+  - Q4_CR and Q4_CR_L (`int4_cr`, w4a4 / w4a8): bit for bit with comfy_kitchen's decoder given the same scales; the F16 scales are kept as F16 (molbal rounds them to BF16);
+  - Q1_CR_XL (`int1_cr`): sign bits times group scales;
+  - U16G mixes Q8_CR with Q4_0 and loads as both.
+  They run through dequantization, not the INT8/INT4 matmul kernels of molbal's pack. Retired Q4_PT files stop with an error.
+- Tokenizer blobs stored as I8 (`tokenizer_json`, `spiece_model`, `tekken_model`, e.g. molbal's MiniMax Music 3 encoder) are passed to ComfyUI as uint8 bytes.
+- Qwen3.5 text encoders in llama.cpp layout (Unsloth Qwen3.5 GGUFs) load, ported from leejet/ComfyUI-GGUF: tensor names, the w+1 norms, `A_log`, the linear-attention head order and the conv1d shape. The mmproj is optional. Checked with Unsloth's Qwen3.5-9B Q4_K_M as the MOSS-Image encoder and Qwen3.5-0.8B Q4_K_M in text generation.
+- Gemma 4 text encoders in llama.cpp layout (Unsloth gemma-4 GGUFs) load. Tensor names follow molbal/ComfyUI-GGUF; the tokenizer.json is rebuilt from the GGUF vocab with the normalizer, pre-tokenizer and byte fallback of Gemma 4's official tokenizer. Checked with Unsloth's gemma-4-E2B-it Q4_K_M in text generation.
+- `comfy.ops.cast_bias_weight` / `CastBiasWeightContext` called directly on a GGUF layer returns the dequantized weight. Model code that reads weights this way (Qwen3.5's linear-attention decode step, the logits of an untied `lm_head` in text generation) got raw quant blocks and failed with `gated_delta_decode_deferred: shape mismatch`.
+- A Qwen3-VL text encoder without its mmproj loads for text-only use (Krea 2, FLUX.3 klein, Ideogram 4 prompts) instead of stopping: two placeholder visual tensors let ComfyUI detect it, as in molbal/ComfyUI-GGUF. Image inputs need the mmproj.
+
 ## Next 0.1.1
 
 Fixes for the problems the [benchmark](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) found in 0.1.0.

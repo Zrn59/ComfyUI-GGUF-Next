@@ -38,6 +38,14 @@ SOFTWARE.
 
 This repository is a fork of both. Their license is the same as this project's (`LICENSE`), and the attribution is in `NOTICE`.
 
+## comfy_kitchen (Comfy-Org): Apache License 2.0
+
+- `dequant.py`: `regular_hadamard()` and the INT8 ConvRot un-rotation follow `comfy_kitchen/tensor/int8_utils.py` (the normalized regular Hadamard matrix built from Kronecker powers of a 4x4 block, applied per input group), so that ComfyUI-native INT8 ConvRot weights stored in GGUF files dequantize exactly as ComfyUI's reference does.
+
+## molbal/ComfyUI-GGUF and Nif00/ComfyUI-GGUF: Apache License 2.0
+
+- `loader.py`: the reading of molbal's `comfy.gguf.quant.*` ConvRot formats (Q8_CR, Q4_CR, Q4_CR_L, Q1_CR_XL), the Gemma 4 llama.cpp key map, the raw-byte tokenizer keys and the Qwen3-VL detection placeholders follow molbal/ComfyUI-GGUF. The Gemma 4 tokenizer.json layout matches the one Nif00/ComfyUI-GGUF rebuilds. The Qwen3.5 key map and corrections are ported from leejet/ComfyUI-GGUF (see above).
+
 ## Runtime dependencies (not bundled)
 
 | Package | License | Notes |

@@ -139,6 +139,95 @@ def test_torch_compile_model(ops, dq):
     out = torch.compile(net)(x)
     assert torch.allclose(out, ref, atol=1e-3)
 
+def test_assigned_bare_parameter(ops, dq):
+    # ComfyUI's dynamic VRAM loader uses load_state_dict(assign=True): no copy_, so a quantized bare
+    # parameter (Fibo2 perceiver.latent_queries in BF16) arrives as raw blocks and must be fixed after load
+    class M(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.latent_queries = torch.nn.Parameter(torch.zeros(8, 64, dtype=torch.bfloat16))
+            self.proj = ops.GGMLOps.Linear(64, 64, bias=False)
+    x = torch.randn(8, 64)
+    raw = torch.from_numpy(gguf.quants.quantize(x.numpy(), gguf.GGMLQuantizationType.BF16))
+    q = ops.GGMLTensor(raw, tensor_type=gguf.GGMLQuantizationType.BF16, tensor_shape=torch.Size(x.shape))
+    w = make_q(torch.randn(64, 64), gguf.GGMLQuantizationType.Q8_0, ops)
+    m = M().requires_grad_(False) # as ComfyUI's models are
+    m.load_state_dict({"latent_queries": q, "proj.weight": w}, strict=False, assign=True)
+    assert m.latent_queries.dtype == torch.uint8 or dq.is_quantized(m.latent_queries)  # the bug: raw bytes
+    assert ops.dequantize_bare_tensors(m, torch.bfloat16) == 1
+    assert m.latent_queries.shape == (8, 64) and m.latent_queries.dtype == torch.bfloat16
+    assert torch.equal(m.latent_queries.data, x.to(torch.bfloat16))
+    assert dq.is_quantized(m.proj.weight), "GGML layer weights must stay quantized"
+
+def test_int8_convrot_dequant(ops, dq):
+    # Q8_CR (ComfyUI int8_tensorwise + ConvRot): W_rot = W @ H per 256-wide input group, int8 per-row scales
+    g = torch.Generator().manual_seed(0)
+    out_f, in_f, group = 32, 512, 256
+    w = torch.randn(out_f, in_f, generator=g) * 0.05
+    h = dq.regular_hadamard(group, "cpu")
+    assert torch.allclose(h, h.T) and torch.allclose(h @ h, torch.eye(group), atol=1e-6)
+    w_rot = (w.reshape(out_f, -1, group) @ h.T).reshape(out_f, in_f)
+    scale = w_rot.abs().amax(dim=1, keepdim=True) / 127.0
+    q8 = torch.round(w_rot / scale).clamp(-128, 127).to(torch.int8)
+    t = ops.GGMLTensor(q8, tensor_type=dq.INT8_CONVROT, tensor_shape=torch.Size((out_f, in_f)))
+    t.comfy_scale, t.convrot_groupsize = scale.reshape(-1), group
+    out = dq.dequantize_tensor(t, dtype=torch.float32)
+    exact = ((q8.float() * scale).reshape(out_f, -1, group) @ h).reshape(out_f, in_f)
+    assert torch.equal(out, exact)
+    assert (out - w).abs().max() < scale.max()  # back in the original basis, within one int8 step
+    moved = t.to("cpu")
+    assert moved.convrot_groupsize == group and torch.equal(moved.comfy_scale, t.comfy_scale)
+    assert dq.is_quantized(t)
+
+def test_lowbit_convrot_dequant(ops, dq):
+    # Q4_CR: signed int4 [-7, 7], even columns in the low nibble; Q1_CR_XL: little-endian sign bits
+    g = torch.Generator().manual_seed(1)
+    n, k, group = 8, 256, 256
+    h = dq.regular_hadamard(group, "cpu")
+    q4 = torch.randint(-7, 8, (n, k), generator=g)
+    packed = ((q4[:, 0::2] & 0x0F) | ((q4[:, 1::2] & 0x0F) << 4)).to(torch.uint8).view(torch.int8)
+    scale = torch.rand(n, generator=g) * 0.01 + 0.001
+    t = ops.GGMLTensor(packed, tensor_type=dq.INT4_CONVROT, tensor_shape=torch.Size((n, k)))
+    t.comfy_scale, t.convrot_groupsize, t.comfy_quant_group = scale, group, 0
+    assert torch.equal(dq.dequantize_tensor(t, dtype=torch.float32), (q4.float() * scale[:, None]) @ h)
+    sign = torch.randint(0, 2, (n, k), generator=g)
+    bits = (sign.reshape(n, k // 8, 8).to(torch.uint8) << torch.arange(8, dtype=torch.uint8)).sum(-1).to(torch.uint8).view(torch.int8)
+    gscale = torch.rand(n, k // 64, generator=g) * 0.01
+    t1 = ops.GGMLTensor(bits, tensor_type=dq.INT1_CONVROT, tensor_shape=torch.Size((n, k)))
+    t1.comfy_scale, t1.convrot_groupsize, t1.comfy_quant_group = gscale.reshape(-1), group, 64
+    ref = ((sign.float() * 2 - 1) * gscale.repeat_interleave(64, dim=1)) @ h
+    assert torch.equal(dq.dequantize_tensor(t1, dtype=torch.float32), ref)
+    assert t1.to("cpu").comfy_quant_group == 64
+
+def test_convrot_dequant_chunks(ops, dq, monkeypatch):
+    # decoding in row chunks (to bound VRAM) must give exactly the one-shot result
+    g = torch.Generator().manual_seed(2)
+    n, k = 37, 512
+    q8 = torch.randint(-127, 128, (n, k), dtype=torch.int8, generator=g)
+    t = ops.GGMLTensor(q8, tensor_type=dq.INT8_CONVROT, tensor_shape=torch.Size((n, k)))
+    t.comfy_scale, t.convrot_groupsize, t.comfy_quant_group = torch.rand(n, generator=g), 256, 0
+    whole = dq.dequantize_tensor(t, dtype=torch.float32)
+    monkeypatch.setattr(dq, "_CONVROT_CHUNK", 3 * k) # 3 rows per chunk, last chunk partial
+    assert torch.equal(dq.dequantize_tensor(t, dtype=torch.float32), whole)
+    assert dq.dequantize_tensor(t, dtype=torch.float16).dtype == torch.float16
+
+def test_module_level_cast_dequantizes(ops, dq):
+    # Qwen3.5's decode step and untied lm_head logits read weights through comfy.ops.cast_bias_weight /
+    # CastBiasWeightContext instead of calling the layer; GGML layers must hand out dequantized weights there
+    import comfy.ops
+    lin = ops.GGMLOps.Linear(256, 4, bias=False)
+    w = torch.randn(4, 256)
+    lin.load_state_dict({"weight": make_q(w, gguf.GGMLQuantizationType.Q8_0, ops)}, strict=False)
+    x = torch.randn(1, 256)
+    weight, bias = comfy.ops.cast_bias_weight(lin, x)
+    assert not isinstance(weight, ops.GGMLTensor) and weight.shape == (4, 256) and bias is None
+    assert torch.allclose(weight, dq.dequantize_tensor(lin.weight, dtype=torch.float32))
+    with comfy.ops.CastBiasWeightContext(lin, x, offloadable=True) as (w2, _):
+        assert torch.equal(w2, weight)
+    plain = comfy.ops.manual_cast.Linear(256, 4, bias=False)
+    plain.weight = torch.nn.Parameter(w.clone(), requires_grad=False)
+    assert torch.equal(comfy.ops.cast_bias_weight(plain, x)[0], w)  # non-GGML layers go to ComfyUI unchanged
+
 if __name__ == "__main__":
     ops, dq = setup()
     if ops is None:

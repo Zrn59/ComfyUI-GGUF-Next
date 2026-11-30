@@ -192,7 +192,7 @@ git clone https://github.com/Zrn59/ComfyUI-GGUF-Next ComfyUI\custom_nodes\ComfyU
 
 ## Чего не делает
 
-- Qwen3.5, GPT-OSS и Gemma 4 в раскладке тензоров llama.cpp не преобразуются. Они загружаются только из GGUF с именами тензоров ComfyUI.
+- GPT-OSS в раскладке тензоров llama.cpp не преобразуется. Он загружается только из GGUF с именами тензоров ComfyUI. Qwen3.5 и Gemma 4 в раскладке llama.cpp загружаются начиная с 0.1.2 (проверено на GGUF от Unsloth: Qwen3.5-0.8B, Qwen3.5-9B и gemma-4-E2B).
 - Большие токен-эмбеддинги текстовых энкодеров деквантуются в fp16 при загрузке, как в оригинале.
 - С LoRA квантованный вес деквантуется и патчится на каждом шаге, как в оригинале. Это экономит VRAM.
 - `compile_dequant` — один переключатель на весь процесс.
@@ -227,5 +227,8 @@ CI гоняет pytest на каждый пуш. Как запустить и п
 Apache-2.0. См. [LICENSE](LICENSE), [NOTICE](NOTICE) и [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - Оригинальный проект: © [city96](https://github.com/city96/ComfyUI-GGUF) и контрибьюторы ComfyUI-GGUF.
-- Маппинг mmproj для Qwen3-VL и отпечатки Ideogram4, Krea2, MiniMax и Qwen-Image 2.1 взяты из [leejet/ComfyUI-GGUF](https://github.com/leejet/ComfyUI-GGUF).
+- Маппинг mmproj для Qwen3-VL, отпечатки Ideogram4, Krea2, MiniMax и Qwen-Image 2.1, а также сопоставление ключей и поправки Qwen3.5 в раскладке llama.cpp взяты из [leejet/ComfyUI-GGUF](https://github.com/leejet/ComfyUI-GGUF).
+- Чтение форматов ConvRot в GGUF (Q8_CR, Q4_CR, Q4_CR_L, Q1_CR_XL), карта ключей Gemma 4 в раскладке llama.cpp, ключи токенизаторов в виде сырых байтов и заглушки Qwen3-VL без mmproj сделаны по [molbal/ComfyUI-GGUF](https://github.com/molbal/ComfyUI-GGUF) (Apache-2.0).
+- Пересборка токенизатора Gemma 4 из метаданных GGUF сделана по [Nif00/ComfyUI-GGUF](https://github.com/Nif00/ComfyUI-GGUF) (Apache-2.0).
+- Поворот Адамара для ConvRot совпадает с [comfy_kitchen](https://github.com/Comfy-Org/comfy-kitchen) (Comfy-Org, Apache-2.0).
 - Ядра деквантования портированы с эталонного кода gguf-py / ggml из [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).

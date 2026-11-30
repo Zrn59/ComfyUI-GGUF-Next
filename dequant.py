@@ -74,6 +74,84 @@ def _get_block_fn(qtype):
         _compiled_fns[qtype] = cfn
     return cfn
 
+# ---------------------------------------------------------------------------
+# ConvRot formats stored inside a GGUF (molbal's Q8_CR, Q4_CR, Q4_CR_L, Q1_CR_XL):
+# the weight codes are an I8 tensor, the scales a separate "<name>_scale" tensor,
+# and a "comfy.gguf.quant.<name>" metadata key says how to read them (loader.py,
+# apply_comfy_quant). They get pseudo tensor types so every GGUF code path still
+# sees a quantized tensor; the scales and group sizes ride on the tensor.
+# ---------------------------------------------------------------------------
+class ComfyQuantType:
+    def __init__(self, name):
+        self.name = name
+    def __repr__(self):
+        return self.name
+
+INT8_CONVROT = ComfyQuantType("INT8_CR") # Q8_CR: int8 [N, K], one scale per row
+INT4_CONVROT = ComfyQuantType("INT4_CR") # Q4_CR / Q4_CR_L: signed int4 packed [N, K/2], one scale per row
+INT1_CONVROT = ComfyQuantType("INT1_CR") # Q1_CR_XL: sign bits packed [N, K/8], one scale per row and group
+COMFY_QTYPES = (INT8_CONVROT, INT4_CONVROT, INT1_CONVROT)
+
+_hadamard_cache = {}
+
+def regular_hadamard(size, device):
+    """Normalized regular Hadamard matrix used by ComfyUI's ConvRot (comfy_kitchen
+    tensor/int8_utils.py, Apache-2.0): Kronecker powers of a symmetric 4x4 block, so
+    H == H.T == H^-1."""
+    key = (size, str(device))
+    h = _hadamard_cache.get(key)
+    if h is None:
+        if size < 4 or size & (size - 1) or (size.bit_length() - 1) % 2:
+            raise ValueError(f"ConvRot group size must be a power of 4, got {size}")
+        h4 = torch.tensor([[1, 1, 1, -1], [1, 1, -1, 1], [1, -1, 1, 1], [-1, 1, 1, 1]], dtype=torch.float32)
+        h = h4
+        while h.shape[0] < size:
+            h = torch.kron(h, h4)
+        h = (h / size ** 0.5).to(device)
+        _hadamard_cache[key] = h
+    return h
+
+# fp32 elements decoded per step: bounds the temporaries to ~64 MB each, so a large layer
+# needs about its output size in VRAM, like the block formats, not 2-3x that in fp32
+_CONVROT_CHUNK = 16 * 1024 * 1024
+
+def _decode_convrot_rows(qtype, raw, scale, out_f, in_f, quant_group, r0, r1):
+    """Codes times scales for rows r0:r1, in fp32 (still in the rotated basis)."""
+    if qtype is INT8_CONVROT:
+        w = raw.view(torch.int8).reshape(out_f, in_f)[r0:r1].float()
+        return w * (scale[r0:r1, None] if scale.numel() > 1 else scale.reshape(()))
+    if qtype is INT4_CONVROT:
+        b = raw.view(torch.uint8).reshape(out_f, in_f // 2)[r0:r1].to(torch.int16)
+        lo, hi = b & 0x0F, b >> 4 # even columns in the low nibble, odd ones in the high nibble
+        q = torch.stack(((lo ^ 8) - 8, (hi ^ 8) - 8), dim=-1).reshape(r1 - r0, in_f) # sign-extend 4 bit
+        return q.float() * scale[r0:r1, None]
+    if qtype is INT1_CONVROT:
+        b = raw.view(torch.uint8).reshape(out_f, in_f // 8)[r0:r1].unsqueeze(-1)
+        bits = (b >> torch.arange(8, device=b.device, dtype=torch.uint8)) & 1 # little-endian, 1 = positive
+        sign = bits.reshape(r1 - r0, in_f).float() * 2 - 1
+        return sign * scale.reshape(out_f, -1)[r0:r1].repeat_interleave(quant_group, dim=1)
+    raise TypeError(f"not a ConvRot quant type: {qtype!r}")
+
+def dequantize_comfy_quant(tensor, dtype=None):
+    """Decode a ConvRot weight to the rotated matrix (codes times scales, fp32), then rotate it back
+    to the original basis: the converter stored W @ H per input group, and H is symmetric and
+    orthogonal, so W = W_rot @ H. Works through row chunks to keep the fp32 temporaries small."""
+    qtype = tensor.tensor_type
+    out_f, in_f = tensor.tensor_shape
+    raw = tensor.data
+    scale = tensor.comfy_scale.to(device=raw.device, dtype=torch.float32)
+    group = getattr(tensor, "convrot_groupsize", 0)
+    h = regular_hadamard(group, raw.device) if group else None
+    out = torch.empty((out_f, in_f), dtype=dtype or torch.float32, device=raw.device)
+    rows = max(1, _CONVROT_CHUNK // in_f)
+    for r0 in range(0, out_f, rows):
+        r1 = min(out_f, r0 + rows)
+        w = _decode_convrot_rows(qtype, raw, scale, out_f, in_f, getattr(tensor, "comfy_quant_group", 0), r0, r1)
+        if h is not None:
+            w = torch.matmul(w.reshape(r1 - r0, in_f // group, group), h).reshape(r1 - r0, in_f)
+        out[r0:r1] = w
+    return out
+
 def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
     qtype = getattr(tensor, "tensor_type", None)
     oshape = getattr(tensor, "tensor_shape", tensor.shape)
@@ -82,6 +160,8 @@ def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
         if qtype in INTEGER_QTYPES:
             return tensor # never cast integer payloads (tokenizer blobs, indices)
         return tensor.to(dtype)
+    elif qtype in COMFY_QTYPES:
+        return dequantize_comfy_quant(tensor, dtype)
     elif qtype in dequantize_functions:
         dequant_dtype = dtype if dequant_dtype == "target" else dequant_dtype
         return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)

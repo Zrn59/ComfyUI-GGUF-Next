@@ -192,7 +192,7 @@ Still open:
 
 ## What it does not do
 
-- Qwen3.5, GPT-OSS and Gemma 4 in llama.cpp tensor layout are not converted. They load only from GGUFs with ComfyUI tensor names.
+- GPT-OSS in llama.cpp tensor layout is not converted. It loads only from GGUFs with ComfyUI tensor names. Qwen3.5 and Gemma 4 in llama.cpp layout load since 0.1.2 (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs).
 - Large text-encoder token embeddings are dequantized to fp16 on load, as in upstream.
 - With a LoRA, a quantized weight is dequantized and patched on every step, as in upstream. This saves VRAM.
 - `compile_dequant` is one switch for the whole process.
@@ -227,5 +227,8 @@ Commits are authored by Zrn59, with Claude as co-author.
 Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - Original project: © [city96](https://github.com/city96/ComfyUI-GGUF) and the ComfyUI-GGUF contributors.
-- The Qwen3-VL mmproj mapping and the Ideogram4, Krea2, MiniMax and Qwen-Image 2.1 fingerprints come from [leejet/ComfyUI-GGUF](https://github.com/leejet/ComfyUI-GGUF).
+- The Qwen3-VL mmproj mapping, the Ideogram4, Krea2, MiniMax and Qwen-Image 2.1 fingerprints and the Qwen3.5 llama.cpp key mapping and corrections come from [leejet/ComfyUI-GGUF](https://github.com/leejet/ComfyUI-GGUF).
+- Reading the ConvRot GGUF formats (Q8_CR, Q4_CR, Q4_CR_L, Q1_CR_XL), the Gemma 4 llama.cpp key map, the raw-byte tokenizer keys and the Qwen3-VL text-only placeholders follow [molbal/ComfyUI-GGUF](https://github.com/molbal/ComfyUI-GGUF) (Apache-2.0).
+- Rebuilding the Gemma 4 tokenizer from GGUF metadata follows [Nif00/ComfyUI-GGUF](https://github.com/Nif00/ComfyUI-GGUF) (Apache-2.0).
+- The ConvRot Hadamard rotation matches [comfy_kitchen](https://github.com/Comfy-Org/comfy-kitchen) (Comfy-Org, Apache-2.0).
 - The dequant kernels are ports of the gguf-py / ggml reference code from [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).

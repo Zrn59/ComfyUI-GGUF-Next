@@ -9,7 +9,7 @@ import contextlib
 import comfy.ops
 import comfy.lora
 import comfy.model_management
-from .dequant import dequantize_tensor, dequantize, is_quantized
+from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -49,6 +49,13 @@ _cast_to = getattr(comfy.model_management, "cast_to", None) or comfy.ops.cast_to
 
 _TENSOR_COPY = torch.Tensor.copy_
 
+def _copy_convrot_attrs(src, dst):
+    # ConvRot tensors (INT8_CR / INT4_CR / INT1_CR) carry their scales and group sizes
+    if hasattr(src, "comfy_scale"):
+        dst.comfy_scale = src.comfy_scale
+        dst.convrot_groupsize = getattr(src, "convrot_groupsize", 0)
+        dst.comfy_quant_group = getattr(src, "comfy_quant_group", 0)
+
 class GGMLTensor(torch.Tensor):
     """
     Main tensor-like class for storing quantized weights
@@ -67,6 +74,7 @@ class GGMLTensor(torch.Tensor):
         new.tensor_type = getattr(self, "tensor_type", None)
         new.tensor_shape = getattr(self, "tensor_shape", new.data.shape)
         new.patches = getattr(self, "patches", []).copy()
+        _copy_convrot_attrs(self, new)
         return new
 
     def clone(self, *args, **kwargs):
@@ -85,12 +93,14 @@ class GGMLTensor(torch.Tensor):
     def new_empty(self, size, *args, **kwargs):
         # Intel Arc fix, ref#50
         new_tensor = super().new_empty(size, *args, **kwargs)
-        return GGMLTensor(
+        new = GGMLTensor(
                 new_tensor,
                 tensor_type = getattr(self, "tensor_type", None),
                 tensor_shape = size,
                 patches = getattr(self, "patches", []).copy()
         )
+        _copy_convrot_attrs(self, new)
+        return new
 
     @property
     def shape(self):
@@ -114,6 +124,27 @@ def _dequant_on_copy_torch_function(cls, func, types, args=(), kwargs=None):
     return _BASE_TORCH_FUNCTION(cls, func, types, args, kwargs)
 
 _BASE_TORCH_FUNCTION = torch.Tensor.__torch_function__.__func__
+
+def dequantize_bare_tensors(root, dtype):
+    """Dequantize quantized tensors that ended up outside a GGML layer: bare nn.Parameters and
+    buffers such as Fibo2's perceiver.latent_queries, scale_shift_table or modulation.
+    dequant_on_copy() covers this when the state dict is copied into the model, but ComfyUI's
+    dynamic VRAM loader assigns the tensors instead (load_state_dict(assign=True)), which would
+    leave raw quant blocks (e.g. BF16 as uint8 bytes) in the model. Returns the number fixed."""
+    fixed = 0
+    for module in root.modules():
+        owned = ("weight", "bias") if isinstance(module, GGMLLayer) else ()
+        for store, is_param in ((module._parameters, True), (module._buffers, False)):
+            for name, t in list(store.items()):
+                if t is None or name in owned or not isinstance(t, GGMLTensor) or not is_quantized(t):
+                    continue
+                new = dequantize_tensor(t, dtype=dtype)
+                if isinstance(new, GGMLTensor):
+                    new = new.as_subclass(torch.Tensor)
+                store[name] = torch.nn.Parameter(new, requires_grad=False) if is_param else new
+                fixed += 1
+    return fixed
+
 _load_ctx = {"depth": 0, "lock": threading.Lock()}
 
 @contextlib.contextmanager
@@ -264,6 +295,28 @@ class GGMLLayer(torch.nn.Module):
     def forward_ggml_cast_weights(self, input):
         raise NotImplementedError
 
+# Some model code reads a layer's weight directly through the module-level comfy.ops.cast_bias_weight
+# (or CastBiasWeightContext) instead of calling the layer: Qwen3.5's linear-attention decode step,
+# the logits of an untied lm_head during text generation. That function knows nothing about GGML
+# blocks and would hand out raw quant data, so route our quantized layers to their own dequantizing
+# cast. Everything else goes to ComfyUI's function unchanged.
+_COMFY_CAST_BIAS_WEIGHT = comfy.ops.cast_bias_weight
+try:
+    import inspect as _inspect
+    _CAST_SIGNATURE = _inspect.signature(_COMFY_CAST_BIAS_WEIGHT)
+except (TypeError, ValueError):
+    _CAST_SIGNATURE = None
+
+def ggml_aware_cast_bias_weight(s, *args, **kwargs):
+    if _CAST_SIGNATURE is not None and isinstance(s, GGMLLayer) and s.is_ggml_quantized():
+        a = _CAST_SIGNATURE.bind(s, *args, **kwargs).arguments
+        weight, bias = s.cast_bias_weight(a.get("input"), dtype=a.get("dtype"), device=a.get("device"), bias_dtype=a.get("bias_dtype"))
+        return (weight, bias, None) if a.get("offloadable") else (weight, bias)
+    return _COMFY_CAST_BIAS_WEIGHT(s, *args, **kwargs)
+
+if getattr(comfy.ops.cast_bias_weight, "__name__", "") != "ggml_aware_cast_bias_weight":
+    comfy.ops.cast_bias_weight = ggml_aware_cast_bias_weight
+
 class GGMLOps(comfy.ops.manual_cast):
     """
     Dequantize weights on the fly before doing the compute
@@ -322,6 +375,8 @@ class GGMLOps(comfy.ops.manual_cast):
             w = self.weight
             if w is None or not is_quantized(w) or len(getattr(w, "patches", [])) > 0:
                 return False
+            if getattr(w, "tensor_type", None) not in dequantize_functions:
+                return False # ConvRot formats have no blocks to gather: full-table path
             if self.max_norm is not None:
                 return False
             shape = getattr(w, "tensor_shape", None)

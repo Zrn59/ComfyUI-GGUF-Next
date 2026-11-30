@@ -279,3 +279,123 @@ def test_tekken_tokenizer_has_special_token_count(loader, tmp_path):
     except ImportError:
         pytest.skip("ComfyUI without its own tekken parser")
     from_tekken_json(bytes(blob.tolist()))
+
+
+def _cr_gguf(path, fmt="int8_tensorwise"):
+    import json
+    rng = np.random.default_rng(0)
+    w = gguf.GGUFWriter(str(path), "qwen_image21")
+    w.add_string("comfy.gguf.quant.blocks.0.proj.weight", json.dumps(
+        {"format": fmt, "convrot": True, "weight_rotated": True, "per_row": True, "convrot_groupsize": 256}))
+    w.add_tensor("blocks.0.proj.weight", rng.integers(-127, 128, (16, 512), dtype=np.int8))
+    w.add_tensor("blocks.0.proj.weight_scale", np.full((16, 1), 0.01, dtype=np.float32))
+    w.add_tensor("blocks.0.norm.weight", np.ones(512, dtype=np.float32))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+    return str(path)
+
+
+def test_comfy_int8_convrot_gguf(loader, dq, tmp_path):
+    sd, _ = loader.gguf_sd_loader(_cr_gguf(tmp_path / "cr.gguf"))
+    t = sd["blocks.0.proj.weight"]
+    assert t.tensor_type is dq.INT8_CONVROT and tuple(t.tensor_shape) == (16, 512)
+    assert t.convrot_groupsize == 256 and t.comfy_scale.shape == (16,)
+    assert "blocks.0.proj.weight_scale" not in sd, "scale is folded into the weight"
+    assert dq.dequantize_tensor(t, dtype=torch.float32).shape == (16, 512)
+
+
+def test_comfy_quant_unsupported_format(loader, tmp_path):
+    with pytest.raises(NotImplementedError, match="int2_future"):
+        loader.gguf_sd_loader(_cr_gguf(tmp_path / "unknown.gguf", fmt="int2_future"))
+
+
+def _cr_lowbit_gguf(path, fmt, n=16, k=512):
+    import json
+    rng = np.random.default_rng(0)
+    w = gguf.GGUFWriter(str(path), "flux")
+    if fmt == "int4_cr":
+        conf = {"format": "int4_cr", "backing": "w4a8", "linear_dtype": "int8", "convrot_groupsize": 256,
+                "quant_group_size": 64, "orig_shape": [n, k], "sym": True}
+        w.add_tensor("x.weight", rng.integers(-128, 128, (n, k // 2), dtype=np.int8))
+        w.add_tensor("x.weight_scale", np.full(n, 0.01, dtype=np.float16))
+    else:
+        conf = {"format": "int1_cr", "backing": "w1a16", "linear_dtype": "bf16", "convrot_groupsize": 256,
+                "quant_group_size": 64, "orig_shape": [n, k], "weight_rotated": True}
+        w.add_tensor("x.weight", rng.integers(-128, 128, (n, k // 8), dtype=np.int8))
+        w.add_tensor("x.weight_scale", np.full((n, k // 64), 0.01, dtype=np.float16))
+    w.add_string("comfy.gguf.quant.x.weight", json.dumps(conf))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+    return str(path)
+
+
+@pytest.mark.parametrize("fmt", ["int4_cr", "int1_cr"])
+def test_comfy_lowbit_convrot_gguf(loader, dq, tmp_path, fmt):
+    sd, _ = loader.gguf_sd_loader(_cr_lowbit_gguf(tmp_path / f"{fmt}.gguf", fmt))
+    t = sd["x.weight"]
+    assert t.tensor_type is (dq.INT4_CONVROT if fmt == "int4_cr" else dq.INT1_CONVROT)
+    assert tuple(t.tensor_shape) == (16, 512) and "x.weight_scale" not in sd
+    assert dq.dequantize_tensor(t, dtype=torch.float32).shape == (16, 512)
+
+
+def test_raw_byte_tokenizer_payload(loader, tmp_path):
+    # GGUF has no U8 type: converters store tokenizer blobs as I8, ComfyUI wants uint8 bytes
+    blob = np.frombuffer('{"model": "\u00e9"}'.encode(), dtype=np.uint8)
+    w = gguf.GGUFWriter(str(tmp_path / "tok.gguf"), "flux")
+    w.add_tensor("tokenizer_json", blob.view(np.int8))
+    w.add_tensor("x.weight", np.ones((4, 4), dtype=np.float32))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+    sd, _ = loader.gguf_sd_loader(str(tmp_path / "tok.gguf"))
+    assert sd["tokenizer_json"].dtype == torch.uint8
+    assert bytes(sd["tokenizer_json"].tolist()) == blob.tobytes()
+
+
+def test_gemma4_tokenizer_json(loader):
+    import json
+    tokens = ["<pad>", "<eos>", "<bos>", "<unk>", "a", "b", "ab", "\u2581", "\u2581ab"]
+    types = [3, 3, 3, 3, 1, 1, 1, 1, 1]
+    data = json.loads(bytes(loader.gemma4_tokenizer_json(tokens, ["a b", "\u2581 ab"], types).tolist()))
+    assert [a["content"] for a in data["added_tokens"]] == ["<pad>", "<eos>", "<bos>", "<unk>"]
+    assert data["model"]["byte_fallback"] and data["model"]["merges"] == [["a", "b"], ["\u2581", "ab"]]
+    try:
+        from tokenizers import Tokenizer
+    except ImportError:
+        return
+    tok = Tokenizer.from_str(json.dumps(data))
+    assert tok.encode(" ab", add_special_tokens=False).ids == [8]
+
+
+def test_qwen35_corrections(loader):
+    # llama.cpp stores norms as w + 1 and A_log as -exp(A_log); with equal head counts no permutation
+    h, v = 4, 8
+    sd = {
+        "model.language_model.layers.0.linear_attn.A_log": -torch.exp(torch.zeros(h)),
+        "model.language_model.layers.0.linear_attn.in_proj_z.weight": torch.zeros(v, 16),
+        "model.language_model.layers.0.linear_attn.in_proj_qkv.weight": torch.zeros(v + 2 * v, 16),
+        "model.language_model.layers.0.linear_attn.conv1d.weight": torch.zeros(3 * v, 4),
+        "model.language_model.layers.0.input_layernorm.weight": torch.full((16,), 1.5),
+    }
+    out = loader.qwen35_corrections(dict(sd))
+    assert torch.allclose(out["model.language_model.layers.0.linear_attn.A_log"], torch.zeros(h))
+    assert torch.allclose(out["model.language_model.layers.0.input_layernorm.weight"], torch.full((16,), 0.5))
+    assert out["model.language_model.layers.0.linear_attn.conv1d.weight"].shape == (3 * v, 1, 4)
+    keys = loader.sd_map_replace({"blk.0.ssm_a": 0, "blk.3.attn_q.weight": 0, "blk.0.ssm_dt.bias": 0}, loader.QWEN35_SD_MAP)
+    assert set(keys) == {"model.language_model.layers.0.linear_attn.A_log",
+                         "model.language_model.layers.3.self_attn.q_proj.weight",
+                         "model.language_model.layers.0.linear_attn.dt_bias"}
+
+
+@pytest.mark.parametrize("lm_hidden,vis", [(2560, 1024), (4096, 1152), (5120, 1152)])
+def test_qwen3vl_detection_markers(loader, lm_hidden, vis):
+    m = loader.qwen3vl_detection_markers({"model.layers.0.input_layernorm.weight": torch.ones(lm_hidden)})
+    if lm_hidden == 5120:
+        assert m["visual.deepstack_merger_list.0.norm.weight"].shape == (vis * 4,)
+    else:
+        assert m["model.visual.merger.linear_fc2.weight"].shape == (lm_hidden, vis * 4)

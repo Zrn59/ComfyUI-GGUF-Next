@@ -15,7 +15,7 @@ import comfy.model_patcher
 import comfy.model_management
 import folder_paths
 
-from .ops import GGMLOps, move_patch_to_device, dequant_on_copy
+from .ops import GGMLOps, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
 from .loader import gguf_sd_loader, gguf_clip_loader
 from .dequant import is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
 
@@ -264,6 +264,9 @@ class UnetLoaderGGUF:
             raise RuntimeError(
                 "ERROR: Could not detect model type of: {}\n(gguf arch: {}) - this ComfyUI version may not support this model yet, try updating ComfyUI.".format(
                     unet_path, extra.get("arch_str")))
+        fixed = dequantize_bare_tensors(model.model.diffusion_model, model.model.get_dtype())
+        if fixed:
+            logging.info(f"ComfyUI-GGUF: dequantized {fixed} quantized tensor(s) outside GGML layers")
         model = GGUFModelPatcher.clone(model)
         model.patch_on_device = patch_on_device
         model.gguf_path = unet_path
@@ -335,6 +338,8 @@ class CLIPLoaderGGUF:
                 },
                 embedding_directory = folder_paths.get_folder_paths("embeddings"),
             )
+        te_dtype = clip.patcher.model_dtype() or comfy.model_management.text_encoder_dtype(clip.patcher.load_device)
+        dequantize_bare_tensors(clip.cond_stage_model, te_dtype)
         clip.patcher = GGUFModelPatcher.clone(clip.patcher)
         return clip
 
