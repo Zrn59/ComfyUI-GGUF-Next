@@ -186,13 +186,13 @@ def test_lowbit_convrot_dequant(ops, dq):
     h = dq.regular_hadamard(group, "cpu")
     q4 = torch.randint(-7, 8, (n, k), generator=g)
     packed = ((q4[:, 0::2] & 0x0F) | ((q4[:, 1::2] & 0x0F) << 4)).to(torch.uint8).view(torch.int8)
-    scale = torch.rand(n, generator=g) * 0.01 + 0.001
+    scale = 2.0 ** torch.randint(-10, -4, (n,), generator=g).float() # powers of two: exact in fp32
     t = ops.GGMLTensor(packed, tensor_type=dq.INT4_CONVROT, tensor_shape=torch.Size((n, k)))
     t.comfy_scale, t.convrot_groupsize, t.comfy_quant_group = scale, group, 0
     assert torch.equal(dq.dequantize_tensor(t, dtype=torch.float32), (q4.float() * scale[:, None]) @ h)
     sign = torch.randint(0, 2, (n, k), generator=g)
     bits = (sign.reshape(n, k // 8, 8).to(torch.uint8) << torch.arange(8, dtype=torch.uint8)).sum(-1).to(torch.uint8).view(torch.int8)
-    gscale = torch.rand(n, k // 64, generator=g) * 0.01
+    gscale = 2.0 ** torch.randint(-10, -4, (n, k // 64), generator=g).float()
     t1 = ops.GGMLTensor(bits, tensor_type=dq.INT1_CONVROT, tensor_shape=torch.Size((n, k)))
     t1.comfy_scale, t1.convrot_groupsize, t1.comfy_quant_group = gscale.reshape(-1), group, 64
     ref = ((sign.float() * 2 - 1) * gscale.repeat_interleave(64, dim=1)) @ h
@@ -200,16 +200,20 @@ def test_lowbit_convrot_dequant(ops, dq):
     assert t1.to("cpu").comfy_quant_group == 64
 
 def test_convrot_dequant_chunks(ops, dq, monkeypatch):
-    # decoding in row chunks (to bound VRAM) gives the one-shot result up to fp32 rounding: the BLAS
-    # library may pick other matmul kernels for other row counts, so the last bit can differ
+    # decoding in row chunks (to bound VRAM) must give the one-shot result. The scales are powers of two
+    # and H is +-1/16, so every product and sum is exact in fp32 whatever kernel the BLAS library picks
+    # for a given row count: this checks the chunking, not the summation order.
     g = torch.Generator().manual_seed(2)
     n, k = 37, 512
     q8 = torch.randint(-127, 128, (n, k), dtype=torch.int8, generator=g)
     t = ops.GGMLTensor(q8, tensor_type=dq.INT8_CONVROT, tensor_shape=torch.Size((n, k)))
-    t.comfy_scale, t.convrot_groupsize, t.comfy_quant_group = torch.rand(n, generator=g), 256, 0
+    scale = 2.0 ** torch.randint(-8, 1, (n,), generator=g).float()
+    t.comfy_scale, t.convrot_groupsize, t.comfy_quant_group = scale, 256, 0
     whole = dq.dequantize_tensor(t, dtype=torch.float32)
+    h = dq.regular_hadamard(256, "cpu")
+    assert torch.equal(whole, ((q8.float() * scale[:, None]).reshape(n, -1, 256) @ h).reshape(n, k))
     monkeypatch.setattr(dq, "_CONVROT_CHUNK", 3 * k) # 3 rows per chunk, last chunk partial
-    assert torch.allclose(dq.dequantize_tensor(t, dtype=torch.float32), whole, rtol=1e-6, atol=1e-6)
+    assert torch.equal(dq.dequantize_tensor(t, dtype=torch.float32), whole)
     assert dq.dequantize_tensor(t, dtype=torch.float16).dtype == torch.float16
 
 def test_module_level_cast_dequantizes(ops, dq):
