@@ -6,8 +6,8 @@ Fixes for models and formats of other GGUF packs (molbal, leejet, Nif00). Checke
 
 - Quantized tensors outside GGML layers are dequantized after loading. ComfyUI's dynamic VRAM loader assigns state-dict tensors instead of copying them, so a bare parameter such as Fibo2's `perceiver.latent_queries` stored as BF16 stayed as raw bytes and failed with `normalized_shape=[3584] ... got input of size [1, 320, 7168]` (molbal's Fibo2 GGUFs).
 - molbal's ConvRot formats load (`comfy.gguf.quant.*` metadata). Before, their integer codes were used as weights and the scales were dropped, which gave noise. Each weight and its scales become one quantized tensor, decoded and rotated back on use:
-  - Q8_CR (`int8_tensorwise`): bit for bit with comfy_kitchen's reference;
-  - Q4_CR and Q4_CR_L (`int4_cr`, w4a4 / w4a8): bit for bit with comfy_kitchen's decoder given the same scales; the F16 scales are kept as F16 (molbal rounds them to BF16);
+  - Q8_CR (`int8_tensorwise`): the same as comfy_kitchen's reference up to fp32 rounding (bit for bit on the test machine's CPU);
+  - Q4_CR and Q4_CR_L (`int4_cr`, w4a4 / w4a8): the same as comfy_kitchen's decoder given the same scales, up to fp32 rounding; the F16 scales are kept as F16 (molbal rounds them to BF16);
   - Q1_CR_XL (`int1_cr`): sign bits times group scales;
   - U16G mixes Q8_CR with Q4_0 and loads as both.
   They run through dequantization, not the INT8/INT4 matmul kernels of molbal's pack. Retired Q4_PT files stop with an error.

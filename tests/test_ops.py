@@ -200,7 +200,8 @@ def test_lowbit_convrot_dequant(ops, dq):
     assert t1.to("cpu").comfy_quant_group == 64
 
 def test_convrot_dequant_chunks(ops, dq, monkeypatch):
-    # decoding in row chunks (to bound VRAM) must give exactly the one-shot result
+    # decoding in row chunks (to bound VRAM) gives the one-shot result up to fp32 rounding: the BLAS
+    # library may pick other matmul kernels for other row counts, so the last bit can differ
     g = torch.Generator().manual_seed(2)
     n, k = 37, 512
     q8 = torch.randint(-127, 128, (n, k), dtype=torch.int8, generator=g)
@@ -208,7 +209,7 @@ def test_convrot_dequant_chunks(ops, dq, monkeypatch):
     t.comfy_scale, t.convrot_groupsize, t.comfy_quant_group = torch.rand(n, generator=g), 256, 0
     whole = dq.dequantize_tensor(t, dtype=torch.float32)
     monkeypatch.setattr(dq, "_CONVROT_CHUNK", 3 * k) # 3 rows per chunk, last chunk partial
-    assert torch.equal(dq.dequantize_tensor(t, dtype=torch.float32), whole)
+    assert torch.allclose(dq.dequantize_tensor(t, dtype=torch.float32), whole, rtol=1e-6, atol=1e-6)
     assert dq.dequantize_tensor(t, dtype=torch.float16).dtype == torch.float16
 
 def test_module_level_cast_dequantizes(ops, dq):
