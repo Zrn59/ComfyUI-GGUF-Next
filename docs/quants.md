@@ -42,7 +42,7 @@ RTX 3050 Laptop, 4 ГБ, torch 2.11. Один вес 3072×12288 (FFN-слой F
 
 ## compile_dequant
 
-Опция в Unet Loader (GGUF/Advanced) или переменная `GGUF_COMPILE_DEQUANT=1`. Ядра деквантования компилируются через `torch.compile`.
+Опция в Unet Loader (GGUF/Advanced). Ядра деквантования компилируются через `torch.compile`.
 
 - Нужен рабочий `triton` (на CPU — компилятор C++).
 - Первые шаги медленнее: идёт компиляция. На Anima первый запуск занял около 15 секунд сверху.

@@ -42,7 +42,7 @@ The step gain comes from removing synchronous host→device copies inside dequan
 
 ## compile_dequant
 
-An option on Unet Loader (GGUF/Advanced), or the `GGUF_COMPILE_DEQUANT=1` variable. The dequant kernels are compiled with `torch.compile`.
+An option on Unet Loader (GGUF/Advanced). The dequant kernels are compiled with `torch.compile`.
 
 - Needs a working `triton` (a C++ compiler on CPU).
 - The first steps are slower while it compiles. On Anima the first run took about 15 seconds extra.

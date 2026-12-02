@@ -2,6 +2,15 @@
 
 ## Next 0.1.3
 
+### Loaders
+- No environment variables are read any more: `GGUF_COMPILE_DEQUANT` and `GGUF_RELEASE_MMAP` are gone. `compile_dequant` stays an option of Unet Loader (GGUF/Advanced), and the mmap behaviour is its new `mmap_policy` option (auto / copy to RAM / keep mmap). The Comfy Registry's scanner flagged every version for reading them.
+- New `model_dtype` option on Unet Loader (GGUF/Advanced): dtype of the unquantized weights and of the computation (default / float16 / bfloat16 / float32).
+- New `device` option (default / cpu) on the four GGUF CLIP loaders, as on the stock ones.
+- Experimental `dynamic_vram` option on Unet Loader (GGUF/Advanced): the GGUF weights become ComfyUI `QuantizedTensor`s with a `GGUFNextLayout` layout (`dynamic.py`), so ComfyUI's dynamic VRAM loader (comfy-aimdo) pages them itself. The layout dequantizes with the same kernels and precision as the regular path, the compute dtype is the one the regular path gets, and a LoRA is applied with the regular path's fp32 math, so the image is bit for bit the same: checked on Qwen-Image 2.1 Q4_K_M and on Anima Q4_K_M with and without a LoRA and with TorchCompileModel. Qwen-Image 2.1 Q4_K_M at 1024², 8 steps on 4 GB: 45 s of sampling instead of 48 s. When ComfyUI asks for a non-dynamic copy (TorchCompileModel), the model is rebuilt on the regular path. Text encoders still use the regular path. The approach follows Nif00/ComfyUI-GGUF.
+- The loader reserves VRAM for dequantizing the largest weight (measured per quant type: 4 to 13.5 bytes per element, not the 2 bytes of the output that ComfyUI budgets), through the model's `memory_required`. Meant for the 4 GB OOM on Ideogram 4 / Qwen-Image 2.1 from the benchmark, which no longer reproduced on ComfyUI 0.46.4.
+- The GGUF file path is passed to ComfyUI (`comfy.storage.annotate_state_dict`), so its storage policy and dynamic VRAM see the real file instead of `paths=[]`.
+- `comfy.ops.cast_bias_weight` called on a GGUF layer with unquantized weights (F32 norms) returns plain tensors: ComfyUI's fused kernels under `torch.compile` (`rms_rope_split_half` in Anima) rejected the `GGMLTensor` subclass.
+
 ### Tools
 - `lcpp.patch` is ported from llama.cpp `b3962` to `v1.1.0`. The image archs and their quantization rules are the same: on a cut-down Anima (`cosmos`) every tensor gets the same type as with the old patch in Q4_0, Q5_0, Q3_K_M, Q4_K_S, Q4_K_M, Q5_K_M and Q8_0, as does the same file written as `comfy_dit` in Q4_0 and Q4_K_M; small SD3 and Wan files keep their 3-dim `pos_embed` / `modulation` tensors; the results load with `gguf_sd_loader`. llama.cpp's `--tensor-type PATTERN=TYPE` and `--tensor-type-file` now work for image models and win over the patch's rules (for example `--tensor-type "mlp\.layer2=q4_0"` keeps the Anima MLP down projection at Q4_0 instead of Q4_1, as asked in [Discussion 1](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/1)); `--pure` turns the rules off. IQ3_XS is refused like the other IQ file types. `tools/README.md` has the new build steps.
 

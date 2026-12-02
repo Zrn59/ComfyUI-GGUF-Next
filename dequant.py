@@ -1,7 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: extended quant coverage, device constant cache, optional torch.compile.
 # Kernels are ports of the gguf-py / ggml reference code (MIT, see THIRD_PARTY_NOTICES.md)
-import os
 import logging
 import threading
 
@@ -39,7 +38,7 @@ def is_quantized(tensor):
 # Every dequant function is a chain of 5-20 tiny elementwise kernels; inductor
 # fuses them into one or two, which is a large win for per-step dequantization.
 # ---------------------------------------------------------------------------
-_COMPILE = {"enabled": os.environ.get("GGUF_COMPILE_DEQUANT", "0").lower() in ("1", "true", "yes")}
+_COMPILE = {"enabled": False} # switched by the compile_dequant option of Unet Loader (GGUF/Advanced)
 _compiled_fns = {}
 _compile_failed = set()
 _compile_warm = set()

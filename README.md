@@ -164,14 +164,17 @@ The nodes are in the `bootleg` category, as in upstream:
 | Node | Replaces |
 | --- | --- |
 | Unet Loader (GGUF) | Load Diffusion Model |
-| Unet Loader (GGUF/Advanced) | the same, plus `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant` |
-| CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | the stock CLIP loaders, for `.gguf` and `.safetensors` |
+| Unet Loader (GGUF/Advanced) | the same, plus `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant`, `mmap_policy`, `model_dtype`, `dynamic_vram` |
+| CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | the stock CLIP loaders, for `.gguf` and `.safetensors`, with the same `device` option (default / cpu) |
 
 - Diffusion models go in `models/unet` or `models/diffusion_models`. Text encoders go in `models/text_encoders` or `models/clip`.
 - Qwen2.5-VL and Qwen3-VL need their `mmproj-*.gguf` in the same folder. The loader matches it by file name without the quant suffix. A single `mmproj` in the folder is used only if its projector type fits the encoder.
-- `compile_dequant` (or `GGUF_COMPILE_DEQUANT=1`) compiles the dequant kernels with `torch.compile`. It needs `triton`. The first steps are slower while it compiles. fp16/bf16 values are rounded differently from the regular path; the compiled path is closer to fp32 on every tensor. On few-step models this changes small details of the image, as ComfyUI's own TorchCompileModel does ([comparison](docs/en/quants.md#compile_dequant)). It works together with the TorchCompileModel node.
+- `compile_dequant` compiles the dequant kernels with `torch.compile`. It needs `triton`. The first steps are slower while it compiles. fp16/bf16 values are rounded differently from the regular path; the compiled path is closer to fp32 on every tensor. On few-step models this changes small details of the image, as ComfyUI's own TorchCompileModel does ([comparison](docs/en/quants.md#compile_dequant)). It works together with the TorchCompileModel node.
 - LoRAs work with the stock LoRA loaders.
-- A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file. `GGUF_RELEASE_MMAP=1` always copies, as upstream does. `GGUF_RELEASE_MMAP=0` never copies. When ComfyUI detects a slow disk (an HDD), the model is copied if RAM and swap can hold it.
+- A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file. When ComfyUI detects a slow disk (an HDD), the model is copied if RAM and swap can hold it. The `mmap_policy` option of the advanced loader forces either way: `copy to RAM` (as upstream) or `keep mmap`.
+- `model_dtype` sets the dtype of the unquantized weights and of the computation; `default` lets ComfyUI pick it for your GPU.
+- `dynamic_vram` (experimental, off by default) hands the GGUF weights to ComfyUI's dynamic VRAM loader (comfy-aimdo), which pages them between disk, RAM and VRAM itself. In our tests the image is bit for bit the same as the regular path, with and without a LoRA and with TorchCompileModel, and Qwen-Image 2.1 Q4_K_M samples about 6% faster on 4 GB. It needs a ComfyUI with dynamic VRAM (not started with `--disable-dynamic-vram`); otherwise the regular path is used. `dequant_dtype` and `patch_dtype` apply to the regular path only.
+- Nothing is read from environment variables: every setting is a node option.
 
 Model list, quant types and speed: [docs/en/models.md](docs/en/models.md), [docs/en/quants.md](docs/en/quants.md).
 
@@ -182,13 +185,13 @@ Found by the [benchmark](#benchmark) in v0.1.0.
 Fixed in 0.1.1:
 
 - **The Mistral 3 / Ministral-3 text encoder (ERNIE-Image) did not load** on ComfyUI 0.42 and newer: `KeyError: 'default_num_special_tokens'`.
-- **From a slow disk, a model bigger than free RAM was 2–3× slower than upstream**, because the weights that did not fit in the page cache were re-read on every step (Flux Q8_0 598 s against 294 s on an HDD). Now, when ComfyUI's `comfy.storage.fast_storage()` reports the disk as slow, the model is copied into RAM and swap as upstream does, if they can hold it. In the benchmark this brought the HDD runs level with upstream. ComfyUI cannot tell the disk type everywhere (on btrfs it reports "unknown"); there, set `GGUF_RELEASE_MMAP=1` for a model on a slow disk.
+- **From a slow disk, a model bigger than free RAM was 2–3× slower than upstream**, because the weights that did not fit in the page cache were re-read on every step (Flux Q8_0 598 s against 294 s on an HDD). Now, when ComfyUI's `comfy.storage.fast_storage()` reports the disk as slow, the model is copied into RAM and swap as upstream does, if they can hold it. In the benchmark this brought the HDD runs level with upstream. ComfyUI cannot tell the disk type everywhere (on btrfs it reports "unknown"); there, set `mmap_policy` to `copy to RAM` for a model on a slow disk.
 - **`test_compile_path` failed on gguf master on RTX 30xx.** F8_E4M3 is a single cast with nothing to fuse, so it is no longer compiled.
 
 Still open:
 
-- **With few steps, a model kept in mmap can be slower** than copying it: Qwen-Image 20B with 8 steps (225 s against 193 s), HunyuanVideo 1.5 with 4 steps (380 s against 310 s). `GGUF_RELEASE_MMAP=1` copies it, as upstream does.
-- **On 4 GB, Ideogram 4 and Qwen-Image 2.1 run out of VRAM** while dequantizing the first step. Start ComfyUI with `--reserve-vram 1`.
+- **With few steps, a model kept in mmap can be slower** than copying it: Qwen-Image 20B with 8 steps (225 s against 193 s), HunyuanVideo 1.5 with 4 steps (380 s against 310 s). `mmap_policy` = `copy to RAM` copies it, as upstream does.
+- **On 4 GB, Ideogram 4 and Qwen-Image 2.1 ran out of VRAM** while dequantizing the first step. Since 0.1.3 the loader tells ComfyUI how much VRAM the largest weight needs while it is dequantized (4 to 13.5 bytes per element, measured per quant type), not just its output. With ComfyUI 0.46.4 this OOM no longer reproduces on Qwen-Image 2.1 Q4_K_M, with or without the change; Ideogram 4 was not re-tested. If it still happens, start ComfyUI with `--reserve-vram 1`.
 
 ## What it does not do
 
@@ -206,7 +209,7 @@ More: [docs/en/README.md](docs/en/README.md). Suggestions: [Discussions](https:/
 | --- | --- |
 | pytest: 25 cases for kernels, layers and the loader. CPU and CUDA, with and without `torch.compile`, gguf 0.13.0, 0.17.1, 0.19.0 and master | all pass |
 | Every dequant kernel that gguf-py 0.19 has a reference for (24 types), synthetic data, fp32 output, CPU and CUDA. Q1_0 and Q8_K have their own tests | bit for bit |
-| Anima image against city96: Unet Loader (GGUF), the Advanced loader, with a LoRA, `GGUF_RELEASE_MMAP=0` and `1` | bit-identical |
+| Anima image against city96: Unet Loader (GGUF), the Advanced loader, with a LoRA, both mmap behaviours (`mmap_policy`, the `GGUF_RELEASE_MMAP` variable before 0.1.3) | bit-identical |
 | Qwen2.5-VL-7B text encoding against city96 and leejet | bit-identical |
 | `compile_dequant` on every quantized tensor of the Anima file | never further from fp32 than the regular path |
 | Benchmark: 2481 jobs, 22 diffusion models, 10 text-encoder families, 10 other packs | [results above](#benchmark), raw data on [GitHub](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) and [Hugging Face](https://huggingface.co/datasets/Zrn59/ComfyUI-GGUF-Next-benchmark) |

@@ -301,18 +301,19 @@ class GGMLLayer(torch.nn.Module):
 # blocks and would hand out raw quant data, so route our quantized layers to their own dequantizing
 # cast. Everything else goes to ComfyUI's function unchanged.
 _COMFY_CAST_BIAS_WEIGHT = comfy.ops.cast_bias_weight
-try:
-    import inspect as _inspect
-    _CAST_SIGNATURE = _inspect.signature(_COMFY_CAST_BIAS_WEIGHT)
-except (TypeError, ValueError):
-    _CAST_SIGNATURE = None
 
-def ggml_aware_cast_bias_weight(s, *args, **kwargs):
-    if _CAST_SIGNATURE is not None and isinstance(s, GGMLLayer) and s.is_ggml_quantized():
-        a = _CAST_SIGNATURE.bind(s, *args, **kwargs).arguments
-        weight, bias = s.cast_bias_weight(a.get("input"), dtype=a.get("dtype"), device=a.get("device"), bias_dtype=a.get("bias_dtype"))
-        return (weight, bias, None) if a.get("offloadable") else (weight, bias)
-    return _COMFY_CAST_BIAS_WEIGHT(s, *args, **kwargs)
+def _plain(t):
+    return t.as_subclass(torch.Tensor) if isinstance(t, GGMLTensor) else t
+
+def ggml_aware_cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, offloadable=False, *args, **kwargs):
+    # same leading parameters as comfy.ops.cast_bias_weight; anything after them is passed through
+    if isinstance(s, GGMLLayer) and s.is_ggml_quantized():
+        weight, bias = s.cast_bias_weight(input, dtype=dtype, device=device, bias_dtype=bias_dtype)
+        return (weight, bias, None) if offloadable else (weight, bias)
+    out = _COMFY_CAST_BIAS_WEIGHT(s, input, dtype, device, bias_dtype, offloadable, *args, **kwargs)
+    if isinstance(s, GGMLLayer): # unquantized GGUF weights (F32/F16 norms) are still GGMLTensors: hand out plain
+        out = (_plain(out[0]), _plain(out[1])) + tuple(out[2:]) # tensors, fused kernels under torch.compile reject the subclass
+    return out
 
 if getattr(comfy.ops.cast_bias_weight, "__name__", "") != "ggml_aware_cast_bias_weight":
     comfy.ops.cast_bias_weight = ggml_aware_cast_bias_weight

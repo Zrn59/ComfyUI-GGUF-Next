@@ -164,14 +164,17 @@ git clone https://github.com/Zrn59/ComfyUI-GGUF-Next ComfyUI\custom_nodes\ComfyU
 | Узел | Заменяет |
 | --- | --- |
 | Unet Loader (GGUF) | Load Diffusion Model |
-| Unet Loader (GGUF/Advanced) | то же плюс `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant` |
-| CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | стандартные загрузчики CLIP, для `.gguf` и `.safetensors` |
+| Unet Loader (GGUF/Advanced) | то же плюс `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant`, `mmap_policy`, `model_dtype`, `dynamic_vram` |
+| CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | стандартные загрузчики CLIP, для `.gguf` и `.safetensors`, с той же опцией `device` (default / cpu) |
 
 - Диффузионные модели кладутся в `models/unet` или `models/diffusion_models`. Текстовые энкодеры — в `models/text_encoders` или `models/clip`.
 - Qwen2.5-VL и Qwen3-VL нужен их `mmproj-*.gguf` в той же папке. Загрузчик ищет его по имени файла без суффикса кванта. Единственный `mmproj` в папке берётся, только если тип его проектора подходит к энкодеру.
-- `compile_dequant` (или `GGUF_COMPILE_DEQUANT=1`) компилирует ядра деквантования через `torch.compile`. Нужен `triton`. Первые шаги идут медленнее, пока идёт компиляция. Значения в fp16/bf16 округляются иначе, чем в обычном пути, и на каждом тензоре скомпилированный путь ближе к fp32. На моделях с малым числом шагов это меняет мелкие детали картинки, как и штатный узел TorchCompileModel ([сравнение](docs/quants.md#compile_dequant)). Работает вместе с узлом TorchCompileModel.
+- `compile_dequant` компилирует ядра деквантования через `torch.compile`. Нужен `triton`. Первые шаги идут медленнее, пока идёт компиляция. Значения в fp16/bf16 округляются иначе, чем в обычном пути, и на каждом тензоре скомпилированный путь ближе к fp32. На моделях с малым числом шагов это меняет мелкие детали картинки, как и штатный узел TorchCompileModel ([сравнение](docs/quants.md#compile_dequant)). Работает вместе с узлом TorchCompileModel.
 - LoRA работают со стандартными загрузчиками LoRA.
-- Модель больше свободной RAM не копируется в RAM. Её веса остаются в mmap и читаются из файла. `GGUF_RELEASE_MMAP=1` копирует всегда, как оригинал. `GGUF_RELEASE_MMAP=0` не копирует никогда. Если ComfyUI определил медленный диск (HDD), модель копируется, когда RAM и своп могут её вместить.
+- Модель больше свободной RAM не копируется в RAM. Её веса остаются в mmap и читаются из файла. Если ComfyUI определил медленный диск (HDD), модель копируется, когда RAM и своп могут её вместить. Опция `mmap_policy` расширенного загрузчика задаёт это явно: `copy to RAM` (как в оригинале) или `keep mmap`.
+- `model_dtype` задаёт dtype неквантованных весов и вычислений; `default` оставляет выбор ComfyUI под твою видеокарту.
+- `dynamic_vram` (экспериментально, по умолчанию выключено) отдаёт веса GGUF динамическому загрузчику VRAM в ComfyUI (comfy-aimdo), который сам перекладывает их между диском, RAM и VRAM. В наших тестах картинка бит-в-бит та же, что и в обычном пути, с LoRA и без и с TorchCompileModel, а Qwen-Image 2.1 Q4_K_M на 4 ГБ сэмплирует примерно на 6% быстрее. Нужна ComfyUI с dynamic VRAM (не запущенная с `--disable-dynamic-vram`); иначе используется обычный путь. `dequant_dtype` и `patch_dtype` действуют только в обычном пути.
+- Переменные окружения не читаются: каждая настройка — опция узла.
 
 Список моделей, типы квантов и скорость: [docs/models.md](docs/models.md), [docs/quants.md](docs/quants.md).
 
@@ -182,13 +185,13 @@ git clone https://github.com/Zrn59/ComfyUI-GGUF-Next ComfyUI\custom_nodes\ComfyU
 Исправлено в 0.1.1:
 
 - **Текстовый энкодер Mistral 3 / Ministral-3 (ERNIE-Image) не загружался** на ComfyUI 0.42 и новее: `KeyError: 'default_num_special_tokens'`.
-- **С медленного диска модель больше свободной RAM работала в 2–3 раза медленнее оригинала**, потому что веса, не поместившиеся в страничный кеш, перечитывались на каждом шаге (Flux Q8_0 598 с против 294 с на HDD). Теперь, если `comfy.storage.fast_storage()` из ComfyUI сообщает, что диск медленный, модель копируется в RAM и своп, как в оригинале, если они могут её вместить. В бенчмарке это выровняло прогоны с HDD с оригиналом. ComfyUI определяет тип диска не везде (на btrfs отвечает «неизвестно»); там для модели на медленном диске задай `GGUF_RELEASE_MMAP=1`.
+- **С медленного диска модель больше свободной RAM работала в 2–3 раза медленнее оригинала**, потому что веса, не поместившиеся в страничный кеш, перечитывались на каждом шаге (Flux Q8_0 598 с против 294 с на HDD). Теперь, если `comfy.storage.fast_storage()` из ComfyUI сообщает, что диск медленный, модель копируется в RAM и своп, как в оригинале, если они могут её вместить. В бенчмарке это выровняло прогоны с HDD с оригиналом. ComfyUI определяет тип диска не везде (на btrfs отвечает «неизвестно»); там для модели на медленном диске поставь `mmap_policy` = `copy to RAM`.
 - **`test_compile_path` падал на gguf master на RTX 30xx.** F8_E4M3 — это одно приведение типа, сливать там нечего, поэтому он больше не компилируется.
 
 Остаётся:
 
-- **При малом числе шагов модель в mmap может быть медленнее**, чем скопированная: Qwen-Image 20B на 8 шагах (225 с против 193 с), HunyuanVideo 1.5 на 4 шагах (380 с против 310 с). `GGUF_RELEASE_MMAP=1` копирует её, как оригинал.
-- **На 4 ГБ Ideogram 4 и Qwen-Image 2.1 не помещаются в VRAM** при деквантовании первого шага. Запускай ComfyUI с `--reserve-vram 1`.
+- **При малом числе шагов модель в mmap может быть медленнее**, чем скопированная: Qwen-Image 20B на 8 шагах (225 с против 193 с), HunyuanVideo 1.5 на 4 шагах (380 с против 310 с). `mmap_policy` = `copy to RAM` копирует её, как оригинал.
+- **На 4 ГБ Ideogram 4 и Qwen-Image 2.1 не помещались в VRAM** при деквантовании первого шага. С 0.1.3 загрузчик сообщает ComfyUI, сколько VRAM нужно самому большому весу на время деквантования (от 4 до 13.5 байт на элемент, замерено для каждого типа), а не только под результат. В ComfyUI 0.46.4 этот OOM на Qwen-Image 2.1 Q4_K_M больше не воспроизводится, ни с этой правкой, ни без неё; Ideogram 4 заново не проверялся. Если OOM всё же случится, запускай ComfyUI с `--reserve-vram 1`.
 
 ## Чего не делает
 
@@ -206,7 +209,7 @@ git clone https://github.com/Zrn59/ComfyUI-GGUF-Next ComfyUI\custom_nodes\ComfyU
 | --- | --- |
 | pytest: 25 тестов ядер, слоёв и загрузчика. CPU и CUDA, с `torch.compile` и без, gguf 0.13.0, 0.17.1, 0.19.0 и master | все проходят |
 | Каждое ядро деквантования, для которого в gguf-py 0.19 есть эталон (24 типа), синтетические данные, выход в fp32, CPU и CUDA. У Q1_0 и Q8_K свои тесты | бит-в-бит |
-| Картинка Anima против city96: Unet Loader (GGUF), Advanced, с LoRA, `GGUF_RELEASE_MMAP=0` и `1` | бит-в-бит |
+| Картинка Anima против city96: Unet Loader (GGUF), Advanced, с LoRA, оба режима mmap (`mmap_policy`, до 0.1.3 — переменная `GGUF_RELEASE_MMAP`) | бит-в-бит |
 | Кодирование текста Qwen2.5-VL-7B против city96 и leejet | бит-в-бит |
 | `compile_dequant` на каждом квантованном тензоре файла Anima | никогда не дальше от fp32, чем обычный путь |
 | Бенчмарк: 2481 задача, 22 диффузионные модели, 10 семейств текстовых энкодеров, 10 других паков | [результаты выше](#бенчмарк), сырые данные на [GitHub](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) и [Hugging Face](https://huggingface.co/datasets/Zrn59/ComfyUI-GGUF-Next-benchmark) |

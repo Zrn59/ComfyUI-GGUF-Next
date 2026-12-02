@@ -233,6 +233,29 @@ def test_module_level_cast_dequantizes(ops, dq):
     plain.weight = torch.nn.Parameter(w.clone(), requires_grad=False)
     assert torch.equal(comfy.ops.cast_bias_weight(plain, x)[0], w)  # non-GGML layers go to ComfyUI unchanged
 
+def test_dynamic_layout_matches_regular_path(ops, dq):
+    # dynamic_vram: a GGUF weight wrapped in ComfyUI's QuantizedTensor must dequantize to exactly what the
+    # regular path gives (kernel's own precision, then the cast to the compute dtype)
+    dynamic = importlib.import_module("gguf_next.dynamic")
+    if dynamic.QuantizedTensor is None:
+        pytest.skip("comfy_kitchen not installed")
+    Q = gguf.GGMLQuantizationType
+    for t in (rand_q((64, 256), Q.Q4_K, ops), rand_q((64, 256), Q.Q6_K, ops), make_q(torch.randn(64, 256), Q.Q8_0, ops)):
+        q = dynamic.to_quantized(t)
+        assert isinstance(q, dynamic.QuantizedTensor) and tuple(q.shape) == (64, 256)
+        for dt in (torch.bfloat16, torch.float16, torch.float32):
+            assert torch.equal(q.dequantize().to(dt), dq.dequantize_tensor(t, dtype=dt))
+    g = torch.Generator().manual_seed(3)
+    q8 = torch.randint(-127, 128, (16, 256), dtype=torch.int8, generator=g)
+    cr = ops.GGMLTensor(q8, tensor_type=dq.INT8_CONVROT, tensor_shape=torch.Size((16, 256)))
+    cr.comfy_scale, cr.convrot_groupsize, cr.comfy_quant_group = 2.0 ** torch.randint(-8, 1, (16,), generator=g).float(), 256, 0
+    assert torch.equal(dynamic.to_quantized(cr).dequantize(), dq.dequantize_tensor(cr, dtype=torch.float32))
+    f16 = ops.GGMLTensor(torch.randn(4, 4).half(), tensor_type=gguf.GGMLQuantizationType.F16, tensor_shape=torch.Size((4, 4)))
+    assert type(dynamic.to_quantized(f16)) is torch.Tensor
+    raw = torch.from_numpy(gguf.quants.quantize(torch.randn(4, 8).numpy(), gguf.GGMLQuantizationType.BF16))
+    bf = ops.GGMLTensor(raw, tensor_type=gguf.GGMLQuantizationType.BF16, tensor_shape=torch.Size((4, 8)))
+    assert torch.equal(dynamic.to_quantized(bf).float(), dq.dequantize_tensor(bf, dtype=torch.float32))
+
 if __name__ == "__main__":
     ops, dq = setup()
     if ops is None:
