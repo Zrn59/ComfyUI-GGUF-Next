@@ -212,9 +212,37 @@ def test_convrot_dequant_chunks(ops, dq, monkeypatch):
     whole = dq.dequantize_tensor(t, dtype=torch.float32)
     h = dq.regular_hadamard(256, "cpu")
     assert torch.equal(whole, ((q8.float() * scale[:, None]).reshape(n, -1, 256) @ h).reshape(n, k))
-    monkeypatch.setattr(dq, "_CONVROT_CHUNK", 3 * k) # 3 rows per chunk, last chunk partial
+    monkeypatch.setattr(dq, "CONVROT_CHUNK", 3 * k) # 3 rows per chunk, last chunk partial
     assert torch.equal(dq.dequantize_tensor(t, dtype=torch.float32), whole)
     assert dq.dequantize_tensor(t, dtype=torch.float16).dtype == torch.float16
+
+def test_compile_ggml_tensor_input(ops, dq):
+    # compile_dequant on the weights a layer holds (GGMLTensor, not a plain tensor): every type compiles,
+    # and the result is the eager one (BF16 failed to compile on the subclass and fell back to eager)
+    if os.environ.get("GGUF_TEST_COMPILE", "0") != "1":
+        pytest.skip("set GGUF_TEST_COMPILE=1")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    Q = gguf.GGMLQuantizationType
+    weights = [make_q(torch.randn(16, 256), q, ops).to(device) for q in (Q.BF16, Q.Q8_0)]
+    weights += [rand_q((16, 256), q, ops).to(device) for q in (Q.Q4_K, Q.Q6_K)]
+    torch._dynamo.reset()
+    dq._compile_failed.clear()
+    try:
+        for t in weights:
+            for dt in (torch.float32, torch.float16): # fp32 kernels match bit for bit, fp16 ones within rounding
+                dq.set_compile_dequant(False)
+                ref = dq.dequantize_tensor(t, dtype=dt, dequant_dtype=dt)
+                dq.set_compile_dequant(True)
+                dq.dequantize_tensor(t, dtype=dt, dequant_dtype=dt) # first call per device runs eager
+                out = dq.dequantize_tensor(t, dtype=dt, dequant_dtype=dt)
+                assert out.dtype == ref.dtype and out.shape == (16, 256)
+                if dt == torch.float32:
+                    assert torch.equal(out, ref), t.tensor_type.name
+                else:
+                    assert torch.allclose(out.float(), ref.float(), rtol=1e-2, atol=1e-3), t.tensor_type.name
+    finally:
+        dq.set_compile_dequant(False)
+    assert not dq._compile_failed, dq._compile_failed
 
 def test_module_level_cast_dequantizes(ops, dq):
     # Qwen3.5's decode step and untied lm_head logits read weights through comfy.ops.cast_bias_weight /

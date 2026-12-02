@@ -15,17 +15,16 @@ import comfy.model_patcher
 import comfy.model_management
 import folder_paths
 
-from .ops import GGMLOps, GGMLLayer, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
+from .ops import GGMLOps, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
 from .loader import gguf_sd_loader, gguf_clip_loader
-from .dequant import is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes, COMFY_QTYPES
-from . import dequant
+from .dequant import is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
+from .memory import MMAP_POLICIES, annotate_file_path, dequant_reserve_bytes, release_mmap_policy, reserve_dequant_memory
 from . import dynamic
 
 logging.info(f"ComfyUI-GGUF-Next: native dequant for {', '.join(supported_qtypes())}")
 
 def warn_on_duplicate_install():
     """Both packs register the same node IDs - whichever loads last silently wins."""
-    import os
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
     dupes = []
@@ -49,7 +48,7 @@ def warn_on_duplicate_install():
 
 warn_on_duplicate_install()
 
-def update_folder_names_and_paths(key, targets=[]):
+def update_folder_names_and_paths(key, targets=()):
     # check for existing key
     base = folder_paths.folder_names_and_paths.get(key, ([], {}))
     base = base[0] if isinstance(base[0], (list, set, tuple)) else []
@@ -63,108 +62,6 @@ def update_folder_names_and_paths(key, targets=[]):
 # Add a custom keys for files ending in .gguf
 update_folder_names_and_paths("unet_gguf", ["diffusion_models", "unet"])
 update_folder_names_and_paths("clip_gguf", ["text_encoders", "clip"])
-
-def storage_is_slow(path):
-    """True only when ComfyUI positively detects the file's disk as slow (comfy.storage.fast_storage is False).
-    Unknown (None, e.g. btrfs, or a ComfyUI without comfy.storage) counts as fast."""
-    if not path:
-        return False
-    try:
-        import comfy.storage
-        return comfy.storage.fast_storage(path) is False
-    except Exception:
-        return False
-
-MMAP_POLICIES = ("auto", "copy to RAM", "keep mmap")
-
-# Peak extra VRAM while one quantized weight is dequantized, in bytes per element of the weight:
-# the bf16/fp16 output (2) plus the kernels' temporaries. Measured on CUDA with a 12288x4096 weight.
-DEQUANT_PEAK_BYTES = {
-    "BF16": 8, "Q1_0": 4, "Q2_K": 5.5, "Q3_K": 5.5, "Q4_0": 4, "Q4_1": 5, "Q4_K": 5.5, "Q5_0": 10, "Q5_1": 10,
-    "Q5_K": 7.5, "Q6_K": 5.5, "Q8_0": 4, "Q8_K": 6, "TQ1_0": 13, "TQ2_0": 4, "IQ1_S": 7.5, "IQ1_M": 7.5,
-    "IQ2_XXS": 9.5, "IQ2_XS": 9.5, "IQ2_S": 9, "IQ3_XXS": 9.5, "IQ3_S": 9.5, "IQ4_NL": 11, "IQ4_XS": 10.5,
-    "MXFP4": 13.5, "NVFP4": 13.5,
-}
-DEQUANT_PEAK_DEFAULT = 13.5
-
-def _dequant_peak_bytes(w):
-    if w is None or not is_quantized(w):
-        return 0
-    numel = 1
-    for v in getattr(w, "tensor_shape", w.shape):
-        numel *= int(v)
-    qtype = getattr(w, "tensor_type", None)
-    if qtype in COMFY_QTYPES: # decoded in row chunks: the output plus three fp32 chunks
-        return numel * 2 + 3 * dequant._CONVROT_CHUNK * 4
-    return int(numel * DEQUANT_PEAK_BYTES.get(getattr(qtype, "name", ""), DEQUANT_PEAK_DEFAULT))
-
-def dequant_reserve_bytes(module_or_tensors):
-    """VRAM the largest quantized weight needs while it is dequantized for a layer call.
-    ComfyUI only budgets the output tensor (2 bytes per element), so on a nearly full card the
-    temporaries ran out of memory (Ideogram 4 and Qwen-Image 2.1 on 4 GB). Takes a model (its GGML
-    layers' weights) or an iterable of tensors (a state dict's values)."""
-    if isinstance(module_or_tensors, torch.nn.Module):
-        tensors = (getattr(m, p, None) for m in module_or_tensors.modules() if isinstance(m, GGMLLayer)
-                   for p in ("weight", "bias"))
-    else:
-        tensors = module_or_tensors
-    return max((_dequant_peak_bytes(w) for w in tensors), default=0)
-
-def reserve_dequant_memory(base_model, reserve_bytes):
-    """Make the sampler keep reserve_bytes of VRAM free for dequantization when it decides how much
-    of the model to load (comfy.sampler_helpers asks model.model.memory_required)."""
-    if reserve_bytes <= 0 or getattr(base_model, "_gguf_dequant_reserve", 0) == reserve_bytes:
-        return
-    orig = getattr(base_model, "_gguf_memory_required", None) or base_model.memory_required
-    def memory_required(*args, **kwargs):
-        return orig(*args, **kwargs) + reserve_bytes
-    base_model._gguf_memory_required = orig
-    base_model._gguf_dequant_reserve = reserve_bytes
-    base_model.memory_required = memory_required
-
-def annotate_file_path(sd, path):
-    """Tell ComfyUI which file the weights come from: its fast-disk check (dynamic VRAM, the
-    "Model storage policy" log line) otherwise sees no path for GGUF models."""
-    try:
-        import comfy.storage
-        comfy.storage.annotate_state_dict(sd, path)
-    except Exception:
-        pass
-
-def release_mmap_policy(model_bytes, available_bytes=None, path=None, swap_free_bytes=None, mode="auto"):
-    """Whether to copy the offloaded weights out of the file mmap on first load, as upstream does.
-    For a model bigger than free RAM that copy can only land in swap, so it is skipped and the weights
-    are read from the file through the page cache instead. From a slow disk (HDD) re-reading the file
-    on every step costs more than one copy into RAM and swap, so there the model is copied whenever
-    RAM and free swap can hold it. The mmap_policy option of Unet Loader (GGUF/Advanced) can force
-    either way: "copy to RAM" (upstream behaviour) or "keep mmap"."""
-    if mode == "copy to RAM":
-        return True
-    if mode == "keep mmap":
-        return False
-    try:
-        import psutil
-    except Exception:
-        psutil = None
-    if available_bytes is None:
-        if psutil is None:
-            return True
-        try:
-            available_bytes = psutil.virtual_memory().available
-        except Exception:
-            return True
-    if model_bytes < available_bytes * 0.8:
-        return True
-    if storage_is_slow(path):
-        if swap_free_bytes is None:
-            try:
-                swap_free_bytes = psutil.swap_memory().free if psutil is not None else 0
-            except Exception:
-                swap_free_bytes = 0
-        if model_bytes < (available_bytes + swap_free_bytes) * 0.8:
-            logging.info("ComfyUI-GGUF: model file is on a slow disk, copying it to RAM instead of re-reading it on every step")
-            return True
-    return False
 
 class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     patch_on_device = False
@@ -252,7 +149,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
                             continue
             if linked and self.load_device != self.offload_device:
                 logging.info(f"Attempting to release mmap ({len(linked)})")
-                for n, m in linked:
+                for _, m in linked:
                     # TODO: possible to OOM, find better way to detach
                     m.to(self.load_device).to(self.offload_device)
             self.mmap_released = True
@@ -361,51 +258,24 @@ class UnetLoaderGGUF:
 
     def load_unet(self, unet_name, dequant_dtype=None, patch_dtype=None, patch_on_device=None, compile_dequant=None,
                   mmap_policy="auto", model_dtype="default", dynamic_vram="off"):
+        if compile_dequant is not None:
+            set_compile_dequant(compile_dequant)
         if dynamic_vram == "on":
             if dynamic.available():
-                if compile_dequant is not None:
-                    set_compile_dequant(compile_dequant)
                 return (self.load_unet_dynamic(unet_name, dequant_dtype, patch_dtype, patch_on_device, mmap_policy, model_dtype),)
             logging.warning("ComfyUI-GGUF: dynamic VRAM isn't available in this ComfyUI (needs comfy-aimdo, and no "
                             "--disable-dynamic-vram), loading on the regular GGUF path")
         ops = GGMLOps()
-        if compile_dequant is not None:
-            set_compile_dequant(compile_dequant)
+        ops.Linear.dequant_dtype = _dtype_option(dequant_dtype)
+        ops.Linear.patch_dtype = _dtype_option(patch_dtype)
 
-        if dequant_dtype in ("default", None):
-            ops.Linear.dequant_dtype = None
-        elif dequant_dtype in ["target"]:
-            ops.Linear.dequant_dtype = dequant_dtype
-        else:
-            ops.Linear.dequant_dtype = getattr(torch, dequant_dtype)
-
-        if patch_dtype in ("default", None):
-            ops.Linear.patch_dtype = None
-        elif patch_dtype in ["target"]:
-            ops.Linear.patch_dtype = patch_dtype
-        else:
-            ops.Linear.patch_dtype = getattr(torch, patch_dtype)
-
-        # init model
-        unet_path = folder_paths.get_full_path("unet", unet_name)
-        sd, extra = gguf_sd_loader(unet_path)
+        unet_path, sd, extra = _read_unet(unet_name)
         annotate_file_path(sd, unet_path)
-
-        kwargs = {}
-        valid_params = inspect.signature(comfy.sd.load_diffusion_model_state_dict).parameters
-        if "metadata" in valid_params:
-            kwargs["metadata"] = extra.get("metadata", {})
-
         model_options = {"custom_operations": ops}
-        if model_dtype not in ("default", None):
-            model_options["dtype"] = getattr(torch, model_dtype)
+        if _dtype_option(model_dtype) is not None:
+            model_options["dtype"] = _dtype_option(model_dtype)
         with dequant_on_copy():
-            model = comfy.sd.load_diffusion_model_state_dict(sd, model_options=model_options, **kwargs)
-        if model is None:
-            logging.error("ERROR UNSUPPORTED UNET {}".format(unet_path))
-            raise RuntimeError(
-                "ERROR: Could not detect model type of: {}\n(gguf arch: {}) - this ComfyUI version may not support this model yet, try updating ComfyUI.".format(
-                    unet_path, extra.get("arch_str")))
+            model = _load_diffusion_model(sd, extra, unet_path, model_options)
         fixed = dequantize_bare_tensors(model.model.diffusion_model, model.model.get_dtype())
         if fixed:
             logging.info(f"ComfyUI-GGUF: dequantized {fixed} quantized tensor(s) outside GGML layers")
@@ -419,26 +289,12 @@ class UnetLoaderGGUF:
     def load_unet_dynamic(self, unet_name, dequant_dtype, patch_dtype, patch_on_device, mmap_policy, model_dtype):
         if dequant_dtype not in ("default", None) or patch_dtype not in ("default", None):
             logging.warning("ComfyUI-GGUF: dequant_dtype / patch_dtype apply to the regular path only, ignored with dynamic_vram")
-        unet_path = folder_paths.get_full_path("unet", unet_name)
-        sd, extra = gguf_sd_loader(unet_path)
-        metadata = extra.get("metadata", {})
-        if model_dtype not in ("default", None):
-            dtype = getattr(torch, model_dtype)
-        else:
-            dtype = dynamic.regular_path_unet_dtype(sd, metadata)
+        unet_path, sd, extra = _read_unet(unet_name)
+        dtype = _dtype_option(model_dtype) or dynamic.regular_path_unet_dtype(sd, extra.get("metadata", {}))
         reserve = dequant_reserve_bytes(sd.values())
         sd = dynamic.quantized_state_dict(sd)
         annotate_file_path(sd, unet_path)
-
-        kwargs = {}
-        valid_params = inspect.signature(comfy.sd.load_diffusion_model_state_dict).parameters
-        if "metadata" in valid_params:
-            kwargs["metadata"] = metadata
-        model = comfy.sd.load_diffusion_model_state_dict(sd, model_options={"dtype": dtype} if dtype is not None else {}, **kwargs)
-        if model is None:
-            raise RuntimeError(
-                "ERROR: Could not detect model type of: {}\n(gguf arch: {}) - this ComfyUI version may not support this model yet, try updating ComfyUI.".format(
-                    unet_path, extra.get("arch_str")))
+        model = _load_diffusion_model(sd, extra, unet_path, {"dtype": dtype} if dtype is not None else {})
         fixed = dynamic.dequantize_bare_quantized(model.model.diffusion_model, model.model.get_dtype())
         if fixed:
             logging.info(f"ComfyUI-GGUF: dequantized {fixed} quantized tensor(s) outside model layers")
@@ -449,6 +305,29 @@ class UnetLoaderGGUF:
         model.cached_patcher_init = (load_unet_regular, (unet_name, dequant_dtype, patch_dtype, patch_on_device, mmap_policy, model_dtype))
         logging.info(f"ComfyUI-GGUF: '{unet_name}' loaded for dynamic VRAM, compute dtype {model.model.get_dtype()}")
         return model
+
+def _dtype_option(name):
+    """A loader dtype option: None for "default", "target" as is, a torch dtype for its name."""
+    if name in ("default", None):
+        return None
+    return name if name == "target" else getattr(torch, name)
+
+def _read_unet(unet_name):
+    unet_path = folder_paths.get_full_path("unet", unet_name)
+    sd, extra = gguf_sd_loader(unet_path)
+    return unet_path, sd, extra
+
+def _load_diffusion_model(sd, extra, unet_path, model_options):
+    kwargs = {}
+    if "metadata" in inspect.signature(comfy.sd.load_diffusion_model_state_dict).parameters:
+        kwargs["metadata"] = extra.get("metadata", {})
+    model = comfy.sd.load_diffusion_model_state_dict(sd, model_options=model_options, **kwargs)
+    if model is None:
+        logging.error("ERROR UNSUPPORTED UNET {}".format(unet_path))
+        raise RuntimeError(
+            "ERROR: Could not detect model type of: {}\n(gguf arch: {}) - this ComfyUI version may not support this model yet, try updating ComfyUI.".format(
+                unet_path, extra.get("arch_str")))
+    return model
 
 class UnetLoaderGGUFAdvanced(UnetLoaderGGUF):
     @classmethod
@@ -482,6 +361,11 @@ class UnetLoaderGGUFAdvanced(UnetLoaderGGUF):
         }
     TITLE = "Unet Loader (GGUF/Advanced)"
 
+CLIP_DEVICE_INPUT = (["default", "cpu"], {
+    "advanced": True,
+    "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option.",
+})
+
 class CLIPLoaderGGUF:
     @classmethod
     def INPUT_TYPES(s):
@@ -492,7 +376,7 @@ class CLIPLoaderGGUF:
                 "type": base["required"]["type"],
             },
             "optional": {
-                "device": (["default", "cpu"], {"advanced": True, "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."}),
+                "device": CLIP_DEVICE_INPUT,
             },
         }
 
@@ -558,7 +442,7 @@ class DualCLIPLoaderGGUF(CLIPLoaderGGUF):
                 "type": base["required"]["type"],
             },
             "optional": {
-                "device": (["default", "cpu"], {"advanced": True, "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."}),
+                "device": CLIP_DEVICE_INPUT,
             },
         }
 
@@ -582,7 +466,7 @@ class TripleCLIPLoaderGGUF(CLIPLoaderGGUF):
                 "clip_name3": file_options,
             },
             "optional": {
-                "device": (["default", "cpu"], {"advanced": True, "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."}),
+                "device": CLIP_DEVICE_INPUT,
             },
         }
 
@@ -608,7 +492,7 @@ class QuadrupleCLIPLoaderGGUF(CLIPLoaderGGUF):
                 "clip_name4": file_options,
             },
             "optional": {
-                "device": (["default", "cpu"], {"advanced": True, "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."}),
+                "device": CLIP_DEVICE_INPUT,
             },
         }
 

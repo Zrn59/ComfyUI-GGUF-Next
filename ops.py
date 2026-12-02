@@ -60,13 +60,13 @@ class GGMLTensor(torch.Tensor):
     """
     Main tensor-like class for storing quantized weights
     """
-    def __init__(self, *args, tensor_type, tensor_shape, patches=[], **kwargs):
+    def __init__(self, *args, tensor_type, tensor_shape, patches=None, **kwargs):
         super().__init__()
         self.tensor_type = tensor_type
         self.tensor_shape = tensor_shape
-        self.patches = patches
+        self.patches = [] if patches is None else patches
 
-    def __new__(cls, *args, tensor_type, tensor_shape, patches=[], **kwargs):
+    def __new__(cls, *args, tensor_type, tensor_shape, patches=None, **kwargs):
         return super().__new__(cls, *args, **kwargs)
 
     def to(self, *args, **kwargs):
@@ -241,7 +241,7 @@ class GGMLLayer(torch.nn.Module):
         patch_list = []
         device = tensor.device
         key = None
-        for patches, key in getattr(tensor, "patches", []):
+        for patches, key in getattr(tensor, "patches", []): # noqa: B007 - the last key is used below
             patch_list += move_patch_to_device(patches, device)
 
         # dequantize tensor while patches load

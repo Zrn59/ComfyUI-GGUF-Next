@@ -112,7 +112,7 @@ def regular_hadamard(size, device):
 
 # fp32 elements decoded per step: bounds the temporaries to ~64 MB each, so a large layer
 # needs about its output size in VRAM, like the block formats, not 2-3x that in fp32
-_CONVROT_CHUNK = 16 * 1024 * 1024
+CONVROT_CHUNK = 16 * 1024 * 1024
 
 def _decode_convrot_rows(qtype, raw, scale, out_f, in_f, quant_group, r0, r1):
     """Codes times scales for rows r0:r1, in fp32 (still in the rotated basis)."""
@@ -142,7 +142,7 @@ def dequantize_comfy_quant(tensor, dtype=None):
     group = getattr(tensor, "convrot_groupsize", 0)
     h = regular_hadamard(group, raw.device) if group else None
     out = torch.empty((out_f, in_f), dtype=dtype or torch.float32, device=raw.device)
-    rows = max(1, _CONVROT_CHUNK // in_f)
+    rows = max(1, CONVROT_CHUNK // in_f)
     for r0 in range(0, out_f, rows):
         r1 = min(out_f, r0 + rows)
         w = _decode_convrot_rows(qtype, raw, scale, out_f, in_f, getattr(tensor, "comfy_quant_group", 0), r0, r1)
@@ -176,6 +176,9 @@ def dequantize(data, qtype, oshape, dtype=None):
     """
     block_size, type_size = gguf.GGML_QUANT_SIZES[qtype]
 
+    if type(data) is not torch.Tensor:
+        # the kernels get a plain tensor: under torch.compile a GGMLTensor's view(dtype) fails (BF16)
+        data = torch.Tensor(data) # NOTE: an alias, no copy; as_subclass() breaks TorchCompileModel
     rows = data.reshape(
         (-1, data.shape[-1])
     ).view(torch.uint8)

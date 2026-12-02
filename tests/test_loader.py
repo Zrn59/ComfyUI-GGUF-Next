@@ -222,21 +222,21 @@ def test_convert_fingerprints(convert):
 
 
 def test_release_mmap_policy(_comfy, monkeypatch):
-    nodes = importlib.import_module("gguf_next.nodes")
-    pol = nodes.release_mmap_policy
+    memory = importlib.import_module("gguf_next.memory")
+    pol = memory.release_mmap_policy
     assert pol(1 << 30, available_bytes=8 << 30)  # fits: copy out of the mmap, as upstream
     assert not pol(15 << 30, available_bytes=8 << 30)  # bigger than free RAM: stay file-backed
     assert pol(15 << 30, available_bytes=8 << 30, mode="copy to RAM")
     assert not pol(1 << 30, available_bytes=8 << 30, mode="keep mmap")
-    assert nodes.MMAP_POLICIES == ("auto", "copy to RAM", "keep mmap")
+    assert memory.MMAP_POLICIES == ("auto", "copy to RAM", "keep mmap")
 
 
 def test_release_mmap_policy_slow_disk(_comfy, monkeypatch):
     # From a slow disk the model is copied whenever RAM + free swap can hold it (benchmark issue N3);
     # an unknown disk type (fast_storage None) keeps the RAM-only rule.
-    nodes = importlib.import_module("gguf_next.nodes")
-    pol = nodes.release_mmap_policy
-    monkeypatch.setattr(nodes, "storage_is_slow", lambda path: path == "/hdd/model.gguf")
+    memory = importlib.import_module("gguf_next.memory")
+    pol = memory.release_mmap_policy
+    monkeypatch.setattr(memory, "storage_is_slow", lambda path: path == "/hdd/model.gguf")
     big, ram = 13 << 30, 9 << 30
     assert pol(big, available_bytes=ram, path="/hdd/model.gguf", swap_free_bytes=64 << 30)
     assert not pol(big, available_bytes=ram, path="/hdd/model.gguf", swap_free_bytes=0)  # no room to copy: stay mmap'd
@@ -246,9 +246,9 @@ def test_release_mmap_policy_slow_disk(_comfy, monkeypatch):
 
 
 def test_storage_is_slow_unknown_is_fast(_comfy):
-    nodes = importlib.import_module("gguf_next.nodes")
-    assert nodes.storage_is_slow(None) is False
-    assert nodes.storage_is_slow("/nonexistent/model.gguf") is False
+    memory = importlib.import_module("gguf_next.memory")
+    assert memory.storage_is_slow(None) is False
+    assert memory.storage_is_slow("/nonexistent/model.gguf") is False
 
 
 def test_tekken_tokenizer_has_special_token_count(loader, tmp_path):
@@ -400,20 +400,20 @@ def test_qwen3vl_detection_markers(loader, lm_hidden, vis):
 def test_dequant_reserve(_comfy, ops, dq):
     # the sampler must keep room for the largest weight's dequant temporaries, not just its output
     import gguf as _gguf
-    nodes = importlib.import_module("gguf_next.nodes")
+    memory = importlib.import_module("gguf_next.memory")
     m = torch.nn.Sequential(ops.GGMLOps.Linear(256, 64, bias=False), ops.GGMLOps.Linear(256, 128, bias=False))
     for lin, rows in zip(m, (64, 128)):
         raw = torch.zeros(rows, 256 // 32 * 18, dtype=torch.uint8)
         lin.weight = torch.nn.Parameter(ops.GGMLTensor(raw, tensor_type=_gguf.GGMLQuantizationType.Q4_0,
                                                        tensor_shape=torch.Size((rows, 256))), requires_grad=False)
-    assert nodes.dequant_reserve_bytes(m) == 128 * 256 * nodes.DEQUANT_PEAK_BYTES["Q4_0"]
+    assert memory.dequant_reserve_bytes(m) == 128 * 256 * memory.DEQUANT_PEAK_BYTES["Q4_0"]
 
     class Base:
-        def memory_required(self, input_shape, cond_shapes={}):
+        def memory_required(self, input_shape, cond_shapes=None):
             return 1000
     b = Base()
-    nodes.reserve_dequant_memory(b, 24)
-    nodes.reserve_dequant_memory(b, 24)  # idempotent: not added twice
+    memory.reserve_dequant_memory(b, 24)
+    memory.reserve_dequant_memory(b, 24)  # idempotent: not added twice
     assert b.memory_required([1, 4, 8, 8]) == 1024
-    nodes.reserve_dequant_memory(b, 100) # a reload with another model replaces the reserve
+    memory.reserve_dequant_memory(b, 100) # a reload with another model replaces the reserve
     assert b.memory_required([1, 4, 8, 8]) == 1100

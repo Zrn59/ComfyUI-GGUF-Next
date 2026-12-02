@@ -676,8 +676,8 @@ def gguf_tokenizer_loader(path, temb_shape):
     logging.info("Attempting to recreate sentencepiece tokenizer from GGUF file metadata...")
     try:
         from sentencepiece import sentencepiece_model_pb2 as model
-    except ImportError:
-        raise ImportError("Please make sure sentencepiece and protobuf are installed.\npip install sentencepiece protobuf")
+    except ImportError as e:
+        raise ImportError("Please make sure sentencepiece and protobuf are installed.\npip install sentencepiece protobuf") from e
     spm = model.ModelProto()
 
     reader = gguf.GGUFReader(path)
@@ -697,7 +697,7 @@ def gguf_tokenizer_loader(path, temb_shape):
     scores = get_list_field(reader, "tokenizer.ggml.scores", float)
     toktypes = get_list_field(reader, "tokenizer.ggml.token_type", int)
 
-    for idx, (token, score, toktype) in enumerate(zip(tokens, scores, toktypes)):
+    for token, score, toktype in zip(tokens, scores, toktypes):
         piece = spm.SentencePiece()
         piece.piece = token
         piece.score = score
@@ -770,8 +770,8 @@ def gguf_gemma_tokenizer_loader(path):
     logging.info("Attempting to recreate sentencepiece tokenizer from GGUF file metadata...")
     try:
         from sentencepiece import sentencepiece_model_pb2 as model
-    except ImportError:
-        raise ImportError("Please install sentencepiece and protobuf.\npip install sentencepiece protobuf")
+    except ImportError as e:
+        raise ImportError("Please install sentencepiece and protobuf.\npip install sentencepiece protobuf") from e
     spm = model.ModelProto()
     reader = gguf.GGUFReader(path)
 

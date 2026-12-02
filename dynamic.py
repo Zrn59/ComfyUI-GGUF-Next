@@ -13,6 +13,7 @@ the same as the regular path:
     from the wrapped tensors (which would favour fp16).
 """
 import dataclasses
+import functools
 import logging
 import types
 
@@ -46,20 +47,14 @@ def available():
 _QTYPES = {q.name: q for q in COMFY_QTYPES}
 _QTYPES.update({q.name: q for q in dequantize_functions})
 
-def _native_dtype(qtype):
+@functools.lru_cache(maxsize=None)
+def native_dtype(qtype):
     """dtype the kernel returns when no dtype is asked for (what the regular path casts from)."""
     if qtype in COMFY_QTYPES:
         return torch.float32
     block, size = gguf.GGML_QUANT_SIZES[qtype]
     probe = torch.zeros((1, size), dtype=torch.uint8)
     return dequantize(probe, qtype, (block,), dtype=None).dtype
-
-_NATIVE_DTYPES = {}
-
-def native_dtype(qtype):
-    if qtype not in _NATIVE_DTYPES:
-        _NATIVE_DTYPES[qtype] = _native_dtype(qtype)
-    return _NATIVE_DTYPES[qtype]
 
 if QuantizedTensor is not None:
     @dataclasses.dataclass(frozen=True)

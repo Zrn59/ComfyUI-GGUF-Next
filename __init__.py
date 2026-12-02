@@ -1,6 +1,6 @@
 # only import if running as a custom node
 try:
-    import comfy.utils
+    import comfy.utils # noqa: F401 - only present when running inside ComfyUI
 except ImportError:
     pass
 else:
