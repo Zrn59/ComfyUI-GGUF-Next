@@ -11,5 +11,5 @@
 | Какие диффузионные модели и текстовые энкодеры загружаются | [models.md](models.md) |
 | Какие типы квантов поддерживаются, сколько это стоит по времени, что делает `compile_dequant` | [quants.md](quants.md) |
 | Как запустить тесты и что они проверяют | [testing.md](testing.md) |
-| Как сделать свой GGUF (`convert.py`, `llama-quantize`) | [../tools/README.md](../tools/README.md) (на английском) |
+| Как сделать свой GGUF (`convert.py`, `llama-quantize` из llama.cpp v1.1.0 с `lcpp.patch`, свой тип для отдельных тензоров через `--tensor-type`) | [../tools/README.md](../tools/README.md) (на английском) |
 | Лицензии и чужой код | [../NOTICE](../NOTICE), [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) |

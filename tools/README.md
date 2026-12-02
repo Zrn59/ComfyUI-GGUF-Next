@@ -29,49 +29,28 @@ python fix_lines_ending.py
 Git clone llama.cpp into the current folder:
 
 ```
-git clone https://github.com/ggerganov/llama.cpp
+git clone https://github.com/ggml-org/llama.cpp
 ```
 
-Check out the correct branch, then apply the custom patch needed to add image model support to the repo you just cloned.
+Check out the release the patch is made for, then apply the custom patch needed to add image model support to the repo you just cloned.
 
 ```
 cd llama.cpp
-git checkout tags/b3962
-git apply ..\lcpp.patch
+git checkout tags/v1.1.0
+git apply ../lcpp.patch
 ```
 
-Compile the llama-quantize binary. This example uses cmake, on linux you can just use make.
+The patch targets llama.cpp `v1.1.0` (since ComfyUI-GGUF-Next 0.1.3; before that it was `b3962`). It may not apply to other versions.
 
-### Visual Studio 2019, Linux, etc...
+Compile the llama-quantize binary. A CPU build is enough, quantization does not use the GPU.
 
 ```
-mkdir build
 cmake -B build
-cmake --build build --config Debug -j10 --target llama-quantize
+cmake --build build --config Release -j --target llama-quantize
 cd ..
 ```
 
-### Visual Studio 2022
-
-```
-mkdir build
-cmake -B build -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_STANDARD_REQUIRED=ON -DCMAKE_CXX_FLAGS="-std=c++17"
-```
-
-Edit the `llama.cpp\common\log.cpp` file, inserts two lines after the existing first line:
-
-```
-#include "log.h"
-
-#define _SILENCE_CXX23_CHRONO_DEPRECATION_WARNING
-#include <chrono>
-```
-
-Then you can build the project:
-```
-cmake --build build --config Debug -j10 --target llama-quantize
-cd ..
-```
+The binary ends up in `llama.cpp/build/bin/` (`llama.cpp\build\bin\Release\` with Visual Studio). Only the Linux build was tested.
 
 ### Supported architectures
 
@@ -84,13 +63,33 @@ The patch (updated in ComfyUI-GGUF-Next) knows these arch strings:
 
 ### Quantize your model
 
-
-Now you can use the newly build binary to quantize your model to the desired format:
+Now you can use the newly built binary to quantize your model to the desired format:
 ```
-llama.cpp\build\bin\Debug\llama-quantize.exe E:\models\unet\flux1-dev-BF16.gguf E:\models\unet\flux1-dev-Q4_K_S.gguf Q4_K_S
+llama.cpp/build/bin/llama-quantize E:\models\unet\flux1-dev-BF16.gguf E:\models\unet\flux1-dev-Q4_K_S.gguf Q4_K_S
 ```
 
-You can extract the patch again with `git diff src\llama.cpp > lcpp.patch` if you wish to change something and contribute back.
+Add `--dry-run` to print the type each tensor would get without writing a file.
+
+The patch picks the type of each tensor for image models:
+
+- embedders, input/output projections, modulation tables and similar tensors listed per arch stay in the source precision, and so do all tensors that are not 2D;
+- the second FFN / MLP layer (`ffn_down`, `.mlp.layer2`, `.ff.net.2`, ...) gets more bits: Q4_0 → Q4_1, Q5_0 → Q5_1, Q3_K_M → Q4_K, Q3_K_L and Q4_K_S → Q5_K, Q4_K_M and Q5_K_M → Q6_K;
+- so do the attention `v` weights: Q2_K → Q3_K, Q3_K_M → Q5_K for the first two and Q4_K for the rest, Q3_K_L → Q5_K, Q4_K_S → Q5_K for the first four, Q4_K_M and Q5_K_M → Q6_K;
+- and fused `qkv` weights: Q3_K_M and Q3_K_L → Q4_K, Q4_K_M → Q5_K, Q5_K_M → Q6_K;
+- a k-quant tensor whose row length is not a multiple of 256 is kept in F16;
+- IQ file types (IQ1_S … IQ4_XS) are refused. An IQ type for chosen tensors through `--tensor-type` is allowed.
+
+#### Per-tensor overrides
+
+llama.cpp's own `--tensor-type` and `--tensor-type-file` options work with image models and take precedence over the patch's rules. `--tensor-type PATTERN=TYPE` sets the type of every tensor whose name contains a match of the regular expression `PATTERN`; the first matching pattern wins, and the option can be given several times. For example, to keep the Anima / Cosmos MLP down projection at Q4_0 instead of the Q4_1 upgrade:
+
+```
+llama.cpp/build/bin/llama-quantize --tensor-type "mlp\.layer2=q4_0" anima-BF16.gguf anima-Q4_0.gguf Q4_0
+```
+
+`--tensor-type-file FILE` reads the same `PATTERN=TYPE` entries from a file, separated by spaces or new lines. Patterns are lower-cased before matching. Overrides apply only to tensors the patch quantizes: they cannot quantize the tensors kept in source precision. `--pure` turns the patch's per-tensor rules off, so every quantized tensor gets the file type (row-size fallbacks still apply).
+
+You can extract the patch again with `git diff > ../lcpp.patch` from the `llama.cpp` folder if you wish to change something and contribute back.
 
 > [!WARNING] 
 > For hunyuan video/wan 2.1, you will have to run `fix_5d_tensor.py` after the quantization step is done.

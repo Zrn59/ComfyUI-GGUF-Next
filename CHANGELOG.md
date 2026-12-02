@@ -1,5 +1,10 @@
 # Changelog
 
+## Next 0.1.3
+
+### Tools
+- `lcpp.patch` is ported from llama.cpp `b3962` to `v1.1.0`. The image archs and their quantization rules are the same: on a cut-down Anima (`cosmos`) every tensor gets the same type as with the old patch in Q4_0, Q5_0, Q3_K_M, Q4_K_S, Q4_K_M, Q5_K_M and Q8_0, as does the same file written as `comfy_dit` in Q4_0 and Q4_K_M; small SD3 and Wan files keep their 3-dim `pos_embed` / `modulation` tensors; the results load with `gguf_sd_loader`. llama.cpp's `--tensor-type PATTERN=TYPE` and `--tensor-type-file` now work for image models and win over the patch's rules (for example `--tensor-type "mlp\.layer2=q4_0"` keeps the Anima MLP down projection at Q4_0 instead of Q4_1, as asked in [Discussion 1](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/1)); `--pure` turns the rules off. IQ3_XS is refused like the other IQ file types. `tools/README.md` has the new build steps.
+
 ## Next 0.1.2
 
 Fixes for models and formats of other GGUF packs (molbal, leejet, Nif00). Checked on an RTX 3050 Laptop 4 GB with Linux and CUDA only.

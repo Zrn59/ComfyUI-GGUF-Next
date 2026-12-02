@@ -1,8 +1,8 @@
 diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
-index de3c706..0267c1f 100644
+index 0007fa1..200b130 100644
 --- a/ggml/include/ggml.h
 +++ b/ggml/include/ggml.h
-@@ -223,7 +223,7 @@
+@@ -53,7 +53,7 @@
  #define GGML_MAX_OP_PARAMS      64
  
  #ifndef GGML_MAX_NAME
@@ -11,41 +11,152 @@ index de3c706..0267c1f 100644
  #endif
  
  #define GGML_DEFAULT_N_THREADS  4
-@@ -2449,6 +2449,7 @@ extern "C" {
- 
-     // manage tensor info
-     GGML_API void gguf_add_tensor(struct gguf_context * ctx, const struct ggml_tensor * tensor);
-+    GGML_API void gguf_set_tensor_ndim(struct gguf_context * ctx, const char * name, int n_dim);
+diff --git a/ggml/include/gguf.h b/ggml/include/gguf.h
+index b3a1e12..67cbb04 100644
+--- a/ggml/include/gguf.h
++++ b/ggml/include/gguf.h
+@@ -165,6 +165,8 @@ extern "C" {
+     // after changing a tensor's type, the offsets of all tensors with higher indices are immediately recalculated
+     //   in such a way that the tensor data remains as one contiguous block (except for padding)
      GGML_API void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggml_type type);
-     GGML_API void gguf_set_tensor_data(struct gguf_context * ctx, const char * name, const void * data, size_t size);
++    // write at least n_dims dimensions for this tensor, keeping trailing dimensions of size 1
++    GGML_API void gguf_set_tensor_ndim(struct gguf_context * ctx, const char * name, int n_dims);
  
-diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
-index b16c462..6d1568f 100644
---- a/ggml/src/ggml.c
-+++ b/ggml/src/ggml.c
-@@ -22960,6 +22960,14 @@ void gguf_add_tensor(
-     ctx->header.n_tensors++;
+     // assumes that at least gguf_get_tensor_size bytes can be read from data
+     GGML_API void gguf_set_tensor_data(struct gguf_context * ctx, const char * name, const void * data);
+diff --git a/ggml/src/gguf.cpp b/ggml/src/gguf.cpp
+index 1a57b60..5d845ce 100644
+--- a/ggml/src/gguf.cpp
++++ b/ggml/src/gguf.cpp
+@@ -214,6 +214,7 @@ struct gguf_kv {
+ struct gguf_tensor_info {
+     struct ggml_tensor t; // for holding the equivalent info
+     uint64_t offset;      // offset from start of `data`, must be a multiple of `ALIGNMENT`
++    uint32_t n_dims = 0;  // minimum number of dimensions to write, see gguf_set_tensor_ndim
+ };
+ 
+ struct gguf_context {
+@@ -1433,6 +1434,15 @@ void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggm
+     }
  }
  
-+void gguf_set_tensor_ndim(struct gguf_context * ctx, const char * name, const int n_dim) {
-+    const int idx = gguf_find_tensor(ctx, name);
-+    if (idx < 0) {
-+        GGML_ABORT("tensor not found");
++void gguf_set_tensor_ndim(struct gguf_context * ctx, const char * name, int n_dims) {
++    const int64_t tensor_id = gguf_find_tensor(ctx, name);
++    if (tensor_id < 0) {
++        GGML_ABORT("tensor not found: %s", name);
 +    }
-+    ctx->infos[idx].n_dims = n_dim;
++    GGML_ASSERT(n_dims > 0 && n_dims <= GGML_MAX_DIMS);
++    ctx->info[tensor_id].n_dims = n_dims;
 +}
 +
- void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggml_type type) {
-     const int idx = gguf_find_tensor(ctx, name);
-     if (idx < 0) {
-diff --git a/src/llama.cpp b/src/llama.cpp
-index 24e1f1f..859c6c7 100644
---- a/src/llama.cpp
-+++ b/src/llama.cpp
-@@ -205,6 +205,36 @@ enum llm_arch {
-     LLM_ARCH_GRANITE,
-     LLM_ARCH_GRANITE_MOE,
-     LLM_ARCH_CHAMELEON,
+ void gguf_set_tensor_data(struct gguf_context * ctx, const char * name, const void * data) {
+     const int64_t tensor_id = gguf_find_tensor(ctx, name);
+     if (tensor_id < 0) {
+@@ -1531,7 +1541,7 @@ struct gguf_writer_base {
+     void write_tensor_meta(const struct gguf_tensor_info & info) {
+         write(info.t.name);
+ 
+-        const uint32_t n_dims = ggml_n_dims(&info.t);
++        const uint32_t n_dims = std::max<uint32_t>(ggml_n_dims(&info.t), info.n_dims);
+         write(n_dims);
+ 
+         for (uint32_t j = 0; j < n_dims; ++j) {
+diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
+index 53889e0..4896057 100644
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -189,6 +189,36 @@ static const std::map<llm_arch, const char *> LLM_ARCH_NAMES = {
+     { LLM_ARCH_INKLING2,         "inkling2"         },
+     { LLM_ARCH_INKLING2_LOOP,    "inkling2_loop"    },
+     { LLM_ARCH_DOMYN_EDGE,       "domynedge"        },
++    { LLM_ARCH_FLUX,         "flux" },
++    { LLM_ARCH_SD1,          "sd1" },
++    { LLM_ARCH_SDXL,         "sdxl" },
++    { LLM_ARCH_SD3,          "sd3" },
++    { LLM_ARCH_AURA,         "aura" },
++    { LLM_ARCH_LTXV,         "ltxv" },
++    { LLM_ARCH_HYVID,        "hyvid" },
++    { LLM_ARCH_WAN,          "wan" },
++    { LLM_ARCH_HIDREAM,      "hidream" },
++    { LLM_ARCH_COSMOS,       "cosmos" },
++    { LLM_ARCH_LUMINA2,      "lumina2" },
++    { LLM_ARCH_FLUX2,        "flux2" },
++    { LLM_ARCH_FLUX3,        "flux3" },
++    { LLM_ARCH_CHROMA,       "chroma" },
++    { LLM_ARCH_HIDREAM_O1,   "hidream_o1" },
++    { LLM_ARCH_QWEN_IMAGE,   "qwen_image" },
++    { LLM_ARCH_QWEN_IMAGE21, "qwen_image21" },
++    { LLM_ARCH_MINIMAX,      "minimax" },
++    { LLM_ARCH_IDEOGRAM4,    "ideogram4" },
++    { LLM_ARCH_KREA2,        "krea2" },
++    { LLM_ARCH_MOCHI,        "mochi" },
++    { LLM_ARCH_PIXART,       "pixart" },
++    { LLM_ARCH_HYDIT,        "hydit" },
++    { LLM_ARCH_KANDINSKY5,   "kandinsky5" },
++    { LLM_ARCH_BOOGU,        "boogu" },
++    { LLM_ARCH_OMNIGEN2,     "omnigen2" },
++    { LLM_ARCH_MOSS_IMAGE,   "moss_image" },
++    { LLM_ARCH_ACE,          "ace" },
++    { LLM_ARCH_ERNIE_IMAGE,  "ernie" },
++    { LLM_ARCH_COMFY_DIT,    "comfy_dit" },
+     { LLM_ARCH_UNKNOWN,          "(unknown)"        },
+ };
+ 
+@@ -1531,6 +1561,45 @@ bool llm_arch_is_diffusion(const llm_arch & arch) {
+     }
+ }
+ 
++// ComfyUI-GGUF-Next: image/video diffusion models from tools/convert.py
++bool llm_arch_is_image(const llm_arch & arch) {
++    switch (arch) {
++        case LLM_ARCH_FLUX:
++        case LLM_ARCH_SD1:
++        case LLM_ARCH_SDXL:
++        case LLM_ARCH_SD3:
++        case LLM_ARCH_AURA:
++        case LLM_ARCH_LTXV:
++        case LLM_ARCH_HYVID:
++        case LLM_ARCH_WAN:
++        case LLM_ARCH_HIDREAM:
++        case LLM_ARCH_COSMOS:
++        case LLM_ARCH_LUMINA2:
++        case LLM_ARCH_FLUX2:
++        case LLM_ARCH_FLUX3:
++        case LLM_ARCH_CHROMA:
++        case LLM_ARCH_HIDREAM_O1:
++        case LLM_ARCH_QWEN_IMAGE:
++        case LLM_ARCH_QWEN_IMAGE21:
++        case LLM_ARCH_MINIMAX:
++        case LLM_ARCH_IDEOGRAM4:
++        case LLM_ARCH_KREA2:
++        case LLM_ARCH_MOCHI:
++        case LLM_ARCH_PIXART:
++        case LLM_ARCH_HYDIT:
++        case LLM_ARCH_KANDINSKY5:
++        case LLM_ARCH_BOOGU:
++        case LLM_ARCH_OMNIGEN2:
++        case LLM_ARCH_MOSS_IMAGE:
++        case LLM_ARCH_ACE:
++        case LLM_ARCH_ERNIE_IMAGE:
++        case LLM_ARCH_COMFY_DIT:
++            return true;
++        default:
++            return false;
++    }
++}
++
+ bool llm_arch_supports_rs_rollback(const llm_arch & arch) {
+     switch (arch) {
+         case LLM_ARCH_KIMI_K3:
+diff --git a/src/llama-arch.h b/src/llama-arch.h
+index fedc879..6cd5a37 100644
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -193,6 +193,37 @@ enum llm_arch {
+     LLM_ARCH_INKLING2,
+     LLM_ARCH_INKLING2_LOOP,
+     LLM_ARCH_DOMYN_EDGE,
++    // ComfyUI-GGUF-Next: image/video diffusion models, only used by llama-quantize
 +    LLM_ARCH_FLUX,
 +    LLM_ARCH_SD1,
 +    LLM_ARCH_SDXL,
@@ -79,86 +190,42 @@ index 24e1f1f..859c6c7 100644
      LLM_ARCH_UNKNOWN,
  };
  
-@@ -258,6 +288,36 @@ static const std::map<llm_arch, const char *> LLM_ARCH_NAMES = {
-     { LLM_ARCH_GRANITE,         "granite"      },
-     { LLM_ARCH_GRANITE_MOE,     "granitemoe"   },
-     { LLM_ARCH_CHAMELEON,       "chameleon"    },
-+    { LLM_ARCH_FLUX,            "flux"         },
-+    { LLM_ARCH_SD1,             "sd1"          },
-+    { LLM_ARCH_SDXL,            "sdxl"         },
-+    { LLM_ARCH_SD3,             "sd3"          },
-+    { LLM_ARCH_AURA,            "aura"         },
-+    { LLM_ARCH_LTXV,            "ltxv"         },
-+    { LLM_ARCH_HYVID,           "hyvid"        },
-+    { LLM_ARCH_WAN,             "wan"          },
-+    { LLM_ARCH_HIDREAM,         "hidream"      },
-+    { LLM_ARCH_COSMOS,          "cosmos"       },
-+    { LLM_ARCH_LUMINA2,         "lumina2"      },
-+    { LLM_ARCH_FLUX2,        "flux2" },
-+    { LLM_ARCH_FLUX3,        "flux3" },
-+    { LLM_ARCH_CHROMA,       "chroma" },
-+    { LLM_ARCH_HIDREAM_O1,   "hidream_o1" },
-+    { LLM_ARCH_QWEN_IMAGE,   "qwen_image" },
-+    { LLM_ARCH_QWEN_IMAGE21, "qwen_image21" },
-+    { LLM_ARCH_MINIMAX,      "minimax" },
-+    { LLM_ARCH_IDEOGRAM4,    "ideogram4" },
-+    { LLM_ARCH_KREA2,        "krea2" },
-+    { LLM_ARCH_MOCHI,        "mochi" },
-+    { LLM_ARCH_PIXART,       "pixart" },
-+    { LLM_ARCH_HYDIT,        "hydit" },
-+    { LLM_ARCH_KANDINSKY5,   "kandinsky5" },
-+    { LLM_ARCH_BOOGU,        "boogu" },
-+    { LLM_ARCH_OMNIGEN2,     "omnigen2" },
-+    { LLM_ARCH_MOSS_IMAGE,   "moss_image" },
-+    { LLM_ARCH_ACE,          "ace" },
-+    { LLM_ARCH_ERNIE_IMAGE,  "ernie" },
-+    { LLM_ARCH_COMFY_DIT,    "comfy_dit" },
-     { LLM_ARCH_UNKNOWN,         "(unknown)"    },
- };
+@@ -1051,6 +1082,7 @@ const llm_tensor_info & llm_tensor_info_for(llm_tensor tensor);
+ bool llm_arch_is_recurrent      (const llm_arch & arch);
+ bool llm_arch_is_hybrid         (const llm_arch & arch);
+ bool llm_arch_is_diffusion      (const llm_arch & arch);
++bool llm_arch_is_image          (const llm_arch & arch); // ComfyUI-GGUF-Next
+ bool llm_arch_supports_sm_tensor(const llm_arch & arch);
+ bool llm_arch_supports_rs_rollback(const llm_arch & arch);
+ bool llm_arch_supports_mixed_batch(const llm_arch & arch);
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 72ad1b0..fcb70b2 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -42,6 +42,10 @@
+ #include <vector>
  
-@@ -1531,6 +1591,36 @@ static const std::map<llm_arch, std::map<llm_tensor, const char *>> LLM_TENSOR_N
-             { LLM_TENSOR_ATTN_K_NORM,     "blk.%d.attn_k_norm" },
-         },
-     },
-+    { LLM_ARCH_FLUX,    {}},
-+    { LLM_ARCH_SD1,     {}},
-+    { LLM_ARCH_SDXL,    {}},
-+    { LLM_ARCH_SD3,     {}},
-+    { LLM_ARCH_AURA,    {}},
-+    { LLM_ARCH_LTXV,    {}},
-+    { LLM_ARCH_HYVID,   {}},
-+    { LLM_ARCH_WAN,     {}},
-+    { LLM_ARCH_HIDREAM, {}},
-+    { LLM_ARCH_COSMOS,  {}},
-+    { LLM_ARCH_LUMINA2, {}},
-+    { LLM_ARCH_FLUX2, {}},
-+    { LLM_ARCH_FLUX3, {}},
-+    { LLM_ARCH_CHROMA, {}},
-+    { LLM_ARCH_HIDREAM_O1, {}},
-+    { LLM_ARCH_QWEN_IMAGE, {}},
-+    { LLM_ARCH_QWEN_IMAGE21, {}},
-+    { LLM_ARCH_MINIMAX, {}},
-+    { LLM_ARCH_IDEOGRAM4, {}},
-+    { LLM_ARCH_KREA2, {}},
-+    { LLM_ARCH_MOCHI, {}},
-+    { LLM_ARCH_PIXART, {}},
-+    { LLM_ARCH_HYDIT, {}},
-+    { LLM_ARCH_KANDINSKY5, {}},
-+    { LLM_ARCH_BOOGU, {}},
-+    { LLM_ARCH_OMNIGEN2, {}},
-+    { LLM_ARCH_MOSS_IMAGE, {}},
-+    { LLM_ARCH_ACE, {}},
-+    { LLM_ARCH_ERNIE_IMAGE, {}},
-+    { LLM_ARCH_COMFY_DIT, {}},
-     {
-         LLM_ARCH_UNKNOWN,
-         {
-@@ -5403,6 +5493,44 @@ static void llm_load_hparams(
-     // get general kv
-     ml.get_key(LLM_KV_GENERAL_NAME, model.name, false);
+ static llama_model * llama_model_mapping(llm_arch arch, const llama_model_params & params) {
++    // ComfyUI-GGUF-Next: image models are quant-only, like CLIP
++    if (llm_arch_is_image(arch)) {
++        return new llama_model_clip(params);
++    }
+     switch (arch) {
+         case LLM_ARCH_CLIP:
+             return new llama_model_clip(params);
+@@ -1581,7 +1585,7 @@ void llama_model_base::load_hparams(llama_model_loader & ml) {
  
-+    // Disable LLM metadata for image models
-+    switch (model.arch) {
+     // everything past this point is not vocab-related
+     // for CLIP models, we only need to load tensors, no hparams
+-    if (hparams.vocab_only || ml.get_arch() == LLM_ARCH_CLIP) {
++    if (hparams.vocab_only || ml.get_arch() == LLM_ARCH_CLIP || llm_arch_is_image(ml.get_arch())) {
+         return;
+     }
+ 
+@@ -3872,6 +3876,36 @@ llama_rope_type llama_model_rope_type(const llama_model * model) {
+     switch (model->arch) {
+         // these models do not use RoPE
+         case LLM_ARCH_CLIP:
 +        case LLM_ARCH_FLUX:
 +        case LLM_ARCH_SD1:
 +        case LLM_ARCH_SDXL:
@@ -189,21 +256,23 @@ index 24e1f1f..859c6c7 100644
 +        case LLM_ARCH_ACE:
 +        case LLM_ARCH_ERNIE_IMAGE:
 +        case LLM_ARCH_COMFY_DIT:
-+            model.ftype = ml.ftype;
-+            return;
-+        default:
-+            break;
-+    }
-+
-     // get hparams kv
-     ml.get_key(LLM_KV_VOCAB_SIZE, hparams.n_vocab, false) || ml.get_arr_n(LLM_KV_TOKENIZER_LIST, hparams.n_vocab);
- 
-@@ -18016,6 +18144,162 @@ static void llama_tensor_dequantize_internal(
+         case LLM_ARCH_GPT2:
+         case LLM_ARCH_GPTJ:
+         case LLM_ARCH_MPT:
+diff --git a/src/llama-quant.cpp b/src/llama-quant.cpp
+index c1fab89..b7b4b1c 100644
+--- a/src/llama-quant.cpp
++++ b/src/llama-quant.cpp
+@@ -284,6 +284,198 @@ static void llama_tensor_dequantize_impl(ggml_type type,
      workers.clear();
  }
  
-+// ComfyUI-GGUF-Next: image archs that share one generic rule set
-+static bool llm_arch_is_comfy_ext(llm_arch arch) {
++//
++// ComfyUI-GGUF-Next: image/video diffusion models made by tools/convert.py
++//
++
++// image archs that share one generic rule set
++static bool img_arch_is_generic(llm_arch arch) {
 +    switch (arch) {
 +        case LLM_ARCH_FLUX2:
 +        case LLM_ARCH_FLUX3:
@@ -230,363 +299,216 @@ index 24e1f1f..859c6c7 100644
 +    }
 +}
 +
-+static ggml_type img_tensor_get_type(quantize_state_internal & qs, ggml_type new_type, const ggml_tensor * tensor, llama_ftype ftype) {
-+    // Special function for quantizing image model tensors
++// IQ file types are not supported for image models
++static void img_check_ftype(llama_ftype ftype) {
++    switch (ftype) {
++        case LLAMA_FTYPE_MOSTLY_IQ2_XXS:
++        case LLAMA_FTYPE_MOSTLY_IQ2_XS:
++        case LLAMA_FTYPE_MOSTLY_IQ2_S:
++        case LLAMA_FTYPE_MOSTLY_IQ2_M:
++        case LLAMA_FTYPE_MOSTLY_IQ3_XXS:
++        case LLAMA_FTYPE_MOSTLY_IQ3_XS:
++        case LLAMA_FTYPE_MOSTLY_IQ3_S:
++        case LLAMA_FTYPE_MOSTLY_IQ3_M:
++        case LLAMA_FTYPE_MOSTLY_IQ1_S:
++        case LLAMA_FTYPE_MOSTLY_IQ1_M:
++        case LLAMA_FTYPE_MOSTLY_IQ4_NL:
++        case LLAMA_FTYPE_MOSTLY_IQ4_XS:
++            throw std::runtime_error("Invalid quantization type for image model (Not supported)");
++        default:
++            break;
++    }
++}
++
++// tensors that stay in the source precision
++static bool img_tensor_allows_quantization(llm_arch arch, const ggml_tensor * tensor) {
 +    const std::string name = ggml_get_name(tensor);
-+    const llm_arch arch = qs.model.arch;
++    const auto has = [&](const char * s) { return name.find(s) != std::string::npos; };
 +
-+    // Sanity check
-+    if (
-+            (name.find("model.diffusion_model.") != std::string::npos) ||
-+            (name.find("first_stage_model.") != std::string::npos) ||
-+            (name.find("single_transformer_blocks.") != std::string::npos) ||
-+            (name.find("joint_transformer_blocks.") != std::string::npos)
-+        ) {
-+            throw std::runtime_error("Invalid input GGUF file. This is not a supported UNET model");
++    // sanity check
++    if (has("model.diffusion_model.") || has("first_stage_model.") ||
++        has("single_transformer_blocks.") || has("joint_transformer_blocks.")) {
++        throw std::runtime_error("Invalid input GGUF file. This is not a supported UNET model");
 +    }
 +
-+    // Unsupported quant types - exclude all IQ quants for now
-+    if (ftype == LLAMA_FTYPE_MOSTLY_IQ2_XXS || ftype == LLAMA_FTYPE_MOSTLY_IQ2_XS  ||
-+        ftype == LLAMA_FTYPE_MOSTLY_IQ2_S   || ftype == LLAMA_FTYPE_MOSTLY_IQ2_M  ||
-+        ftype == LLAMA_FTYPE_MOSTLY_IQ3_XXS || ftype == LLAMA_FTYPE_MOSTLY_IQ1_S  ||
-+        ftype == LLAMA_FTYPE_MOSTLY_IQ1_M   || ftype == LLAMA_FTYPE_MOSTLY_IQ4_NL ||
-+        ftype == LLAMA_FTYPE_MOSTLY_IQ4_XS  || ftype == LLAMA_FTYPE_MOSTLY_IQ3_S  ||
-+        ftype == LLAMA_FTYPE_MOSTLY_IQ3_M   || ftype == LLAMA_FTYPE_MOSTLY_Q4_0_4_4 ||
-+        ftype == LLAMA_FTYPE_MOSTLY_Q4_0_4_8 || ftype == LLAMA_FTYPE_MOSTLY_Q4_0_8_8) {
-+        throw std::runtime_error("Invalid quantization type for image model (Not supported)");
++    // the code was never meant to handle 3D/4D tensors of image models
++    if (ggml_n_dims(tensor) != 2) { return false; }
++
++    static const std::vector<const char *> keep_flux = {
++        "txt_in.", "img_in.", "time_in.", "vector_in.", "guidance_in.", "final_layer.",
++    };
++    static const std::vector<const char *> keep_generic = {
++        "img_in.", "txt_in.", "time_in.", "vector_in.", "guidance_in.", "final_layer.",
++        "x_embedder.", "t_embedder.", "y_embedder.", "p_embedder.", "pos_embed", "patch_embed",
++        "patchify_proj.", "_patch_proj.", "proj_out.", "norm_out.", "time_text_embed.", "time_embed",
++        "adaln_single.", "caption_projection.", "cap_embedder.", "distilled_guidance_layer.",
++        "time_projection.", "text_embedding.", "modulation", "scale_shift_table", "txt_norm.",
++        "nerf_", "t_block.", "adaln_t_table", "embed_image_indicator", "txtfusion.",
++        "text_fusion.", "genre_embedder.",
++    };
++    std::vector<const char *> keep;  // name contains
++    std::vector<const char *> exact; // name equals
++
++    switch (arch) {
++        case LLM_ARCH_FLUX:
++        case LLM_ARCH_HYVID:
++            keep = keep_flux;
++            break;
++        case LLM_ARCH_SD1:
++        case LLM_ARCH_SDXL:
++            keep  = { "class_embedding.", "time_embedding.", "add_embedding.", "time_embed.", "label_emb.", "conv_in.", "conv_out." };
++            exact = { "input_blocks.0.0.weight", "out.2.weight" };
++            break;
++        case LLM_ARCH_SD3:
++            keep  = { "final_layer.", "time_text_embed.", "context_embedder.", "t_embedder.", "y_embedder.", "x_embedder." };
++            exact = { "proj_out.weight", "pos_embed" };
++            break;
++        case LLM_ARCH_AURA:
++            keep  = { "t_embedder.", "init_x_linear." };
++            exact = { "modF.1.weight", "cond_seq_linear.weight", "final_linear.weight", "positional_encoding", "register_tokens" };
++            break;
++        case LLM_ARCH_LTXV:
++            keep = { "adaln_single.", "caption_projection.", "patchify_proj.", "proj_out.", "scale_shift_table" };
++            break;
++        case LLM_ARCH_WAN:
++            keep = { "modulation.", "patch_embedding.", "text_embedding.", "time_projection.", "time_embedding.", "img_emb.", "head." };
++            break;
++        case LLM_ARCH_HIDREAM:
++            keep = { "p_embedder.", "t_embedder.", "x_embedder.", "final_layer.", ".ff_i.gate.weight", "caption_projection." };
++            break;
++        case LLM_ARCH_COSMOS:
++            keep = { "p_embedder.", "t_embedder.", "t_embedding_norm.", "x_embedder.", "pos_embedder.", "final_layer." };
++            break;
++        case LLM_ARCH_LUMINA2:
++            keep = { "t_embedder.", "x_embedder.", "final_layer.", "cap_embedder.", "context_refiner.", "noise_refiner." };
++            break;
++        default:
++            if (img_arch_is_generic(arch)) { keep = keep_generic; }
++            break;
 +    }
 +
-+    if ( // Rules for to_v attention
-+            (name.find("attn_v.weight") != std::string::npos) ||
-+            (name.find(".to_v.weight") != std::string::npos) ||
-+            (name.find(".v.weight") != std::string::npos) ||
-+            (name.find(".attn.w1v.weight") != std::string::npos) ||
-+            (name.find(".attn.w2v.weight") != std::string::npos) ||
-+            (name.find("_attn.v_proj.weight") != std::string::npos)
-+        ){
-+            if (ftype == LLAMA_FTYPE_MOSTLY_Q2_K) {
-+                new_type = GGML_TYPE_Q3_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M) {
-+                new_type = qs.i_attention_wv < 2 ? GGML_TYPE_Q5_K : GGML_TYPE_Q4_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) {
-+                new_type = GGML_TYPE_Q5_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M || ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M) {
-+                new_type = GGML_TYPE_Q6_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S && qs.i_attention_wv < 4) {
-+                new_type = GGML_TYPE_Q5_K;
-+            }
-+            ++qs.i_attention_wv;
-+    } else if ( // Rules for fused qkv attention
-+            (name.find("attn_qkv.weight") != std::string::npos) ||
-+            (name.find("attn.qkv.weight") != std::string::npos) ||
-+            (name.find("attention.qkv.weight") != std::string::npos)
-+        ) {
-+            if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M || ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) {
-+                new_type = GGML_TYPE_Q4_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M) {
-+                new_type = GGML_TYPE_Q5_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M) {
-+                new_type = GGML_TYPE_Q6_K;
-+            }
-+    } else if ( // Rules for ffn
-+            (name.find("ffn_down") != std::string::npos) ||
-+            ((name.find("experts.") != std::string::npos) && (name.find(".w2.weight") != std::string::npos)) ||
-+            (name.find(".ffn.2.weight") != std::string::npos) || // is this even the right way around?
-+            (name.find(".ff.net.2.weight") != std::string::npos) ||
-+            (name.find(".mlp.layer2.weight") != std::string::npos) ||
-+            (name.find(".adaln_modulation_mlp.2.weight") != std::string::npos) ||
-+            (name.find(".feed_forward.w2.weight") != std::string::npos)
-+        ) {
-+            // TODO: add back `layer_info` with some model specific logic + logic further down
-+            if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M) {
-+                new_type = GGML_TYPE_Q4_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) {
-+                new_type = GGML_TYPE_Q5_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S) {
-+                new_type = GGML_TYPE_Q5_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M) {
-+                new_type = GGML_TYPE_Q6_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M) {
-+                new_type = GGML_TYPE_Q6_K;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_0) {
-+                new_type = GGML_TYPE_Q4_1;
-+            }
-+            else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_0) {
-+                new_type = GGML_TYPE_Q5_1;
-+            }
-+            ++qs.i_ffn_down;
++    for (const char * s : keep)  { if (has(s))   { return false; } }
++    for (const char * s : exact) { if (name == s) { return false; } }
++
++    return true;
++}
++
++// the type of a quantized image model tensor, called instead of the LLM rules
++static ggml_type img_tensor_get_type(quantize_state_impl & qs, ggml_type new_type, const ggml_tensor * tensor, llama_ftype ftype) {
++    const std::string name = ggml_get_name(tensor);
++    const auto has = [&](const char * s) { return name.find(s) != std::string::npos; };
++
++    if ( // rules for to_v attention
++            has("attn_v.weight") || has(".to_v.weight") || has(".v.weight") ||
++            has(".attn.w1v.weight") || has(".attn.w2v.weight") || has("_attn.v_proj.weight")) {
++        if      (ftype == LLAMA_FTYPE_MOSTLY_Q2_K)   { new_type = GGML_TYPE_Q3_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M) { new_type = qs.i_attention_wv < 2 ? GGML_TYPE_Q5_K : GGML_TYPE_Q4_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) { new_type = GGML_TYPE_Q5_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M || ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M) { new_type = GGML_TYPE_Q6_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S && qs.i_attention_wv < 4) { new_type = GGML_TYPE_Q5_K; }
++        ++qs.i_attention_wv;
++    } else if ( // rules for fused qkv attention
++            has("attn_qkv.weight") || has("attn.qkv.weight") || has("attention.qkv.weight")) {
++        if      (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M || ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) { new_type = GGML_TYPE_Q4_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M) { new_type = GGML_TYPE_Q5_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M) { new_type = GGML_TYPE_Q6_K; }
++    } else if ( // rules for ffn
++            has("ffn_down") ||
++            (has("experts.") && has(".w2.weight")) ||
++            has(".ffn.2.weight") || has(".ff.net.2.weight") || has(".mlp.layer2.weight") ||
++            has(".adaln_modulation_mlp.2.weight") || has(".feed_forward.w2.weight")) {
++        if      (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_M) { new_type = GGML_TYPE_Q4_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q3_K_L) { new_type = GGML_TYPE_Q5_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_S) { new_type = GGML_TYPE_Q5_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_K_M) { new_type = GGML_TYPE_Q6_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_K_M) { new_type = GGML_TYPE_Q6_K; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q4_0)   { new_type = GGML_TYPE_Q4_1; }
++        else if (ftype == LLAMA_FTYPE_MOSTLY_Q5_0)   { new_type = GGML_TYPE_Q5_1; }
++        ++qs.i_ffn_down;
 +    }
 +
-+    // Sanity check for row shape
-+    bool convert_incompatible_tensor = false;
-+    if (new_type == GGML_TYPE_Q2_K    || new_type == GGML_TYPE_Q3_K    || new_type == GGML_TYPE_Q4_K   ||
-+        new_type == GGML_TYPE_Q5_K    || new_type == GGML_TYPE_Q6_K) {
-+        int nx = tensor->ne[0];
-+        int ny = tensor->ne[1];
-+        if (nx % QK_K != 0) {
-+            LLAMA_LOG_WARN("\n\n%s : tensor cols %d x %d are not divisible by %d, required for %s", __func__, nx, ny, QK_K, ggml_type_name(new_type));
-+            convert_incompatible_tensor = true;
-+        } else {
-+            ++qs.n_k_quantized;
++    // k-quants need rows divisible by 256, keep other tensors in F16
++    if (new_type == GGML_TYPE_Q2_K || new_type == GGML_TYPE_Q3_K || new_type == GGML_TYPE_Q4_K ||
++        new_type == GGML_TYPE_Q5_K || new_type == GGML_TYPE_Q6_K) {
++        if (tensor->ne[0] % ggml_blck_size(new_type) != 0) {
++            LLAMA_LOG_WARN("%s: %-36s - cols %" PRId64 " not divisible by %" PRId64 " (required for %s) - using F16\n",
++                __func__, name.c_str(), tensor->ne[0], ggml_blck_size(new_type), ggml_type_name(new_type));
++            new_type = GGML_TYPE_F16;
++            ++qs.n_fallback;
 +        }
 +    }
-+    if (convert_incompatible_tensor) {
-+        // TODO: Possibly reenable this in the future
-+        // switch (new_type) {
-+        //     case GGML_TYPE_Q2_K:
-+        //     case GGML_TYPE_Q3_K:
-+        //     case GGML_TYPE_Q4_K:   new_type = GGML_TYPE_Q5_0;   break;
-+        //     case GGML_TYPE_Q5_K:   new_type = GGML_TYPE_Q5_1;   break;
-+        //     case GGML_TYPE_Q6_K:   new_type = GGML_TYPE_Q8_0;   break;
-+        //     default: throw std::runtime_error("\nUnsupported tensor size encountered\n");
-+        // }
-+        new_type = GGML_TYPE_F16;
-+        LLAMA_LOG_WARN(" - using fallback quantization %s\n", ggml_type_name(new_type));
-+        ++qs.n_fallback;
-+    }
++
 +    return new_type;
 +}
 +
- static ggml_type llama_tensor_get_type(quantize_state_internal & qs, ggml_type new_type, const ggml_tensor * tensor, llama_ftype ftype) {
-     const std::string name = ggml_get_name(tensor);
- 
-@@ -18513,7 +18797,9 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
-         if (llama_model_has_encoder(&model)) {
-             n_attn_layer *= 3;
-         }
--        GGML_ASSERT((qs.n_attention_wv == n_attn_layer) && "n_attention_wv is unexpected");
-+        if (model.arch != LLM_ARCH_HYVID && !llm_arch_is_comfy_ext(model.arch)) { // TODO: Check why this fails
-+            GGML_ASSERT((qs.n_attention_wv == n_attn_layer) && "n_attention_wv is unexpected");
-+        }
-     }
- 
-     size_t total_size_org = 0;
-@@ -18547,6 +18833,51 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
-             ctx_outs[i_split] = gguf_init_empty();
-         }
-         gguf_add_tensor(ctx_outs[i_split], tensor);
-+        // SD3 pos_embed needs special fix as first dim is 1, which gets truncated here
-+        if (model.arch == LLM_ARCH_SD3) {
-+            const std::string name = ggml_get_name(tensor);
-+            if (name == "pos_embed" && tensor->ne[2] == 1) {
-+                const int n_dim = 3;
-+                gguf_set_tensor_ndim(ctx_outs[i_split], "pos_embed", n_dim);
-+                LLAMA_LOG_INFO("\n%s: Correcting pos_embed shape for SD3: [key:%s]\n", __func__, tensor->name);
-+            }
-+        }
-+        // same goes for auraflow
-+        if (model.arch == LLM_ARCH_AURA) {
-+            const std::string name = ggml_get_name(tensor);
-+            if (name == "positional_encoding" && tensor->ne[2] == 1) {
-+                const int n_dim = 3;
-+                gguf_set_tensor_ndim(ctx_outs[i_split], "positional_encoding", n_dim);
-+                LLAMA_LOG_INFO("\n%s: Correcting positional_encoding shape for AuraFlow: [key:%s]\n", __func__, tensor->name);
-+            }
-+            if (name == "register_tokens" && tensor->ne[2] == 1) {
-+                const int n_dim = 3;
-+                gguf_set_tensor_ndim(ctx_outs[i_split], "register_tokens", n_dim);
-+                LLAMA_LOG_INFO("\n%s: Correcting register_tokens shape for AuraFlow: [key:%s]\n", __func__, tensor->name);
-+            }
-+        }
-+        // conv3d fails due to max dims - unsure what to do here as we never even reach this check
-+        if (model.arch == LLM_ARCH_HYVID) {
-+            const std::string name = ggml_get_name(tensor);
-+            if (name == "img_in.proj.weight" && tensor->ne[5] != 1 ) {
-+                throw std::runtime_error("img_in.proj.weight size failed for HyVid");
-+            }
-+        }
-+        // All the modulation layers also have dim1, and I think conv3d fails here too but we segfaul way before that...
-+        if (model.arch == LLM_ARCH_WAN) {
-+            const std::string name = ggml_get_name(tensor);
-+            if (name.find(".modulation") != std::string::npos && tensor->ne[2] == 1) {
-+                const int n_dim = 3;
-+                gguf_set_tensor_ndim(ctx_outs[i_split], tensor->name, n_dim);
-+                LLAMA_LOG_INFO("\n%s: Correcting shape for Wan: [key:%s]\n", __func__, tensor->name);
-+            }
-+            // FLF2V model only
-+            if (name == "img_emb.emb_pos") {
-+                const int n_dim = 3;
-+                gguf_set_tensor_ndim(ctx_outs[i_split], tensor->name, n_dim);
-+                LLAMA_LOG_INFO("\n%s: Correcting shape for Wan FLF2V: [key:%s]\n", __func__, tensor->name);
-+            }
-+        }
-     }
- 
-     // Set split info if needed
-@@ -18647,6 +18978,147 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
-         // do not quantize relative position bias (T5)
-         quantize &= name.find("attn_rel_b.weight") == std::string::npos;
- 
-+        // rules for image models
-+        bool image_model = false;
-+        if (model.arch == LLM_ARCH_FLUX) {
-+            image_model = true;
-+            quantize &= name.find("txt_in.") == std::string::npos;
-+            quantize &= name.find("img_in.") == std::string::npos;
-+            quantize &= name.find("time_in.") == std::string::npos;
-+            quantize &= name.find("vector_in.") == std::string::npos;
-+            quantize &= name.find("guidance_in.") == std::string::npos;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+        }
-+        if (model.arch == LLM_ARCH_SD1 || model.arch == LLM_ARCH_SDXL) {
-+            image_model = true;
-+            quantize &= name.find("class_embedding.") == std::string::npos;
-+            quantize &= name.find("time_embedding.") == std::string::npos;
-+            quantize &= name.find("add_embedding.") == std::string::npos;
-+            quantize &= name.find("time_embed.") == std::string::npos;
-+            quantize &= name.find("label_emb.") == std::string::npos;
-+            quantize &= name.find("conv_in.") == std::string::npos;
-+            quantize &= name.find("conv_out.") == std::string::npos;
-+            quantize &= name != "input_blocks.0.0.weight";
-+            quantize &= name != "out.2.weight";
-+        }
-+        if (model.arch == LLM_ARCH_SD3) {
-+            image_model = true;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+            quantize &= name.find("time_text_embed.") == std::string::npos;
-+            quantize &= name.find("context_embedder.") == std::string::npos;
-+            quantize &= name.find("t_embedder.") == std::string::npos;
-+            quantize &= name.find("y_embedder.") == std::string::npos;
-+            quantize &= name.find("x_embedder.") == std::string::npos;
-+            quantize &= name != "proj_out.weight";
-+            quantize &= name != "pos_embed";
-+        }
-+        if (model.arch == LLM_ARCH_AURA) {
-+            image_model = true;
-+            quantize &= name.find("t_embedder.") == std::string::npos;
-+            quantize &= name.find("init_x_linear.") == std::string::npos;
-+            quantize &= name != "modF.1.weight";
-+            quantize &= name != "cond_seq_linear.weight";
-+            quantize &= name != "final_linear.weight";
-+            quantize &= name != "final_linear.weight";
-+            quantize &= name != "positional_encoding";
-+            quantize &= name != "register_tokens";
-+        }
-+        if (model.arch == LLM_ARCH_LTXV) {
-+            image_model = true;
-+            quantize &= name.find("adaln_single.") == std::string::npos;
-+            quantize &= name.find("caption_projection.") == std::string::npos;
-+            quantize &= name.find("patchify_proj.") == std::string::npos;
-+            quantize &= name.find("proj_out.") == std::string::npos;
-+            quantize &= name.find("scale_shift_table") == std::string::npos; // last block too
-+        }
-+        if (model.arch == LLM_ARCH_HYVID) {
-+            image_model = true;
-+            quantize &= name.find("txt_in.") == std::string::npos;
-+            quantize &= name.find("img_in.") == std::string::npos;
-+            quantize &= name.find("time_in.") == std::string::npos;
-+            quantize &= name.find("vector_in.") == std::string::npos;
-+            quantize &= name.find("guidance_in.") == std::string::npos;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+        }
-+        if (model.arch == LLM_ARCH_WAN) {
-+            image_model = true;
-+            quantize &= name.find("modulation.") == std::string::npos;
-+            quantize &= name.find("patch_embedding.") == std::string::npos;
-+            quantize &= name.find("text_embedding.") == std::string::npos;
-+            quantize &= name.find("time_projection.") == std::string::npos;
-+            quantize &= name.find("time_embedding.") == std::string::npos;
-+            quantize &= name.find("img_emb.") == std::string::npos;
-+            quantize &= name.find("head.") == std::string::npos;
-+        }
-+        if (model.arch == LLM_ARCH_HIDREAM) {
-+            image_model = true;
-+            quantize &= name.find("p_embedder.") == std::string::npos;
-+            quantize &= name.find("t_embedder.") == std::string::npos;
-+            quantize &= name.find("x_embedder.") == std::string::npos;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+            quantize &= name.find(".ff_i.gate.weight") == std::string::npos;
-+            quantize &= name.find("caption_projection.") == std::string::npos;
-+        }
-+        if (model.arch == LLM_ARCH_COSMOS) {
-+            image_model = true;
-+            quantize &= name.find("p_embedder.") == std::string::npos;
-+            quantize &= name.find("t_embedder.") == std::string::npos;
-+            quantize &= name.find("t_embedding_norm.") == std::string::npos;
-+            quantize &= name.find("x_embedder.") == std::string::npos;
-+            quantize &= name.find("pos_embedder.") == std::string::npos;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+        }
-+        if (model.arch == LLM_ARCH_LUMINA2) {
-+            image_model = true;
-+            quantize &= name.find("t_embedder.") == std::string::npos;
-+            quantize &= name.find("x_embedder.") == std::string::npos;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+            quantize &= name.find("cap_embedder.") == std::string::npos;
-+            quantize &= name.find("context_refiner.") == std::string::npos;
-+            quantize &= name.find("noise_refiner.") == std::string::npos;
-+        }
-+        if (llm_arch_is_comfy_ext(model.arch)) {
-+            image_model = true;
-+            quantize &= name.find("img_in.") == std::string::npos;
-+            quantize &= name.find("txt_in.") == std::string::npos;
-+            quantize &= name.find("time_in.") == std::string::npos;
-+            quantize &= name.find("vector_in.") == std::string::npos;
-+            quantize &= name.find("guidance_in.") == std::string::npos;
-+            quantize &= name.find("final_layer.") == std::string::npos;
-+            quantize &= name.find("x_embedder.") == std::string::npos;
-+            quantize &= name.find("t_embedder.") == std::string::npos;
-+            quantize &= name.find("y_embedder.") == std::string::npos;
-+            quantize &= name.find("p_embedder.") == std::string::npos;
-+            quantize &= name.find("pos_embed") == std::string::npos;
-+            quantize &= name.find("patch_embed") == std::string::npos;
-+            quantize &= name.find("patchify_proj.") == std::string::npos;
-+            quantize &= name.find("_patch_proj.") == std::string::npos;
-+            quantize &= name.find("proj_out.") == std::string::npos;
-+            quantize &= name.find("norm_out.") == std::string::npos;
-+            quantize &= name.find("time_text_embed.") == std::string::npos;
-+            quantize &= name.find("time_embed") == std::string::npos;
-+            quantize &= name.find("adaln_single.") == std::string::npos;
-+            quantize &= name.find("caption_projection.") == std::string::npos;
-+            quantize &= name.find("cap_embedder.") == std::string::npos;
-+            quantize &= name.find("distilled_guidance_layer.") == std::string::npos;
-+            quantize &= name.find("time_projection.") == std::string::npos;
-+            quantize &= name.find("text_embedding.") == std::string::npos;
-+            quantize &= name.find("modulation") == std::string::npos;
-+            quantize &= name.find("scale_shift_table") == std::string::npos;
-+            quantize &= name.find("txt_norm.") == std::string::npos;
-+            quantize &= name.find("nerf_") == std::string::npos;
-+            quantize &= name.find("t_block.") == std::string::npos;
-+            quantize &= name.find("adaln_t_table") == std::string::npos;
-+            quantize &= name.find("embed_image_indicator") == std::string::npos;
-+            quantize &= name.find("txtfusion.") == std::string::npos;
-+            quantize &= name.find("text_fusion.") == std::string::npos;
-+            quantize &= name.find("genre_embedder.") == std::string::npos;
-+        }
-+        // ignore 3D/4D tensors for image models as the code was never meant to handle these
-+        if (image_model) {
-+            quantize &= ggml_n_dims(tensor) == 2;
-+        }
++// gguf drops trailing dimensions of size 1; ComfyUI needs these ones
++static void img_fix_tensor_ndim(gguf_context * ctx, llm_arch arch, const ggml_tensor * tensor) {
++    const std::string name = ggml_get_name(tensor);
++    bool fix = false;
++    if (arch == LLM_ARCH_SD3) {
++        fix = name == "pos_embed" && tensor->ne[2] == 1;
++    } else if (arch == LLM_ARCH_AURA) {
++        fix = (name == "positional_encoding" || name == "register_tokens") && tensor->ne[2] == 1;
++    } else if (arch == LLM_ARCH_WAN) {
++        fix = (name.find(".modulation") != std::string::npos && tensor->ne[2] == 1) ||
++              name == "img_emb.emb_pos"; // FLF2V model only
++    }
++    if (fix) {
++        gguf_set_tensor_ndim(ctx, tensor->name, 3);
++        LLAMA_LOG_INFO("%s: keeping 3 dims for %s: [key:%s]\n", __func__, llm_arch_name(arch), tensor->name);
++    }
++}
 +
-         enum ggml_type new_type;
-         void * new_data;
-         size_t new_size;
-@@ -18655,6 +19127,9 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
-             new_type = default_type;
+ // do we allow this tensor to be quantized?
+ static bool tensor_allows_quantization(const llama_model_quantize_params * params, llm_arch arch, const ggml_tensor * tensor) {
+     if (params->only_copy) { return false; }
+@@ -454,6 +646,9 @@ static bool tensor_allows_quantization(const llama_model_quantize_params * param
+     quantize &= name.find("a.rvq.codebook")  == std::string::npos;
+     quantize &= name.find("mm.a.code_embd")  == std::string::npos;
  
-             // get more optimal quantization type based on the tensor shape, layer, etc.
-+            if (image_model) {
-+                new_type = img_tensor_get_type(qs, new_type, tensor, ftype);
-+            } else {
-             if (!params->pure && ggml_is_quantized(default_type)) {
-                 new_type = llama_tensor_get_type(qs, new_type, tensor, ftype);
-             }
-@@ -18664,6 +19139,7 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
-             if (params->output_tensor_type < GGML_TYPE_COUNT && strcmp(tensor->name, "output.weight") == 0) {
-                 new_type = params->output_tensor_type;
-             }
-+            }
++    // ComfyUI-GGUF-Next: image models
++    if (llm_arch_is_image(arch)) { quantize &= img_tensor_allows_quantization(arch, tensor); }
++
+     return quantize;
+ }
  
-             // If we've decided to quantize to the same type the tensor is already
-             // in then there's nothing to do.
+@@ -523,6 +718,9 @@ static ggml_type llama_tensor_get_type_impl(quantize_state_impl & qs, ggml_type
+         return i_layer < n_layers / 8 || i_layer >= 7 * n_layers / 8 || (i_layer - n_layers / 8) % 3 == 2;
+     };
+ 
++    // ComfyUI-GGUF-Next: image models have their own rules (--tensor-type and --pure skip them)
++    if (llm_arch_is_image(arch)) { return img_tensor_get_type(qs, new_type, tensor, ftype); }
++
+     const int n_expert = std::max(1, (int)qs.model.hparams.n_expert);
+     auto layer_info = [n_expert] (int i_layer, int n_layer, const char * tname) {
+         if (n_expert > 1) {
+@@ -3241,6 +3439,7 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
+     quantize_state_impl qs(*model, params);
+ 
+     if (params->only_copy) { ftype = ml.ftype; }
++    if (llm_arch_is_image(model->arch)) { img_check_ftype(ftype); } // ComfyUI-GGUF-Next
+     const std::unordered_map<std::string, std::vector<float>> * values_data = nullptr;
+     const std::unordered_map<std::string, std::vector<float>> * activations_data = nullptr;
+     const std::unordered_map<std::string, std::vector<float>> * statistics_data = nullptr;
+@@ -3404,6 +3603,7 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
+         uint16_t i_split = params->keep_split ? it->idx : 0;
+         if (!ctx_outs[i_split]) { ctx_outs[i_split].reset(gguf_init_empty()); }
+         gguf_add_tensor(ctx_outs[i_split].get(), tensor);
++        if (llm_arch_is_image(model->arch)) { img_fix_tensor_ndim(ctx_outs[i_split].get(), model->arch, tensor); } // ComfyUI-GGUF-Next
+ 
+         metadata[i].allows_quantization = tensor_allows_quantization(params, model->arch, tensor);
+ 
+diff --git a/src/llama.cpp b/src/llama.cpp
+index cee6a7d..e144b44 100644
+--- a/src/llama.cpp
++++ b/src/llama.cpp
+@@ -351,6 +351,9 @@ static std::pair<int, llama_model *> llama_model_load(struct gguf_context * meta
+         if (model->arch == LLM_ARCH_CLIP) {
+             throw std::runtime_error("CLIP cannot be used as main model, use it with --mmproj instead");
+         }
++        if (llm_arch_is_image(model->arch)) {
++            throw std::runtime_error("image models can only be quantized with llama-quantize, load them in ComfyUI");
++        }
+         try {
+             model->load_vocab(ml);
+         } catch(const std::exception & e) {
