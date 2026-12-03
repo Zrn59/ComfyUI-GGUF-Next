@@ -13,7 +13,7 @@ With no environment variables only the CPU kernel tests run. The rest is enabled
 | --- | --- |
 | `GGUF_TEST_DEVICE=cuda` | kernels on the GPU |
 | `GGUF_TEST_COMPILE=1` | the `torch.compile` path: every type, every output dtype, two tensor sizes |
-| `COMFYUI_PATH=/path/to/ComfyUI` | layer and loader tests, `torch.compile` of a whole model |
+| `COMFYUI_PATH=/path/to/ComfyUI` | layer and loader tests, `torch.compile` of a whole model, the interface checks, other packs' calls, the ComfyUI contract |
 
 Everything at once:
 
@@ -25,9 +25,13 @@ GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1 COMFYUI_PATH=~/ComfyUI python -m pytes
 
 - `tests/test_dequant.py`: every kernel that the installed gguf-py has a numpy reference for, with exact equality (NaN matches NaN). Q8_K has no reference, and Q1_0 has one only in master gguf-py, so both also have their own tests. fp16/bf16 output. Compiled kernels against the regular ones.
 - `tests/test_ops.py`: quantized `copy_` into a plain parameter at load. Embedding row gather matches the full table bit for bit for every `out_dtype` and `dequant_dtype`, and so does the host-side gather for a large plain table (GPU only). Linear and Conv3d. `torch.compile` of a model built from GGML layers.
+- `tests/test_interface.py`: the six nodes are loaded through ComfyUI's own custom-node loader (in a separate process, `tests/comfy_probe.py`) and compared with the snapshots in `tests/compat/` of every released interface: city96 at the fork point and GGUF-Next 0.1.0 to 0.1.3. Same ids, display names, category, outputs; inputs in the same order with the same types, options and defaults; function parameters in the same positions; nothing added to the six nodes. Widget values saved by every era land on the same inputs, positionally and with the frontend's named restore.
+- `tests/test_interface_rules.py` (no ComfyUI needed): every kind of breaking change is caught, and the model of the frontend's widget restore matches what the real frontend 1.59.6 did with workflows saved in every era's format (`tests/compat/README.md`).
+- `tests/test_facades.py`: the pack installed as a drop-in `ComfyUI-GGUF`, and the calls that ComfyUI-MultiGPU, ComfyUI-KJNodes, ComfyUI-Trellis2-GGUF, the image metadata extension and WanVideoWrapper make into its modules still work.
+- `tests/test_comfy_contract.py`: every ComfyUI function and method the pack calls or overrides, with the parameter positions it relies on. A known 0.1.3 bug is reported as an expected failure on ComfyUI versions where it bites: `GGUFModelPatcher.patch_weight_to_device` does not take `return_weight`, so saving a GGUF model fails.
 - `tests/test_loader.py`: synthetic GGUFs. llama.cpp → HF names for llama, mistral3, qwen2, qwen3 and gemma2. Q/K un-permute with the head counts from the metadata. Gemma norm fix. Files with ComfyUI names. Unknown archs. Tensor kinds. `mmproj` lookup. `convert.py` fingerprints don't shadow each other.
 
-CI (`.github/workflows/tests.yml`) runs the kernels on Python 3.10 and 3.12 with `gguf` 0.13.0 and the latest one, and the integration tests with ComfyUI master and `GGUF_TEST_COMPILE=1`. It also checks that `pip install -r requirements.txt` changes no installed package.
+CI (`.github/workflows/tests.yml`) runs the kernels on Python 3.10 and 3.12 with `gguf` 0.13.0, the latest release and llama.cpp master, and the integration tests with `GGUF_TEST_COMPILE=1` against ComfyUI v0.3.68 and v0.46.4 (the two ends of the supported range) and master, plus a Windows job (CPU, ComfyUI v0.46.4). It also checks that `pip install -r requirements.txt` changes no installed package.
 
 ## Manual check for 0.1.0
 

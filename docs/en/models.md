@@ -52,6 +52,6 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 
 ## Limitations
 
-- GPT-OSS (MoE) in llama.cpp tensor layout is not converted to HF layout. It loads only from GGUFs with ComfyUI tensor names. Qwen3.5 (hybrid linear attention) and Gemma 4 in llama.cpp layout are converted (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs; the vision towers of these two are not mapped yet).
+- GPT-OSS (the Lens text encoder) and Ming-Image text encoders (MoE) do not load from any GGUF, in either tensor layout: ComfyUI builds their experts with `ops.MoEExperts`, which only its own quantized formats provide, not the GGUF layers. Planned for 0.2. Qwen3.5 (hybrid linear attention) and Gemma 4 in llama.cpp layout are converted (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs; the vision towers of these two are not mapped yet).
 - A file with llama.cpp names and an unknown arch does not load: the loader raises an error instead of returning a model with scrambled weights.
 - Large token embeddings (64k rows or more) are dequantized to fp16 on load, as in upstream. Tied-embedding generation goes through ComfyUI's cast path, which can't read quantized data.

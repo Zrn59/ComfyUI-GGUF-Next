@@ -1,5 +1,16 @@
 # Changelog
 
+## Next 0.2.0 (in development, branch `next-0.2`)
+
+A ground-up redesign of everything behind the six nodes, milestone by milestone; the plan is in `PLAN.md`.
+
+### M1: compatibility harness
+- The frozen interface is now checked automatically. `tests/compat/` holds the interface of every release (city96 at the fork point, GGUF-Next 0.1.0 to 0.1.3), taken through ComfyUI's own custom-node loader. Every node must stay compatible with all of them: same ids, display names, category and outputs, inputs in the same order with the same types, options and defaults, function parameters in the same positions. Widget values saved by every release must land on the same inputs. The model of the frontend's restore was checked against the real ComfyUI frontend 1.59.6: 0 mismatches.
+- Other node packs that call into ComfyUI-GGUF (ComfyUI-MultiGPU, ComfyUI-KJNodes, ComfyUI-Trellis2-GGUF, the image metadata extension, WanVideoWrapper) are tested with this pack installed as a drop-in `ComfyUI-GGUF`.
+- A contract test lists every ComfyUI function and method the pack calls or overrides. It found that `GGUFModelPatcher.patch_weight_to_device` does not accept `return_weight` / `force_cast`, so saving a GGUF model fails on current ComfyUI (to be fixed in M5).
+- CI tests ComfyUI v0.3.68 (the oldest version this pack works with: its `cast_bias_weight` wrapper needs the `offloadable` parameter), v0.46.4 and master, gguf-py from llama.cpp master, and Windows (CPU).
+- Docs: GPT-OSS and Ming-Image text encoders do not load from any GGUF (the docs said GPT-OSS loads from GGUFs with ComfyUI tensor names); planned for 0.2.
+
 ## Next 0.1.3
 
 ### Loaders

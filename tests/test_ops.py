@@ -255,8 +255,9 @@ def test_module_level_cast_dequantizes(ops, dq):
     weight, bias = comfy.ops.cast_bias_weight(lin, x)
     assert not isinstance(weight, ops.GGMLTensor) and weight.shape == (4, 256) and bias is None
     assert torch.allclose(weight, dq.dequantize_tensor(lin.weight, dtype=torch.float32))
-    with comfy.ops.CastBiasWeightContext(lin, x, offloadable=True) as (w2, _):
-        assert torch.equal(w2, weight)
+    if hasattr(comfy.ops, "CastBiasWeightContext"):  # newer ComfyUI only
+        with comfy.ops.CastBiasWeightContext(lin, x, offloadable=True) as (w2, _):
+            assert torch.equal(w2, weight)
     plain = comfy.ops.manual_cast.Linear(256, 4, bias=False)
     plain.weight = torch.nn.Parameter(w.clone(), requires_grad=False)
     assert torch.equal(comfy.ops.cast_bias_weight(plain, x)[0], w)  # non-GGML layers go to ComfyUI unchanged

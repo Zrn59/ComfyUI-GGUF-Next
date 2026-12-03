@@ -5,3 +5,5 @@ docs/*.png
 .github/
 tests/
 pytest.ini
+PLAN.md
+bench/

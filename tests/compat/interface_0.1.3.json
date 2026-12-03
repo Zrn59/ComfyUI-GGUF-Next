@@ -1,0 +1,569 @@
+{
+ "comfyui": "v0.46.4",
+ "commit": "310ad73",
+ "era": "0.1.3",
+ "nodes": {
+  "CLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "CLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name"
+    },
+    {
+     "default": "'stable_diffusion'",
+     "has_default": true,
+     "name": "type"
+    },
+    {
+     "default": "'default'",
+     "has_default": true,
+     "name": "device"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {
+     "device": {
+      "advanced": true,
+      "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."
+     }
+    }
+   },
+   "inputs": [
+    {
+     "name": "clip_name",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "type",
+     "options": "<mirror of the stock loader>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "device",
+     "options": [
+      "default",
+      "cpu"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "DualCLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "DualCLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name2"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "type"
+    },
+    {
+     "default": "'default'",
+     "has_default": true,
+     "name": "device"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {
+     "device": {
+      "advanced": true,
+      "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."
+     }
+    }
+   },
+   "inputs": [
+    {
+     "name": "clip_name1",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name2",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "type",
+     "options": "<mirror of the stock loader>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "device",
+     "options": [
+      "default",
+      "cpu"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "QuadrupleCLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "QuadrupleCLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name2"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name3"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name4"
+    },
+    {
+     "default": "'stable_diffusion'",
+     "has_default": true,
+     "name": "type"
+    },
+    {
+     "default": "'default'",
+     "has_default": true,
+     "name": "device"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {
+     "device": {
+      "advanced": true,
+      "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."
+     }
+    }
+   },
+   "inputs": [
+    {
+     "name": "clip_name1",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name2",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name3",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name4",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "device",
+     "options": [
+      "default",
+      "cpu"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "TripleCLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "TripleCLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name2"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name3"
+    },
+    {
+     "default": "'sd3'",
+     "has_default": true,
+     "name": "type"
+    },
+    {
+     "default": "'default'",
+     "has_default": true,
+     "name": "device"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {
+     "device": {
+      "advanced": true,
+      "tooltip": "cpu runs this text encoder on the CPU, like the stock CLIP loaders' option."
+     }
+    }
+   },
+   "inputs": [
+    {
+     "name": "clip_name1",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name2",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name3",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "device",
+     "options": [
+      "default",
+      "cpu"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "UnetLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "Unet Loader (GGUF)",
+   "function": "load_unet",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "unet_name"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "dequant_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_on_device"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "compile_dequant"
+    },
+    {
+     "default": "'auto'",
+     "has_default": true,
+     "name": "mmap_policy"
+    },
+    {
+     "default": "'default'",
+     "has_default": true,
+     "name": "model_dtype"
+    },
+    {
+     "default": "'off'",
+     "has_default": true,
+     "name": "dynamic_vram"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {}
+   },
+   "inputs": [
+    {
+     "name": "unet_name",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "MODEL"
+   ],
+   "output_node": false
+  },
+  "UnetLoaderGGUFAdvanced": {
+   "category": "bootleg",
+   "display_name": "Unet Loader (GGUF/Advanced)",
+   "function": "load_unet",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "unet_name"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "dequant_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_on_device"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "compile_dequant"
+    },
+    {
+     "default": "'auto'",
+     "has_default": true,
+     "name": "mmap_policy"
+    },
+    {
+     "default": "'default'",
+     "has_default": true,
+     "name": "model_dtype"
+    },
+    {
+     "default": "'off'",
+     "has_default": true,
+     "name": "dynamic_vram"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {
+     "compile_dequant": {
+      "tooltip": "Fuse the dequantization kernels with torch.compile (needs triton). Global setting, first steps are slower while compiling."
+     },
+     "dynamic_vram": {
+      "tooltip": "Experimental. on: hand the GGUF weights to ComfyUI's dynamic VRAM loader (comfy-aimdo), which pages them between disk, RAM and VRAM itself. Needs a ComfyUI with dynamic VRAM; otherwise the regular path is used."
+     },
+     "mmap_policy": {
+      "tooltip": "auto: copy the model into RAM when it fits (or when ComfyUI reports a slow disk), keep a model bigger than free RAM memory-mapped. copy to RAM: always copy, as the original ComfyUI-GGUF. keep mmap: never copy."
+     },
+     "model_dtype": {
+      "tooltip": "dtype of the model's unquantized weights and of the computation. default lets ComfyUI pick it for your GPU."
+     }
+    }
+   },
+   "inputs": [
+    {
+     "name": "unet_name",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "default": "default",
+     "name": "dequant_dtype",
+     "options": [
+      "default",
+      "target",
+      "float32",
+      "float16",
+      "bfloat16"
+     ],
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "default": "default",
+     "name": "patch_dtype",
+     "options": [
+      "default",
+      "target",
+      "float32",
+      "float16",
+      "bfloat16"
+     ],
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "default": false,
+     "name": "patch_on_device",
+     "section": "required",
+     "type": "BOOLEAN"
+    },
+    {
+     "default": false,
+     "name": "compile_dequant",
+     "section": "optional",
+     "type": "BOOLEAN"
+    },
+    {
+     "default": "auto",
+     "name": "mmap_policy",
+     "options": [
+      "auto",
+      "copy to RAM",
+      "keep mmap"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    },
+    {
+     "default": "default",
+     "name": "model_dtype",
+     "options": [
+      "default",
+      "float16",
+      "bfloat16",
+      "float32"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    },
+    {
+     "default": "off",
+     "name": "dynamic_vram",
+     "options": [
+      "off",
+      "on"
+     ],
+     "section": "optional",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "MODEL"
+   ],
+   "output_node": false
+  }
+ }
+}

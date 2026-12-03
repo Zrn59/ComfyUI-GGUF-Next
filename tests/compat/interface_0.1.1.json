@@ -1,0 +1,421 @@
+{
+ "comfyui": "v0.46.4",
+ "commit": "f891e32",
+ "era": "0.1.1",
+ "nodes": {
+  "CLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "CLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name"
+    },
+    {
+     "default": "'stable_diffusion'",
+     "has_default": true,
+     "name": "type"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {}
+   },
+   "inputs": [
+    {
+     "name": "clip_name",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "type",
+     "options": "<mirror of the stock loader>",
+     "section": "required",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "DualCLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "DualCLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name2"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "type"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {}
+   },
+   "inputs": [
+    {
+     "name": "clip_name1",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name2",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "type",
+     "options": "<mirror of the stock loader>",
+     "section": "required",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "QuadrupleCLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "QuadrupleCLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name2"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name3"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name4"
+    },
+    {
+     "default": "'stable_diffusion'",
+     "has_default": true,
+     "name": "type"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {}
+   },
+   "inputs": [
+    {
+     "name": "clip_name1",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name2",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name3",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name4",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "TripleCLIPLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "TripleCLIPLoader (GGUF)",
+   "function": "load_clip",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name1"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name2"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "clip_name3"
+    },
+    {
+     "default": "'sd3'",
+     "has_default": true,
+     "name": "type"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {}
+   },
+   "inputs": [
+    {
+     "name": "clip_name1",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name2",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "name": "clip_name3",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "CLIP"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "CLIP"
+   ],
+   "output_node": false
+  },
+  "UnetLoaderGGUF": {
+   "category": "bootleg",
+   "display_name": "Unet Loader (GGUF)",
+   "function": "load_unet",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "unet_name"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "dequant_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_on_device"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "compile_dequant"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {}
+   },
+   "inputs": [
+    {
+     "name": "unet_name",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    }
+   ],
+   "output": [
+    "MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "MODEL"
+   ],
+   "output_node": false
+  },
+  "UnetLoaderGGUFAdvanced": {
+   "category": "bootleg",
+   "display_name": "Unet Loader (GGUF/Advanced)",
+   "function": "load_unet",
+   "function_params": [
+    {
+     "default": null,
+     "has_default": false,
+     "name": "self"
+    },
+    {
+     "default": null,
+     "has_default": false,
+     "name": "unet_name"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "dequant_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_dtype"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "patch_on_device"
+    },
+    {
+     "default": "None",
+     "has_default": true,
+     "name": "compile_dequant"
+    }
+   ],
+   "info": {
+    "description": "",
+    "input_options": {
+     "compile_dequant": {
+      "tooltip": "Fuse the dequantization kernels with torch.compile (needs triton). Global setting, first steps are slower while compiling."
+     }
+    }
+   },
+   "inputs": [
+    {
+     "name": "unet_name",
+     "options": "<model files>",
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "default": "default",
+     "name": "dequant_dtype",
+     "options": [
+      "default",
+      "target",
+      "float32",
+      "float16",
+      "bfloat16"
+     ],
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "default": "default",
+     "name": "patch_dtype",
+     "options": [
+      "default",
+      "target",
+      "float32",
+      "float16",
+      "bfloat16"
+     ],
+     "section": "required",
+     "type": "COMBO"
+    },
+    {
+     "default": false,
+     "name": "patch_on_device",
+     "section": "required",
+     "type": "BOOLEAN"
+    },
+    {
+     "default": false,
+     "name": "compile_dequant",
+     "section": "optional",
+     "type": "BOOLEAN"
+    }
+   ],
+   "output": [
+    "MODEL"
+   ],
+   "output_is_list": [
+    false
+   ],
+   "output_name": [
+    "MODEL"
+   ],
+   "output_node": false
+  }
+ }
+}

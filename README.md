@@ -195,7 +195,7 @@ Still open:
 
 ## What it does not do
 
-- GPT-OSS in llama.cpp tensor layout is not converted. It loads only from GGUFs with ComfyUI tensor names. Qwen3.5 and Gemma 4 in llama.cpp layout load since 0.1.2 (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs).
+- GPT-OSS (the Lens text encoder) and Ming-Image text encoders do not load from any GGUF, in either tensor layout: ComfyUI builds their MoE experts with an op that only its own quantized formats provide. Planned for 0.2. Qwen3.5 and Gemma 4 in llama.cpp layout load since 0.1.2 (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs).
 - Large text-encoder token embeddings are dequantized to fp16 on load, as in upstream.
 - With a LoRA, a quantized weight is dequantized and patched on every step, as in upstream. This saves VRAM.
 - `compile_dequant` is one switch for the whole process.
