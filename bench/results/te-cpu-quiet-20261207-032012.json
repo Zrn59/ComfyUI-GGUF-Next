@@ -1,0 +1,979 @@
+{
+ "comfyui": "/home/zrn59/AI/ComfyUI",
+ "finished": "2026-12-07 03:35:48",
+ "label": "",
+ "machine": {
+  "cpu_governor": "powersave",
+  "gpu": {
+   "clocks.max.sm": "2100",
+   "clocks.sm": "210",
+   "driver_version": "620.70.06",
+   "memory.used": "26",
+   "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+   "power.draw": "13.69",
+   "pstate": "P8",
+   "temperature.gpu": "67.50"
+  },
+  "gpu_apps": [
+   "2833, /usr/bin/kwin_wayland, 6 MiB"
+  ],
+  "kernel": "7.3.4+tux.1.1-txos-amd64",
+  "load_avg": [
+   1.302734375,
+   1.56689453125,
+   1.5283203125
+  ],
+  "mem_available_gib": 11.62,
+  "mem_total_gib": 15.16,
+  "on_ac": true,
+  "power_profile": "",
+  "python": "3.12.8",
+  "swap_used_gib": 5.51,
+  "time": "2026-12-07 03:20:12",
+  "torch": "2.12.1+cu132"
+ },
+ "order": [
+  [
+   "A",
+   "B"
+  ],
+  [
+   "B",
+   "A"
+  ]
+ ],
+ "outputs": {
+  "te_gemma4_12b_cpu#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 4,
+   "with_outputs": 4
+  },
+  "te_gemma4_12b_cpu#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 4,
+   "with_outputs": 4
+  }
+ },
+ "pinned_env": {
+  "TORCHINDUCTOR_DETERMINISTIC": "1",
+  "TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO": "0"
+ },
+ "rounds": 2,
+ "run_dir": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-cpu-quiet-20261207-032012",
+ "runs": [
+  {
+   "cool": [
+    67.5,
+    59.78,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b_cpu#1": {
+      "anon_end_mib": 3075.16796875,
+      "anon_peak_mib": 8971.40234375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "10257.81",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       },
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       }
+      ],
+      "exec_s": 110.5651,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1877854,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 612718,
+      "read_mib": 9337.4,
+      "rss_anon_end_mib": 3075.16796875,
+      "rss_anon_peak_mib": 8971.40234375,
+      "rss_file_peak_mib": 6481.43359375,
+      "sm_clock_mean": 341.3,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2883,
+      "swap_out_pages": 3512,
+      "sys_avail_min_mib": 2513.546875,
+      "t0": 1796595643.1408327,
+      "t1": 1796595753.8827538,
+      "temp_max": 64.09,
+      "wall_s": 110.742
+     },
+     "te_gemma4_12b_cpu#2": {
+      "anon_end_mib": 3120.4140625,
+      "anon_peak_mib": 8902.640625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 111.7253,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1940856,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 9866735,
+      "read_mib": 6988.6,
+      "rss_anon_end_mib": 893.3984375,
+      "rss_anon_peak_mib": 5547.3515625,
+      "rss_file_peak_mib": 8253.33203125,
+      "sm_clock_mean": 210.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 110969,
+      "swap_out_pages": 1009655,
+      "sys_avail_min_mib": 5591.03515625,
+      "t0": 1796595753.8836637,
+      "t1": 1796595871.5516143,
+      "temp_max": 63.53,
+      "wall_s": 117.668
+     }
+    },
+    "ready_s": 10.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 11.29,
+   "round": 0,
+   "side": "A",
+   "started": "2026-12-07 03:20:33"
+  },
+  {
+   "cool": [
+    60.75,
+    59.66,
+    5.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b_cpu#1": {
+      "anon_end_mib": 3105.42578125,
+      "anon_peak_mib": 8408.03125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "10257.81",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       },
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       }
+      ],
+      "exec_s": 100.7785,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1647502,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 418565,
+      "read_mib": 9094.9,
+      "rss_anon_end_mib": 3105.42578125,
+      "rss_anon_peak_mib": 8408.03125,
+      "rss_file_peak_mib": 8107.55859375,
+      "sm_clock_mean": 341.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 20019,
+      "swap_out_pages": 12133,
+      "sys_avail_min_mib": 3940.328125,
+      "t0": 1796595888.8118176,
+      "t1": 1796595989.813767,
+      "temp_max": 63.56,
+      "wall_s": 101.002
+     },
+     "te_gemma4_12b_cpu#2": {
+      "anon_end_mib": 3118.76953125,
+      "anon_peak_mib": 8986.6015625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 101.5922,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1408130,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 3594827,
+      "read_mib": 5410.1,
+      "rss_anon_end_mib": 2074.65625,
+      "rss_anon_peak_mib": 7887.7109375,
+      "rss_file_peak_mib": 8364.73046875,
+      "sm_clock_mean": 210.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 15338,
+      "swap_out_pages": 229190,
+      "sys_avail_min_mib": 3491.38671875,
+      "t0": 1796595989.8243425,
+      "t1": 1796596092.5287855,
+      "temp_max": 62.91,
+      "wall_s": 102.704
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.06,
+   "round": 0,
+   "side": "B",
+   "started": "2026-12-07 03:24:37"
+  },
+  {
+   "cool": [
+    61.91,
+    59.12,
+    10.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b_cpu#1": {
+      "anon_end_mib": 3105.31640625,
+      "anon_peak_mib": 8294.51953125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "10257.81",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       },
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       }
+      ],
+      "exec_s": 102.2248,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1671175,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 427508,
+      "read_mib": 9090.7,
+      "rss_anon_end_mib": 3105.31640625,
+      "rss_anon_peak_mib": 8294.50390625,
+      "rss_file_peak_mib": 8224.671875,
+      "sm_clock_mean": 352.3,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 12344,
+      "swap_out_pages": 12714,
+      "sys_avail_min_mib": 4106.97265625,
+      "t0": 1796596114.9756274,
+      "t1": 1796596217.4021578,
+      "temp_max": 63.91,
+      "wall_s": 102.427
+     },
+     "te_gemma4_12b_cpu#2": {
+      "anon_end_mib": 3118.6640625,
+      "anon_peak_mib": 9034.37890625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 100.1558,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1501876,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 4021527,
+      "read_mib": 5673.2,
+      "rss_anon_end_mib": 1959.578125,
+      "rss_anon_peak_mib": 7869.296875,
+      "rss_file_peak_mib": 8370.07421875,
+      "sm_clock_mean": 210.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 8490,
+      "swap_out_pages": 20085,
+      "sys_avail_min_mib": 3515.08984375,
+      "t0": 1796596217.4132323,
+      "t1": 1796596317.7460093,
+      "temp_max": 62.94,
+      "wall_s": 100.333
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.13,
+   "round": 1,
+   "side": "B",
+   "started": "2026-12-07 03:28:23"
+  },
+  {
+   "cool": [
+    62.34,
+    59.34,
+    10.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b_cpu#1": {
+      "anon_end_mib": 3075.16796875,
+      "anon_peak_mib": 9032.375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "10257.81",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       },
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       }
+      ],
+      "exec_s": 104.7918,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1825260,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 497542,
+      "read_mib": 9139.9,
+      "rss_anon_end_mib": 3075.1484375,
+      "rss_anon_peak_mib": 9032.0703125,
+      "rss_file_peak_mib": 7707.203125,
+      "sm_clock_mean": 348.8,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 99228,
+      "swap_out_pages": 1215,
+      "sys_avail_min_mib": 2989.21875,
+      "t0": 1796596340.0310292,
+      "t1": 1796596445.001014,
+      "temp_max": 63.72,
+      "wall_s": 104.97
+     },
+     "te_gemma4_12b_cpu#2": {
+      "anon_end_mib": 3120.41015625,
+      "anon_peak_mib": 8903.1640625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 102.8711,
+      "first_s": null,
+      "gpu_peak_mib": 102.0,
+      "major_faults_sys": 1815679,
+      "peak_alloc_mib": 0.0,
+      "peak_reserved_mib": 0.0,
+      "psi_some_us": 4967650,
+      "read_mib": 6998.1,
+      "rss_anon_end_mib": 2958.328125,
+      "rss_anon_peak_mib": 8730.49609375,
+      "rss_file_peak_mib": 8001.13671875,
+      "sm_clock_mean": 210.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 20884,
+      "swap_out_pages": 824,
+      "sys_avail_min_mib": 3412.96875,
+      "t0": 1796596445.0204751,
+      "t1": 1796596548.0826635,
+      "temp_max": 62.84,
+      "wall_s": 103.062
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.09,
+   "round": 1,
+   "side": "A",
+   "started": "2026-12-07 03:32:08"
+  }
+ ],
+ "sides": [
+  {
+   "label": "0.1.3",
+   "name": "A",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/baseline/310ad73",
+   "ref": "310ad73"
+  },
+  {
+   "label": ".",
+   "name": "B",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next",
+   "ref": "79c665a+dirty"
+  }
+ ],
+ "state": "quiet",
+ "suite": "te-cpu",
+ "summary": {
+  "te_gemma4_12b_cpu#1": {
+   "anon_end_mib": {
+    "A": [
+     3075.16796875,
+     3075.16796875
+    ],
+    "B": [
+     3105.42578125,
+     3105.31640625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3075.16796875,
+    "median_B": 3105.37109375,
+    "noise": 3.522123337211862e-05,
+    "ratio": {
+     "hi": 1.00984,
+     "lo": 1.0098,
+     "n": 2,
+     "per_round": [
+      1.0098,
+      1.0098
+     ],
+     "ratio": 1.00982
+    },
+    "spread_A": 0.0,
+    "spread_B": 3.522123337211862e-05,
+    "verdict": "2 rounds (< 3)"
+   },
+   "anon_peak_mib": {
+    "A": [
+     8971.40234375,
+     9032.375
+    ],
+    "B": [
+     8408.03125,
+     8294.51953125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 9001.888671875,
+    "median_B": 8351.275390625,
+    "noise": 0.013592141731719963,
+    "ratio": {
+     "hi": 0.9372,
+     "lo": 0.91831,
+     "n": 2,
+     "per_round": [
+      0.9372,
+      0.9183
+     ],
+     "ratio": 0.92771
+    },
+    "spread_A": 0.006773318186049065,
+    "spread_B": 0.013592141731719963,
+    "verdict": "2 rounds (< 3)"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     110.5651,
+     104.7918
+    ],
+    "B": [
+     100.7785,
+     102.2248
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 107.67845,
+    "median_B": 101.50165,
+    "noise": 0.053616113530609015,
+    "ratio": {
+     "hi": 0.9755,
+     "lo": 0.91149,
+     "n": 2,
+     "per_round": [
+      0.9115,
+      0.9755
+     ],
+     "ratio": 0.94295
+    },
+    "spread_A": 0.053616113530609015,
+    "spread_B": 0.01424902944927504,
+    "verdict": "2 rounds (< 3)"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     102.0,
+     102.0
+    ],
+    "B": [
+     102.0,
+     102.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 102.0,
+    "median_B": 102.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 2,
+     "per_round": [
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "2 rounds (< 3)"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "read_mib": {
+    "A": [
+     9337.4,
+     9139.9
+    ],
+    "B": [
+     9094.9,
+     9090.7
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 9238.65,
+    "median_B": 9092.8,
+    "noise": 0.021377582222510867,
+    "ratio": {
+     "hi": 0.99462,
+     "lo": 0.97403,
+     "n": 2,
+     "per_round": [
+      0.974,
+      0.9946
+     ],
+     "ratio": 0.98427
+    },
+    "spread_A": 0.021377582222510867,
+    "spread_B": 0.00046190392398369137,
+    "verdict": "2 rounds (< 3)"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     110.742,
+     104.97
+    ],
+    "B": [
+     101.002,
+     102.427
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 107.856,
+    "median_B": 101.7145,
+    "noise": 0.0535157988429017,
+    "ratio": {
+     "hi": 0.97577,
+     "lo": 0.91205,
+     "n": 2,
+     "per_round": [
+      0.912,
+      0.9758
+     ],
+     "ratio": 0.94337
+    },
+    "spread_A": 0.0535157988429017,
+    "spread_B": 0.01400980194564208,
+    "verdict": "2 rounds (< 3)"
+   }
+  },
+  "te_gemma4_12b_cpu#2": {
+   "anon_end_mib": {
+    "A": [
+     3120.4140625,
+     3120.41015625
+    ],
+    "B": [
+     3118.76953125,
+     3118.6640625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3120.412109375,
+    "median_B": 3118.716796875,
+    "noise": 3.3817995306813765e-05,
+    "ratio": {
+     "hi": 0.99947,
+     "lo": 0.99944,
+     "n": 2,
+     "per_round": [
+      0.9995,
+      0.9994
+     ],
+     "ratio": 0.99946
+    },
+    "spread_A": 1.2518378544500645e-06,
+    "spread_B": 3.3817995306813765e-05,
+    "verdict": "2 rounds (< 3)"
+   },
+   "anon_peak_mib": {
+    "A": [
+     8902.640625,
+     8903.1640625
+    ],
+    "B": [
+     8986.6015625,
+     9034.37890625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 8902.90234375,
+    "median_B": 9010.490234375,
+    "noise": 0.005302413354573044,
+    "ratio": {
+     "hi": 1.01474,
+     "lo": 1.00943,
+     "n": 2,
+     "per_round": [
+      1.0094,
+      1.0147
+     ],
+     "ratio": 1.01208
+    },
+    "spread_A": 5.879402915920589e-05,
+    "spread_B": 0.005302413354573044,
+    "verdict": "2 rounds (< 3)"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     111.7253,
+     102.8711
+    ],
+    "B": [
+     101.5922,
+     100.1558
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 107.29820000000001,
+    "median_B": 100.874,
+    "noise": 0.0825195576440239,
+    "ratio": {
+     "hi": 0.9736,
+     "lo": 0.9093,
+     "n": 2,
+     "per_round": [
+      0.9093,
+      0.9736
+     ],
+     "ratio": 0.94091
+    },
+    "spread_A": 0.0825195576440239,
+    "spread_B": 0.014239546364771954,
+    "verdict": "2 rounds (< 3)"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     102.0,
+     102.0
+    ],
+    "B": [
+     102.0,
+     102.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 102.0,
+    "median_B": 102.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 2,
+     "per_round": [
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "2 rounds (< 3)"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "read_mib": {
+    "A": [
+     6988.6,
+     6998.1
+    ],
+    "B": [
+     5410.1,
+     5673.2
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 6993.35,
+    "median_B": 5541.65,
+    "noise": 0.04747683451679544,
+    "ratio": {
+     "hi": 0.81068,
+     "lo": 0.77413,
+     "n": 2,
+     "per_round": [
+      0.7741,
+      0.8107
+     ],
+     "ratio": 0.79219
+    },
+    "spread_A": 0.0013584333688432583,
+    "spread_B": 0.04747683451679544,
+    "verdict": "2 rounds (< 3)"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     117.668,
+     103.062
+    ],
+    "B": [
+     102.704,
+     100.333
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 110.36500000000001,
+    "median_B": 101.51849999999999,
+    "noise": 0.1323426811036108,
+    "ratio": {
+     "hi": 0.97352,
+     "lo": 0.87283,
+     "n": 2,
+     "per_round": [
+      0.8728,
+      0.9735
+     ],
+     "ratio": 0.9218
+    },
+    "spread_A": 0.1323426811036108,
+    "spread_B": 0.0233553490250545,
+    "verdict": "2 rounds (< 3)"
+   }
+  }
+ }
+}

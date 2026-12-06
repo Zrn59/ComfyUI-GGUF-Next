@@ -8,7 +8,7 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 |---|---|---|
 | M1 Compatibility harness | **done** | see below |
 | M2 Correctness comparators | **done** | see below |
-| M3 Bench & profiling + spikes | next | |
+| M3 Bench & profiling + spikes | **done** | see below |
 | M4–M13 | pending | |
 
 ### M1 — compatibility harness (done 2026-12-03)
@@ -242,6 +242,243 @@ What could still be better:
   for the new code as M4+ replace modules: these mutants only edit 0.1.3's source.
 - The ConvRot VRAM reserve adds a fixed 192 MiB (3 chunks) whatever the layer size. It could be tighter, but
   any change moves `memory_required` (R2), so it waits for the decision gate.
+
+### M3 — bench & profiling + spikes (done 2026-12-07)
+
+What was built:
+- `bench/run.py`: two sides (default 0.1.3 from git as A, this checkout as B) run a suite in ABBA order over
+  rounds. The report gives per-case medians and the B/A ratio as the geometric mean of the per-round ratios,
+  with a bootstrap 95% CI over rounds (`bench/stats.py`).
+  - Verdict "better"/"worse" only when the CI excludes 1 and the effect reaches both the floor and the
+    round-to-round spread of either side (G4); the G3 gate passes when the CI's upper bound stays within
+    1 + that threshold. `--report` recomputes the verdicts from the stored per-round values.
+  - Every job's saved latent is compared bit for bit across all runs of both sides (R4: in an A/A run, which
+    jobs are deterministic across fresh servers).
+  - States: `quiet` refuses to start below 10 GiB available; cgroup limits `ram8/ram6/ram4` (±swap) through
+    `systemd-run --user --scope`.
+  - Before every group: a cool-down gate (GPU ≤ 60 °C).
+  - Recorded per run: available RAM, swap, load, AC power, CPU governor, GPU clocks, temperature and other
+    GPU processes.
+  - Results go to `bench/results/*.json`, raw logs, monitor series and outputs to `.cache/bench/`.
+- `bench/comfy_server.py` (ported from the November harness): a throwaway instance per server, page-cache
+  eviction (`posix_fadvise`, checked with `fincore`), the cgroup scope, and a 250 ms monitor. The monitor
+  records GPU memory, clock, temperature and power; the server's RSS anon/file, swap and read bytes; system
+  MemAvailable, swap traffic, major faults and memory pressure; and the cgroup's memory. Anonymous memory is
+  reported as RssAnon + VmSwap: RssAnon alone varied by 10–60% between identical runs under pressure.
+- `bench/perf_nodes`: a probe inside the server. It records per-step times (a sampler's first step includes the
+  model load) and torch peak VRAM per prompt. Its profiler mode labels `gguf.dequant` and
+  `lora.calculate_weight` and attributes from the raw events: GPU busy time, and per range the kernel time
+  launched inside it, its GPU-side span and its CPU time; whole prompts for text encoders. It also has the
+  conditioning-cache and latent-saving nodes the video suites need.
+- `bench/micro.py`: micro (every quantized type's dequantization, CUDA 16M / CPU 8M elements) and layer (GGUF
+  Linear at Anima's shapes, 1024/4096 tokens, Q4_K/Q5_K/Q6_K/Q8_0, ± rank-32 LoRA). One fresh process per side;
+  CUDA events; a GPU warm-up before measuring; case order shuffled per round (the same for both sides of a
+  round); SM clock and temperature recorded per case; test weights cached.
+- `bench/suites.py`: `e2e-quick` (Anima Q4_K_M 512²/1024², ± turbo LoRA, cfg 4), `e2e-qwen` (Qwen-Image 2.1
+  ± viggle r256), `te` (Gemma 4 12B, Qwen3-VL-8B/32B, Qwen3.5-9B: load + encode), `te-cpu` (Gemma 4 12B on
+  the CPU), `switch` (Anima ↔ Qwen-Image 2.1), `ltx` / `minimax` (larger than RAM, from a conditioning encoded
+  once), and the spike suites `s1`, `s1-te` (profiles), `s3`, `s3-vram` (dynamic vs classic bitwise).
+- `bench/check_suites.py`: every job through ComfyUI's own `validate_prompt` without running it (60 jobs
+  valid). `bench/m3_baselines.sh` runs all server baselines in order (~4 h here). `tests/test_bench.py` tests
+  the statistics, the spread rule, the anonymous-memory metric, the step timing and the runner's helpers.
+
+Noise floor, measured: 0.1.3 against 0.1.3 (the runtime code is unchanged, so every difference is noise).
+Micro and layer: quiet state, 5 rounds; server suites: 3 rounds. False verdicts with the final floors:
+| Suite | Comparisons | Largest A/A deviation | False verdicts: floors only → with the spread rule |
+|---|---|---|---|
+| micro, CUDA | 78 | 0.8% | 0 → 0 |
+| micro, CPU, first design (2M elements, median of 20 calls, all 12 threads) | 78 | 46% | 16 → 0 |
+| micro, CPU, final (8M elements, minimum of 15 calls, 6 threads) | 78 | 5.8% | 0 → 0 (6 at a 2% floor) |
+| layer, CUDA (GPU warm-up, shuffled order) | 48 | 2.3% | 0 → 0 |
+| e2e-quick, quiet | 66 | s/step 0.10%; first step 1.5% | 1 → 0 |
+| e2e-quick, 4 GiB cgroup | 66 | s/step 0.22%; first step 6.8%; nvidia-smi peak 15% | 1 → 0 |
+| e2e-qwen | 18 | s/step 0.26%; cold first step 17% | 1 → 0 |
+| switch | 72 | s/step 0.22%; disk reads 21%; anonymous RAM after a switch 44% | 3 → 0 |
+| te | 42 | wall 13% | 6 → 0 |
+| te-cpu (2 rounds: no verdicts) | 12 | wall 8.5% | — |
+| MiniMax; LTX in the 8 GiB cgroup (s/step from the job records) | 2; 2 | 1.7%; 1.8% | — |
+
+- Steady step time is the stable metric: A/A within 0.26% in every server suite, so the 1%/2% floors are
+  conservative there. First step, wall time, disk reads and anonymous RAM after model switches move by 2–60%
+  between identical runs.
+- Floors fixed from these runs: 2% for CUDA micro/layer, 512² and memory, 1% for 1024² and video, 5% for CPU
+  micro, 10% for disk reads; plus the spread rule. With three rounds the CI excludes 1 whenever all rounds lean
+  the same way, which an A/A run does one time in four: the floors alone gave 12 false verdicts in the server
+  suites, the spread rule none.
+- torch's peak VRAM is exact between runs (0.00%); nvidia-smi's peak varies by up to 32% in a cgroup, so VRAM
+  claims use torch's peak.
+- The first layer run, before the warm-up and the shuffle, had 12–21% outliers in the first process (GPU still
+  in its idle clock state) and in the last cases (the GPU heating up).
+
+Baselines (0.1.3; medians of 6 fresh servers, both sides being 0.1.3):
+
+Anima Q4_K_M, 8 steps (`e2e-quick`), quiet state:
+| Job | s/step | first step, s | wall, s | torch peak VRAM, MiB | anonymous RAM peak, MiB |
+|---|---|---|---|---|---|
+| 512² (cold: loads, reads 2.4 GiB) | 0.611 | 1.80 | 8.3 | 1449 | 2728 |
+| 512², warm | 0.615 | 0.60 | 5.0 | 1449 | 2730 |
+| 1024² | 1.682 | 1.52 | 13.7 | 1558 | 3168 |
+| 1024² + turbo LoRA | 1.980 | 3.02 | 17.2 | 1668 | 4051 |
+| 512² + turbo LoRA | 0.913 | 0.98 | 7.5 | 1559 | 3946 |
+| 1024², cfg 4 (cond + uncond batched) | 3.082 | 3.45 | 25.6 | 1737 | 4053 |
+
+In the 4 GiB cgroup: the same s/step (within 0.2%) and torch peak VRAM; anonymous RAM peaks at 1.5–2.8 GiB
+(quiet: 2.7–4.1 GiB).
+Every Anima latent is identical in all 6 runs of each job.
+
+Qwen-Image 2.1 Q4_K_M (3.9 GiB, partly loaded on 4 GB) at 1024², 8 steps, quiet:
+- Cold first job: 6.01 s/step, first step 12.1 s, wall 70 s, torch peak 2535 MiB; reads 10.5 GiB (text
+  encoder, model, VAE). Identical latents in all 6 runs.
+- The warm second job runs out of VRAM, in every run. ComfyUI loads 2316 MB of the model instead of 2138 MB
+  (more VRAM is free once the text encoder is not run again); dequantizing an offloaded Q4_K layer then finds
+  53 MiB free. ComfyUI unloads everything. The next job (viggle LoRA) loads 2051 MB and runs out again; the one
+  after loads 1723 MB and works (7.95 s/step). 0.1.3's dequantization reserve does not cover a partly loaded
+  model's offloaded layers → M5.
+- The job after the second out-of-memory is not reproducible: 4 different latents in 6 runs (up to 9.0
+  apart, mean |x| 3.7), with identical load decisions. What an out-of-memory error leaves behind is
+  investigated in M5; until then the job is classified non-deterministic.
+
+Text encoders (`te`, CLIPLoader (GGUF) + CLIPTextEncode; first job loads and encodes, second encodes again):
+| Encoder | file | load + encode, s | encode, s | torch peak VRAM, MiB | anonymous RAM peak, GiB |
+|---|---|---|---|---|---|
+| Qwen3-VL-8B UD-Q4_K_XL | 4.8 GiB | 13.3 | 3.0 | 528 | 3.8 |
+| Qwen3-VL-32B UD-Q2_K_XL (MiniMax H3) | 8.9 GiB | 20.3 | 10.7 (re-reads 6.9 GiB) | 1352 | 4.3 |
+| Qwen3.5-9B Q4_K_M | 5.3 GiB | 20.0 | 2.8 | 341 | 6.6 |
+| Gemma 4 12B Q5_K_M (LTX-2.5), GPU | 8.9 GiB | runs out of VRAM | — | — | — |
+| Gemma 4 12B Q5_K_M, CPU (`te-cpu`, 2 rounds × 2 sides) | 8.9 GiB | 104 | 103 | — | 8.1–8.8 |
+- Loading costs 10–17 s per encoder on the GPU (first minus second job): M4's lazy reader targets this. On the
+  CPU, Gemma's second encode is as slow as the first: every encode dequantizes every weight again.
+- Every encoder's output is identical in all runs.
+- Gemma 4 12B on the GPU: ComfyUI loads it with 1.3 GB usable and every weight offloaded, and the
+  dequantization of one tensor asks for 735 MiB with 60 MiB free. Every run, both jobs → M5.
+
+Model switching (`switch`: Anima 512² and Qwen-Image 2.1 512² alternately, 4 times each):
+- Every switch reads the other model again (Anima 2.4 GiB; Qwen-Image 4–10 GiB).
+- Anonymous RAM after each Anima job grows 1.52 → 1.63 → 2.20 → 2.99 GiB, after each Qwen-Image job 3.46 →
+  3.52 → 3.99 → 4.77 GiB (medians; +1.3–1.5 GiB over three switches) → M5 (restore-on-unload).
+- After the first switch Anima's steps are 1.3% slower (0.614 → 0.622 s/step, in all 6 runs), and torch's
+  peak VRAM during its run is 700 MiB higher (1449 → 2145 MiB): part of Qwen-Image stays on the GPU.
+
+Spike S1, where a step's time goes (`s1`: Anima Q4_K_M, sampler steps 3–5 under the profiler; `s1-te` below).
+Per step; dequantization and LoRA as the kernel time launched inside `gguf.dequant` / `lora.calculate_weight`:
+| Job | s/step | GPU busy | dequantization | LoRA math |
+|---|---|---|---|---|
+| 512², eager (0.1.3 default) | 0.617 | 98% | 0.356 s (58%) | — |
+| 1024², eager | 1.691 | 99% | 0.317 s (19%) | — |
+| 512² + turbo LoRA | 0.944 | 95% | 0.307 s (33%) | 0.288 s (31%) |
+| 1024² + turbo LoRA | 1.999 | 98% | 0.308 s (15%) | 0.289 s (14%) |
+| 512², TorchCompileModel | 0.357 | 99% | fused by inductor: ~0.046 s | — |
+| 1024², TorchCompileModel | 1.374 | 100% | ~0.046 s | — |
+| 512², `dequant_dtype=bfloat16` | 0.582 | 98% | 0.357 s | — |
+| 1024², `dequant_dtype=bfloat16` | 1.635 | 99% | 0.302 s | — |
+- The GPU is 95–99% busy in every job: the steps are GPU-bound (the CPU waits on a full launch queue), not
+  launch-bound. Faster dequantization kernels therefore shorten the step directly.
+- 0.1.3's eager dequantization costs 0.31–0.36 s per step whatever the resolution (454 calls, ~13
+  elementwise kernels each): 58% of a 512² step, 19% of a 1024² step. Inductor's fused kernels do the same work
+  in ~0.046 s (7.8× less). With S4's exact compat tier at that speed, the default path would drop to about
+  0.31 s/step at 512² (−50%) and 1.42 s/step at 1024² (−16%): an estimate to measure in M9, not a claim.
+- The LoRA math costs 0.29 s per step (31% at 512², 14% at 1024²); S5's fused tail halves its elementwise part.
+- This contradicts the November benchmark's reading that kernel speed does not reach the step (`compile_dequant`
+  gave −0.7% at 1024² there). That setting compiles each dequantization call on its own; why it gained so little
+  is part of M9.
+- Every profiled latent matches its unprofiled run (the profiler does not change the bits).
+Gemma 4 12B on the CPU (`s1-te`, whole prompts profiled): 103 and 107 s per prompt. Dequantization takes 47
+and 54 s of it (46% and 51%), the matmuls 40 and 44 s, attention 2 s. Inside the dequantization the time goes to
+bitwise unpacking (`bitwise_and` 19 s, shifts 7–8 s) and dtype copies (12–14 s). An exact, faster CPU
+dequantization could take up to half of every CPU encode away; that is M9's CPU target.
+
+Spike S2, models larger than RAM (`ltx`, `minimax`):
+| LTX-2.5 Q4_K_M (14.6 GiB) on 15 GiB RAM, 640×352×97, 8 steps | s/step | read per job | page faults |
+|---|---|---|---|
+| quiet, first job of a server | 14.7–30.0 (median 16.8) | 47–55 GiB | ~100–400 KiB read per fault, 300–700 MB/s; GPU 60–95% busy |
+| quiet, second job | 47–65 (median 61) | 30–32 GiB | ~4 KiB per fault: 10–20 000 faults/s, 40–80 MB/s; GPU mostly idle |
+| 8 GiB cgroup, both jobs | 17.1–17.5 | 89–97 GiB (the whole model every step) | 1–7 MiB per fault, 620–710 MB/s; GPU 50–80% busy |
+- With most of the model in the page cache, the second job is 3.5× slower than with none of it. Most of the
+  model is still mapped from the first job, so the only faults are on pages evicted in between: all misses.
+  Linux counts mmap misses per open file and stops reading around faults once misses outnumber hits by about a
+  hundred (`MMAP_LOTSAMISS`); every fault then reads a single 4 KiB page. That is the likely mechanism, and the
+  numbers fit it. In the cgroup the whole file is evicted every step, every access faults, and read-around
+  stays on.
+- The quiet state's first jobs vary 2× between identical servers (14.7–30 s/step): how much of the file the
+  page cache keeps depends on what else is in RAM.
+- MiniMax H3 Q4_K (10.6 GiB, stays in the page cache after the first job): first job 9.2–9.4 s/step
+  (reads 14–22 GiB), second 8.84–8.94 s/step (reads 0.1–0.3 GiB). A/A within 1.7%.
+- → M5: keep read-ahead on for the weight mapping (`madvise(MADV_SEQUENTIAL)` bypasses the miss counter) or
+  read the next layers' byte ranges ahead explicitly (`MADV_WILLNEED`, large `pread`s). Target: the second job
+  at the cgroup's 17 s/step or better, and less variance in the first. M7: aimdo's file streaming does not
+  fault at all.
+- The LTX and MiniMax latents of this batch were not saved: the save node wrote into an output folder ComfyUI
+  creates lazily (fixed). Their step timings are complete; bitwise A/A for the video jobs comes with M5's runs.
+
+Spike S3, the dynamic VRAM path (`dynamic_vram=on`) against the classic one (`s3`, `s3-vram`):
+- Anima 512² cfg 1, 1024² cfg 4 (cond + uncond batched on both paths) and 1024² + LoRA: bit-identical, with
+  identical batch shapes, in the quiet state and in the 4 GiB cgroup. Speed equal within one round's noise.
+
+Under VRAM pressure (`s3-vram`, quiet state, 4 steps):
+| Case | classic | dynamic | latents |
+|---|---|---|---|
+| Anima 1536², cfg 4 | cond and uncond one at a time; 8.27 s/step | batched together; 7.90 s/step | **different**: 99.8% of the elements, max \|Δ\| 3.6 (mean \|x\| 1.5) |
+| Anima 2048², cfg 4 | one at a time; 18.21 s/step | one at a time; 18.13 s/step | identical |
+| Qwen-Image 2.1 1024², cfg 1, partly loaded | 6.02 s/step; torch peak 2519 MiB; anonymous RAM 4.9 GiB | 5.68 s/step; 1938 MiB; 8.1 GiB | identical |
+| Qwen-Image 2.1 1024², cfg 2.5 | one at a time; 12.10 s/step; 5.8 GiB | one at a time; 11.79 s/step; 9.8 GiB | identical |
+- The dynamic path evicts weights on demand, so ComfyUI's batching check (memory_required × 1.5 < free VRAM)
+  sees more free memory and batches cond and uncond where the classic path does not. Where the batch is the
+  same, the two paths match bit for bit; where it differs, the whole image differs.
+- Dynamic was 1–5% faster per step and used 3.2–4.0 GiB more anonymous RAM with Qwen-Image. These are single
+  runs with the dynamic job second in the same server, so not claims.
+- → M7's gate: dynamic can become the default only if it makes the classic path's batching decision (for
+  example by answering ComfyUI's free-memory question during sampling as the classic path would) or as a
+  documented exception. Its RAM cost on a 15 GB machine is part of that decision.
+
+Spike S5, exact fused LoRA tail (`bench/spikes/s5_lora_tail.py`): one Triton kernel for
+`weight += ((strength * alpha) * lora_diff).type(weight.dtype)`. It keeps the fp32 multiply, the rounding to
+the weight dtype and the rounded add, with FMA fusion off.
+- Bitwise: 72/72 cases equal to ComfyUI's expression (bf16/fp16/fp32 weights, strengths 1/0.7/−1/2.5, four
+  alpha/rank values, ordinary and extreme values: huge, tiny, inf, signed zeros).
+- Speed, RTX 3050 Laptop: the tail 1.83 → 0.73 ms on a 16.8M-element weight (2.5×); the whole LoRA
+  application (cuBLAS matmul + tail) 2.28 → 1.18 ms (1.9×); 0.59 → 0.31 ms on 4.2M elements.
+- The layer suite shows what it attacks: with a rank-32 LoRA, a quantized Linear costs +2.45 ms per 16.8M
+  weight elements on every forward, whatever the quant type or the token count (+20% at 4096 tokens, +45–76%
+  at 1024), i.e. ~165 GB/s of elementwise traffic. Fusing it is exact, so M8 can make it the default.
+
+Spike S4, compat kernel route (`bench/spikes/s4_compat_route.py`): 0.1.3's block functions compiled by inductor
+with `emulate_precision_casts=True`, against the eager kernels, all 25 quantized types × 4 compute dtypes ×
+sane/random/special blocks, the block count dynamic as in 0.1.3.
+- Bitwise: emulate 100/100 identical, NaN payloads and signed zeros included. 0.1.3's default compile 56/100.
+- Speed: emulate median 5.8× faster than eager (0.92–32×), default compile 5.2×. Emulate takes the same time
+  as the default compile in the median (ratio 1.02), but up to 3.9× longer in some bf16-compute cases (Q4_K
+  bf16: eager 2.12 ms, emulate 2.31, default 0.60).
+- First-call compile: ≤ 1.7 s per type and dtype.
+- Decision for M9: inductor with `emulate_precision_casts` is the compat tier (exact for every type, no
+  kernel to write). Hand-written Triton kernels only where emulation loses the speed.
+
+What the baselines change in the plan:
+- Kernels carry the largest measured speed potential of the default path: dequantization is 58% of a 512²
+  step, the GPU is saturated, and S4 gives an exact route at inductor's speed. M8/M9 (exact compat dequantization
+  and the fused LoRA tail, both bit-identical in eager mode) could move up to right after M4. E4 (the new kernels
+  under `torch.compile`) still needs M6's Legacy node first. Your call (asked at the end of M3).
+- M5's targets now each have a reproduction in these suites: the Qwen-Image warm-run out-of-memory error
+  (dequantization reserve for offloaded layers), Gemma 4 12B on the GPU (a 735 MiB dequantization), the
+  non-reproducible run after an out-of-memory error, RAM growth on switching, and > RAM read-ahead (3.5× on
+  LTX's second run). Any reserve change moves memory decisions (R2), so each fix must show identical batching
+  wherever 0.1.3 did not fail.
+- M4: text-encoder loads cost 10–17 s on top of the encode; the lazy reader is measured against that.
+- Speed claims use the steady s/step (A/A ≤ 0.26%). First step, wall time, disk reads and RAM after switches
+  are reported with their spreads.
+
+What could still be better:
+- Only `ram4` (Anima, S3) and `ram8` (LTX) of the cgroup states ran; Qwen-Image, the encoders and switching
+  ran in the quiet state only. The `-noswap` states are untested.
+- Three rounds are enough with the spread rule, but a claim close to its floor needs five.
+- The out-of-memory cases (Qwen-Image's warm job, Gemma 4 12B on the GPU) and the non-reproducible job after
+  one are 0.1.3 behaviour on this 4 GB GPU; they need their own reproductions in M5 before any fix.
+- LTX/MiniMax bitwise A/A (above), and a profile of a > RAM step (where the 4 KiB faults stall).
+- Two items M2 left for M3 are still open: ComfyUI's global `--disable-dynamic-vram` mode (S3 switched the
+  loader's `dynamic_vram` option only), and an e2e job with a LoRA on a GGUF text encoder (no local LoRA has
+  text-encoder keys).
+- `bench/m3_baselines.sh` pipes the runner through `grep`, which buffered the job lines of the log until a
+  suite ended (fixed with `--line-buffered`).
+- One laptop: RTX 3050 4 GB, NVMe on btrfs. Windows, AMD and HDDs are unmeasured.
 
 ## Context
 
@@ -492,7 +729,9 @@ time goes; Backend Options last.
 ## 6. Benchmark protocol (this laptop)
 - Machine states (D4): **Quiet** (other apps closed, ≥10 GB available, comparable to the Nov-2026 benchmark) is primary; **Constrained** scenarios via cgroup `memory.max` on the ComfyUI process; the current state is recorded every run. Before quiet-state suites I ask you to close apps.
 - ABBA order over ≥3 rounds, fresh server per group, cold runs via `posix_fadvise(DONTNEED)` (works without root here), first step reported separately, warm medians, bootstrap 95% CI of the new/old ratio.
-- Thresholds: a claim needs effect ≥1% (1024²) / ≥2% (512²) and a CI excluding 1; regression gate: CI upper bound ≤1.01 / 1.02.
+- Thresholds: a claim needs a CI excluding 1 and an effect that reaches both the floor and the round-to-round spread of
+  either side; regression gate: CI upper bound ≤ 1 + max(floor, spread). Floors (measured in M3, 0.1.3 against itself):
+  1% for 1024² and video, 2% for 512², CUDA micro and layer cases and memory, 5% for CPU micro cases, 10% for disk reads.
 - Recorded per job: GPU clock and temperature, free RAM/VRAM, swap in/out, `read_bytes`, major faults, torch peak VRAM, batching/lowvram/attention/VAE-tiling decisions, TF32 state, flags.
 - Clocks cannot be locked (needs root): cool-down gaps and interleaving instead.
 - I ask before any suite longer than ~10 minutes, stating duration and RAM needs.
@@ -516,8 +755,9 @@ COMFYUI_PATH=~/AI/ComfyUI GGUF_TEST_COMPILE=1 ~/ai_venv/bin/python bench/compare
 ~/ai_venv/bin/python bench/compare.py --comfy ~/AI/ComfyUI --scenarios real_files --real all   # ~35 min, asked
 ~/ai_venv/bin/python bench/e2e.py --comfy ~/AI/ComfyUI                                        # e2e-quick correctness, ~9 min
 ~/ai_venv/bin/python bench/mutants.py --comfy ~/AI/ComfyUI                                    # the comparators' own test, 2-3 h, asked
-~/ai_venv/bin/python bench/run.py --suite micro --compare baseline
-~/ai_venv/bin/python bench/run.py --suite e2e-quick --state quiet --compare baseline   # asked before running
+~/ai_venv/bin/python bench/run.py --comfy ~/AI/ComfyUI --suite micro                   # 0.1.3 vs this checkout, ~8 min
+~/ai_venv/bin/python bench/run.py --comfy ~/AI/ComfyUI --suite e2e-quick --rounds 3     # ~15 min, asked
+PYTHON=~/ai_venv/bin/python bash bench/m3_baselines.sh ~/AI/ComfyUI [suite ...]          # every server suite, ~4 h, asked
 ```
 Interface check, facade tests and contract tests run inside pytest; numbers land in `bench/results/*.json`
 and the milestone table in PLAN.md.

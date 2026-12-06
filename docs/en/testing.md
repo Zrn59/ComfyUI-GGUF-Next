@@ -82,6 +82,47 @@ The saved latents and conditionings are compared bit for bit, and so are the mem
 
 The comparators were themselves tested with 29 deliberate changes to a copy of the pack (`bench/mutants.py`, 2 to 3 hours for all of them; `PLAN.md`, M2). Every change that alters what a user gets must be flagged, and an unchanged copy must not be. All 26 such changes were flagged: 19 in the first round, and the other 7 once the gaps that round exposed were closed. Of the 3 controls (no change, a changed comment, the same operation written differently), only the unchanged copy was ever flagged. That happened twice, both times because of the environment, which is now pinned (ComfyUI's RAM-pressure cache, the `torch.compile` caches).
 
+## Benchmarks against 0.1.3
+
+`bench/run.py` measures speed and memory (`PLAN.md`, milestone M3 and §6). Two sides, by default 0.1.3 extracted from git (A) and this checkout (B), run the same suite in ABBA order over several rounds: A then B in round 1, B then A in round 2, and so on. Slow drift (temperature, page cache, other programs) then cancels out in each round's B/A ratio. The report gives each side's median and the B/A ratio with a bootstrap 95% confidence interval over the rounds. A difference counts only when the interval excludes 1 and the effect reaches both the noise floor and the round-to-round spread of either side. The floors: 2% for CUDA micro and layer cases and 512² jobs, 5% for CPU micro cases, 1% for 1024² and video jobs, 2% for memory, 10% for disk reads. The spread rule is needed with three rounds: the interval then excludes 1 whenever all rounds happen to lean the same way, which 0.1.3 against itself does one time in four. In the M3 runs of 0.1.3 against itself the floors alone gave 12 false verdicts in the server suites, both rules together none.
+
+```bash
+python bench/run.py --comfy ~/ComfyUI --suite micro
+```
+
+```bash
+python bench/run.py --comfy ~/ComfyUI --suite e2e-quick --rounds 3
+```
+
+```bash
+python bench/run.py --report bench/results/e2e-quick-quiet-20261207-0100.json
+```
+
+`--report` recomputes the verdicts from the stored per-round values with the current floors; `--write` stores them in the file.
+
+```bash
+python bench/check_suites.py --comfy ~/ComfyUI
+```
+
+| Suite | What runs |
+| --- | --- |
+| `micro` | dequantization of every quantized type: 16M elements on CUDA (median of 20 calls, CUDA events), 8M on the CPU (minimum of 15 calls, one thread per physical core) |
+| `layer` | a GGUF Linear forward at Anima's shapes with 1024 and 4096 tokens, Q4_K / Q5_K / Q6_K / Q8_0, with and without a rank-32 LoRA |
+| `e2e-quick` | Anima Q4_K_M, 8 steps: 512² and 1024², with and without the turbo LoRA, cfg 4 at 1024² |
+| `e2e-qwen` | Qwen-Image 2.1 Q4_K_M at 1024², 8 steps, with and without the viggle LoRA r256 |
+| `te` | text encoders from GGUF, load + encode, then encode again: Gemma 4 12B, Qwen3-VL-8B, Qwen3-VL-32B, Qwen3.5-9B (Gemma 4 12B runs out of VRAM on a 4 GB GPU with 0.1.3) |
+| `te-cpu` | Gemma 4 12B on the CPU (the loader's `device` option), as it is used on a 4 GB GPU |
+| `switch` | Anima and Qwen-Image 2.1 alternately in one session: the time of every switch and the anonymous RAM after it |
+| `ltx`, `minimax` | LTX-2.5 22B Q4_K_M (15.7 GB, more than this laptop's RAM) and MiniMax H3 Q4_K (11.4 GB): short template runs from a conditioning that a `prepare` job encodes once |
+| `s1`, `s1-te` | one side, one round: a profile of sampler steps 3–5 (GPU busy time, kernel time of dequantization and of the LoRA math), and of whole text-encoder prompts on the CPU |
+| `s3`, `s3-vram` | one side, one round: the dynamic VRAM path against the classic one, bit for bit, with the batching decisions; `s3-vram` under VRAM pressure (Anima cfg 4 at 1536² and 2048², Qwen-Image 2.1 partly loaded at cfg 1 and 2.5) |
+
+Each side and round of a server suite gets a fresh ComfyUI server. Only the pack and the bench helper packs are in its `custom_nodes`. The model files are dropped from the page cache first, so its first job is a cold start; repeated jobs use another seed and are warm. Step times and torch's peak VRAM are recorded inside the server (`bench/perf_nodes`). A 250 ms monitor records GPU memory, clock, temperature and power, the server's RSS, swap and disk reads, and system memory and memory pressure. The server's anonymous memory is reported as RSS anon plus swap: under memory pressure the kernel swaps part of it out, and RSS anon alone then varies by 10–60% between identical runs. The memory decisions are recorded too: batch shapes, full or partial loads, dynamic VRAM staging. Every job's saved latent is compared bit for bit across all runs of both sides: in a run of 0.1.3 against itself this shows which jobs are deterministic across fresh servers, in a real comparison what B changes.
+
+`--state quiet` (the default) refuses to start with less than 10 GiB of RAM available. `--state ram8`, `ram6` and `ram4` (each also with `-noswap`) run the server inside a cgroup memory limit, a smaller machine on the same laptop. Before each server or process the GPU must cool to 60 °C. Every result records the machine state: available RAM, swap, load, AC power, CPU governor, GPU clocks, temperature and other GPU processes.
+
+Results go to `bench/results/*.json`; server logs, monitor time series and outputs to `.cache/bench/`. `bench/check_suites.py` sends every job of every suite through ComfyUI's own `validate_prompt` (node types, inputs, model file names) without running it. The spikes are in `bench/spikes/`: `s4_compat_route.py` checks compiled dequantization with inductor's `emulate_precision_casts` against the eager kernels, and `s5_lora_tail.py` checks a fused LoRA tail against ComfyUI's LoRA math, both bit for bit.
+
 ## Manual check for 0.1.0
 
 Before the release, on an RTX 3050 Laptop, torch 2.11, ComfyUI 0.42.1:

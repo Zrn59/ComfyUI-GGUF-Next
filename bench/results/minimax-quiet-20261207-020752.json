@@ -1,0 +1,2375 @@
+{
+ "backfilled": "anon_peak_mib/anon_end_mib from monitor.csv, errors slimmed (M3 follow-up)",
+ "comfyui": "/home/zrn59/AI/ComfyUI",
+ "finished": "2026-12-07 02:27:41",
+ "label": "",
+ "machine": {
+  "cpu_governor": "powersave",
+  "gpu": {
+   "clocks.max.sm": "2100",
+   "clocks.sm": "210",
+   "driver_version": "620.70.06",
+   "memory.used": "26",
+   "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+   "power.draw": "12.19",
+   "pstate": "P8",
+   "temperature.gpu": "63.62"
+  },
+  "gpu_apps": [
+   "2833, /usr/bin/kwin_wayland, 6 MiB"
+  ],
+  "kernel": "7.3.4+tux.1.1-txos-amd64",
+  "load_avg": [
+   2.05419921875,
+   1.99658203125,
+   1.99560546875
+  ],
+  "mem_available_gib": 12.33,
+  "mem_total_gib": 15.16,
+  "on_ac": true,
+  "power_profile": "",
+  "python": "3.12.8",
+  "swap_used_gib": 5.69,
+  "time": "2026-12-07 02:07:52",
+  "torch": "2.12.1+cu132"
+ },
+ "order": [
+  [
+   "A",
+   "B"
+  ],
+  [
+   "B",
+   "A"
+  ],
+  [
+   "A",
+   "B"
+  ]
+ ],
+ "outputs": {
+  "minimax_608x352x22#42": {
+   "identical": null,
+   "per_run": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "runs": 6,
+   "with_outputs": 0
+  },
+  "minimax_608x352x22#43": {
+   "identical": null,
+   "per_run": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "runs": 6,
+   "with_outputs": 0
+  }
+ },
+ "pinned_env": {
+  "TORCHINDUCTOR_DETERMINISTIC": "1",
+  "TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO": "0"
+ },
+ "prepare": {
+  "evicted_left": {
+   "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+  },
+  "jobs": {
+   "minimax_encode#0": {
+    "anon_end_mib": 2546.5,
+    "anon_peak_mib": 3391.0,
+    "apply_model": [],
+    "bars": [],
+    "cg_mem_peak_mib": null,
+    "errors": [],
+    "events": [
+     {
+      "decision": [
+       "MiniMaxH3TEModel_"
+      ],
+      "event": "request",
+      "info": []
+     },
+     {
+      "decision": [
+       "0"
+      ],
+      "event": "load_partial",
+      "info": [
+       "0.00",
+       "11375.61",
+       "4584.06"
+      ]
+     }
+    ],
+    "exec_s": 20.824,
+    "first_s": null,
+    "gpu_peak_mib": 1840.0,
+    "peak_alloc_mib": 1351.6,
+    "peak_reserved_mib": 1696.0,
+    "psi_some_us": 1126019,
+    "read_mib": 9659.1,
+    "rss_anon_end_mib": 2546.34375,
+    "rss_anon_peak_mib": 3391.03515625,
+    "rss_file_peak_mib": 2836.4296875,
+    "sm_clock_mean": 1723.3,
+    "status": "success",
+    "steady_s": null,
+    "steps": null,
+    "steps_s": null,
+    "swap_in_pages": 2584,
+    "swap_out_pages": 2380,
+    "sys_avail_min_mib": 8884.1171875,
+    "temp_max": 72.59,
+    "wall_s": 21.051
+   }
+  },
+  "ready_s": 10.0,
+  "state": "quiet"
+ },
+ "rounds": 3,
+ "run_dir": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752",
+ "runs": [
+  {
+   "cool": [
+    69.59,
+    59.78,
+    30.2
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+    },
+    "jobs": {
+     "minimax_608x352x22#42": {
+      "anon_end_mib": 1280.2,
+      "anon_peak_mib": 1280.2,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 13.7956,
+        "n": 8,
+        "span_s": 78.3158,
+        "steady_s": 9.21717,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-A/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-A/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "1906.38",
+         "9280.27",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 78.923,
+      "first_s": 13.7956,
+      "gpu_peak_mib": 3700.0,
+      "peak_alloc_mib": 2386.5,
+      "peak_reserved_mib": 2688.0,
+      "psi_some_us": 2163301,
+      "read_mib": 17862.9,
+      "rss_anon_end_mib": 374.1015625,
+      "rss_anon_peak_mib": 1232.64453125,
+      "rss_file_peak_mib": 9112.34375,
+      "sm_clock_mean": 1859.6,
+      "status": "error",
+      "steady_s": 9.21717,
+      "steps": 8,
+      "steps_s": [
+       13.79564,
+       10.97944,
+       9.06684,
+       8.90935,
+       8.91778,
+       8.88765,
+       8.88565,
+       8.87349
+      ],
+      "swap_in_pages": 14708,
+      "swap_out_pages": 14306,
+      "sys_avail_min_mib": 11124.33984375,
+      "temp_max": 79.41,
+      "wall_s": 79.384
+     },
+     "minimax_608x352x22#43": {
+      "anon_end_mib": 1281.2,
+      "anon_peak_mib": 1281.2,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 9.1567,
+        "n": 8,
+        "span_s": 71.035,
+        "steady_s": 8.83976,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-A/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-A/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "2146.25",
+         "9040.40",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 71.0899,
+      "first_s": 9.1567,
+      "gpu_peak_mib": 3028.0,
+      "peak_alloc_mib": 2634.8,
+      "peak_reserved_mib": 2976.0,
+      "psi_some_us": 6919,
+      "read_mib": 309.6,
+      "rss_anon_end_mib": 425.9609375,
+      "rss_anon_peak_mib": 425.9609375,
+      "rss_file_peak_mib": 9397.55078125,
+      "sm_clock_mean": 1858.3,
+      "status": "error",
+      "steady_s": 8.83976,
+      "steps": 8,
+      "steps_s": [
+       9.15667,
+       8.82121,
+       8.82812,
+       8.82855,
+       8.81887,
+       8.82381,
+       8.88721,
+       8.8706
+      ],
+      "swap_in_pages": 5961,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 11598.34375,
+      "temp_max": 79.88,
+      "wall_s": 71.245
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.13,
+   "round": 0,
+   "side": "A",
+   "started": "2026-12-07 02:08:54"
+  },
+  {
+   "cool": [
+    74.59,
+    59.84,
+    45.2
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+    },
+    "jobs": {
+     "minimax_608x352x22#42": {
+      "anon_end_mib": 1278.5,
+      "anon_peak_mib": 1278.5,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 13.0095,
+        "n": 8,
+        "span_s": 78.6326,
+        "steady_s": 9.37472,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-B/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-B/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "1906.38",
+         "9280.27",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 79.1679,
+      "first_s": 13.0095,
+      "gpu_peak_mib": 3732.0,
+      "peak_alloc_mib": 2386.5,
+      "peak_reserved_mib": 2720.0,
+      "psi_some_us": 2084721,
+      "read_mib": 20609.7,
+      "rss_anon_end_mib": 383.0703125,
+      "rss_anon_peak_mib": 1245.34375,
+      "rss_file_peak_mib": 9116.34765625,
+      "sm_clock_mean": 1858.5,
+      "status": "error",
+      "steady_s": 9.37472,
+      "steps": 8,
+      "steps_s": [
+       13.00953,
+       11.81468,
+       9.16069,
+       8.95949,
+       8.91641,
+       8.91339,
+       8.92572,
+       8.93265
+      ],
+      "swap_in_pages": 34175,
+      "swap_out_pages": 2637,
+      "sys_avail_min_mib": 11040.2578125,
+      "temp_max": 80.12,
+      "wall_s": 79.666
+     },
+     "minimax_608x352x22#43": {
+      "anon_end_mib": 1279.3,
+      "anon_peak_mib": 1279.3,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 9.2398,
+        "n": 8,
+        "span_s": 71.4051,
+        "steady_s": 8.88075,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-B/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r0-B/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "2146.25",
+         "9040.40",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 71.4584,
+      "first_s": 9.2398,
+      "gpu_peak_mib": 2988.0,
+      "peak_alloc_mib": 2634.8,
+      "peak_reserved_mib": 2976.0,
+      "psi_some_us": 118473,
+      "read_mib": 303.2,
+      "rss_anon_end_mib": 467.55078125,
+      "rss_anon_peak_mib": 467.55078125,
+      "rss_file_peak_mib": 9325.55859375,
+      "sm_clock_mean": 1847.8,
+      "status": "error",
+      "steady_s": 8.88075,
+      "steps": 8,
+      "steps_s": [
+       9.23984,
+       8.88442,
+       8.88861,
+       8.89609,
+       8.87931,
+       8.88086,
+       8.86729,
+       8.86865
+      ],
+      "swap_in_pages": 4254,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 11534.81640625,
+      "temp_max": 80.34,
+      "wall_s": 71.622
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.1,
+   "round": 0,
+   "side": "B",
+   "started": "2026-12-07 02:12:21"
+  },
+  {
+   "cool": [
+    73.25,
+    59.47,
+    25.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+    },
+    "jobs": {
+     "minimax_608x352x22#42": {
+      "anon_end_mib": 1279.2,
+      "anon_peak_mib": 1279.2,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 13.2689,
+        "n": 8,
+        "span_s": 77.7476,
+        "steady_s": 9.21124,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-B/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-B/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "1906.38",
+         "9280.27",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 78.3171,
+      "first_s": 13.2689,
+      "gpu_peak_mib": 3732.0,
+      "peak_alloc_mib": 2386.5,
+      "peak_reserved_mib": 2720.0,
+      "psi_some_us": 1311351,
+      "read_mib": 18435.7,
+      "rss_anon_end_mib": 1274.0,
+      "rss_anon_peak_mib": 1274.0,
+      "rss_file_peak_mib": 9115.78125,
+      "sm_clock_mean": 1856.5,
+      "status": "error",
+      "steady_s": 9.21124,
+      "steps": 8,
+      "steps_s": [
+       13.26885,
+       10.84055,
+       9.12317,
+       8.89946,
+       8.90504,
+       8.91512,
+       8.89335,
+       8.90201
+      ],
+      "swap_in_pages": 14123,
+      "swap_out_pages": 65985,
+      "sys_avail_min_mib": 11043.640625,
+      "temp_max": 79.12,
+      "wall_s": 78.538
+     },
+     "minimax_608x352x22#43": {
+      "anon_end_mib": 1279.4,
+      "anon_peak_mib": 1279.4,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 9.1858,
+        "n": 8,
+        "span_s": 71.4243,
+        "steady_s": 8.89121,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-B/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-B/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "2146.25",
+         "9040.40",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 71.4769,
+      "first_s": 9.1858,
+      "gpu_peak_mib": 3124.0,
+      "peak_alloc_mib": 2634.8,
+      "peak_reserved_mib": 2976.0,
+      "psi_some_us": 10015,
+      "read_mib": 253.2,
+      "rss_anon_end_mib": 1275.03125,
+      "rss_anon_peak_mib": 1275.03125,
+      "rss_file_peak_mib": 9400.76953125,
+      "sm_clock_mean": 1842.3,
+      "status": "error",
+      "steady_s": 8.89121,
+      "steps": 8,
+      "steps_s": [
+       9.18583,
+       8.88418,
+       8.88249,
+       8.87356,
+       8.90528,
+       8.92138,
+       8.89472,
+       8.87686
+      ],
+      "swap_in_pages": 3303,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 11129.90625,
+      "temp_max": 80.91,
+      "wall_s": 71.631
+     }
+    },
+    "ready_s": 10.5,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.08,
+   "round": 1,
+   "side": "B",
+   "started": "2026-12-07 02:15:30"
+  },
+  {
+   "cool": [
+    75.16,
+    59.22,
+    30.2
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+    },
+    "jobs": {
+     "minimax_608x352x22#42": {
+      "anon_end_mib": 1280.1,
+      "anon_peak_mib": 1280.1,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 13.599,
+        "n": 8,
+        "span_s": 76.7332,
+        "steady_s": 9.01917,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-A/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-A/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "1906.38",
+         "9280.27",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 77.2871,
+      "first_s": 13.599,
+      "gpu_peak_mib": 3732.0,
+      "peak_alloc_mib": 2386.5,
+      "peak_reserved_mib": 2720.0,
+      "psi_some_us": 1963442,
+      "read_mib": 14373.9,
+      "rss_anon_end_mib": 498.53125,
+      "rss_anon_peak_mib": 1232.328125,
+      "rss_file_peak_mib": 9251.1171875,
+      "sm_clock_mean": 1857.9,
+      "status": "error",
+      "steady_s": 9.01917,
+      "steps": 8,
+      "steps_s": [
+       13.59904,
+       9.64088,
+       8.96268,
+       8.92007,
+       8.8917,
+       8.87547,
+       8.90191,
+       8.94147
+      ],
+      "swap_in_pages": 7997,
+      "swap_out_pages": 4544,
+      "sys_avail_min_mib": 11155.3984375,
+      "temp_max": 79.88,
+      "wall_s": 77.734
+     },
+     "minimax_608x352x22#43": {
+      "anon_end_mib": 1281.1,
+      "anon_peak_mib": 1281.1,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 9.188,
+        "n": 8,
+        "span_s": 71.2621,
+        "steady_s": 8.86772,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-A/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r1-A/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "2146.25",
+         "9040.40",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 71.3146,
+      "first_s": 9.188,
+      "gpu_peak_mib": 3628.0,
+      "peak_alloc_mib": 2634.8,
+      "peak_reserved_mib": 2976.0,
+      "psi_some_us": 55209,
+      "read_mib": 146.1,
+      "rss_anon_end_mib": 501.6796875,
+      "rss_anon_peak_mib": 501.6796875,
+      "rss_file_peak_mib": 9525.80078125,
+      "sm_clock_mean": 1846.2,
+      "status": "error",
+      "steady_s": 8.86772,
+      "steps": 8,
+      "steps_s": [
+       9.18804,
+       8.89521,
+       8.87281,
+       8.86207,
+       8.86748,
+       8.86059,
+       8.85591,
+       8.85999
+      ],
+      "swap_in_pages": 7530,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 11583.5078125,
+      "temp_max": 80.06,
+      "wall_s": 71.498
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.18,
+   "round": 1,
+   "side": "A",
+   "started": "2026-12-07 02:18:41"
+  },
+  {
+   "cool": [
+    73.16,
+    58.88,
+    25.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+    },
+    "jobs": {
+     "minimax_608x352x22#42": {
+      "anon_end_mib": 1280.4,
+      "anon_peak_mib": 1280.4,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 12.7868,
+        "n": 8,
+        "span_s": 77.3565,
+        "steady_s": 9.22425,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-A/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-A/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "1906.38",
+         "9280.27",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 77.8636,
+      "first_s": 12.7868,
+      "gpu_peak_mib": 3732.0,
+      "peak_alloc_mib": 2386.5,
+      "peak_reserved_mib": 2720.0,
+      "psi_some_us": 909562,
+      "read_mib": 17830.7,
+      "rss_anon_end_mib": 1279.81640625,
+      "rss_anon_peak_mib": 1279.81640625,
+      "rss_file_peak_mib": 9148.25,
+      "sm_clock_mean": 1861.0,
+      "status": "error",
+      "steady_s": 9.22425,
+      "steps": 8,
+      "steps_s": [
+       12.78676,
+       10.72961,
+       9.11465,
+       8.94224,
+       8.96003,
+       8.94818,
+       8.93936,
+       8.93572
+      ],
+      "swap_in_pages": 4353,
+      "swap_out_pages": 4523,
+      "sys_avail_min_mib": 11152.30859375,
+      "temp_max": 79.5,
+      "wall_s": 78.117
+     },
+     "minimax_608x352x22#43": {
+      "anon_end_mib": 1280.7,
+      "anon_peak_mib": 1280.7,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 9.2273,
+        "n": 8,
+        "span_s": 71.8187,
+        "steady_s": 8.94163,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-A/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-A/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "2146.25",
+         "9040.40",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 71.8718,
+      "first_s": 9.2273,
+      "gpu_peak_mib": 3028.0,
+      "peak_alloc_mib": 2634.8,
+      "peak_reserved_mib": 2976.0,
+      "psi_some_us": 5920,
+      "read_mib": 304.7,
+      "rss_anon_end_mib": 1280.74609375,
+      "rss_anon_peak_mib": 1280.74609375,
+      "rss_file_peak_mib": 9430.5390625,
+      "sm_clock_mean": 1841.6,
+      "status": "error",
+      "steady_s": 8.94163,
+      "steps": 8,
+      "steps_s": [
+       9.22734,
+       8.93475,
+       8.92437,
+       8.93547,
+       8.95169,
+       8.96285,
+       8.93705,
+       8.94521
+      ],
+      "swap_in_pages": 1343,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 11186.46484375,
+      "temp_max": 81.12,
+      "wall_s": 72.089
+     }
+    },
+    "ready_s": 10.5,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.23,
+   "round": 2,
+   "side": "A",
+   "started": "2026-12-07 02:21:48"
+  },
+  {
+   "cool": [
+    75.97,
+    59.66,
+    30.2
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/diffusion_models/minimax_h3_fl2va_pruned-Q4_K.gguf": 0
+    },
+    "jobs": {
+     "minimax_608x352x22#42": {
+      "anon_end_mib": 1279.2,
+      "anon_peak_mib": 1279.2,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 12.8138,
+        "n": 8,
+        "span_s": 78.2164,
+        "steady_s": 9.34324,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-B/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-B/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "1906.38",
+         "9280.27",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 78.7328,
+      "first_s": 12.8138,
+      "gpu_peak_mib": 3732.0,
+      "peak_alloc_mib": 2386.5,
+      "peak_reserved_mib": 2720.0,
+      "psi_some_us": 922166,
+      "read_mib": 21937.7,
+      "rss_anon_end_mib": 1278.41015625,
+      "rss_anon_peak_mib": 1278.41015625,
+      "rss_file_peak_mib": 9124.734375,
+      "sm_clock_mean": 1855.8,
+      "status": "error",
+      "steady_s": 9.34324,
+      "steps": 8,
+      "steps_s": [
+       12.81378,
+       11.28229,
+       9.61965,
+       8.92611,
+       8.91008,
+       8.89812,
+       8.88669,
+       8.8797
+      ],
+      "swap_in_pages": 3405,
+      "swap_out_pages": 6004,
+      "sys_avail_min_mib": 11193.8359375,
+      "temp_max": 79.34,
+      "wall_s": 78.938
+     },
+     "minimax_608x352x22#43": {
+      "anon_end_mib": 1279.3,
+      "anon_peak_mib": 1279.3,
+      "apply_model": [
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         1,
+         142816
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 9.2758,
+        "n": 8,
+        "span_s": 71.3032,
+        "steady_s": 8.86106,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Parent directory /home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-B/output does not exist.\n",
+         "exception_type": "RuntimeError",
+         "node_id": "save",
+         "node_type": "BenchSaveLatentAny",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/minimax-quiet-20261207-020752/r2-B/custom_nodes/gguf_bench_perf/__init__.py\", line 205, in save\n    torch.save(parts, os.path.join(folder_paths.get_output_directory(), name + \".latent.pt\"))\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 1003, in save\n    with _open_zipfile_writer(f) as opened_zipfile:\n         ^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 865, in _open_zipfile_writer\n    return container(name_or_buffer)  # type: ignore[arg-type]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/ai_venv/lib/python3.12/site-packages/torch/serialization.py\", line 829, in __init__\n    torch._C.PyTorchFileWriter(\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "2146.25",
+         "9040.40",
+         "248.06"
+        ]
+       }
+      ],
+      "exec_s": 71.356,
+      "first_s": 9.2758,
+      "gpu_peak_mib": 2988.0,
+      "peak_alloc_mib": 2634.8,
+      "peak_reserved_mib": 2976.0,
+      "psi_some_us": 59794,
+      "read_mib": 130.7,
+      "rss_anon_end_mib": 1279.265625,
+      "rss_anon_peak_mib": 1279.265625,
+      "rss_file_peak_mib": 9383.1875,
+      "sm_clock_mean": 1856.0,
+      "status": "error",
+      "steady_s": 8.86106,
+      "steps": 8,
+      "steps_s": [
+       9.27577,
+       8.87734,
+       8.8738,
+       8.86794,
+       8.84831,
+       8.8521,
+       8.84908,
+       8.85885
+      ],
+      "swap_in_pages": 2102,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 11238.53515625,
+      "temp_max": 79.22,
+      "wall_s": 71.585
+     }
+    },
+    "ready_s": 10.5,
+    "state": "quiet"
+   },
+   "mem_available_gib": 12.28,
+   "round": 2,
+   "side": "B",
+   "started": "2026-12-07 02:25:00"
+  }
+ ],
+ "sides": [
+  {
+   "label": "0.1.3",
+   "name": "A",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/baseline/310ad73",
+   "ref": "310ad73"
+  },
+  {
+   "label": ".",
+   "name": "B",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next",
+   "ref": "79c665a+dirty"
+  }
+ ],
+ "state": "quiet",
+ "suite": "minimax",
+ "summary": {
+  "minimax_608x352x22#42": {
+   "anon_end_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "anon_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "read_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "minimax_608x352x22#43": {
+   "anon_end_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "anon_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "read_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  }
+ }
+}

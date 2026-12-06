@@ -32,6 +32,20 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
   - saving a GGUF model fails (`only Tensors of floating point dtype can require gradients`);
   - ModelMerge with a GGUF model as the second model fails (`'Linear' object has no attribute 'temp'`). Without that key it would receive raw quantized blocks (`The size of tensor a (256) must match the size of tensor b (144)`).
 
+### M3: benchmarks, profiles and spikes
+- `bench/run.py` compares 0.1.3 (extracted from git) with the current code: ABBA rounds, a fresh ComfyUI server per side and round, the model files dropped from the page cache first, and a cool-down to 60 °C before each server. The report gives each side's median and the ratio with a bootstrap 95% interval. A difference counts only when the interval excludes 1 and the effect is larger than both the noise floor and the round-to-round spread. Every job's latent is also compared bit for bit across all runs. The machine runs quiet (≥ 10 GiB free) or under a cgroup memory limit.
+- Suites: dequantization of every quantized type, GGUF Linear layers with and without a LoRA, Anima, Qwen-Image 2.1, four text encoders, switching between two models, LTX-2.5 and MiniMax H3 (larger than this laptop's RAM), plus profiles. `PLAN.md` has every number.
+- The noise was measured by running 0.1.3 against itself. Step times agree within 0.26% in every end-to-end suite. First steps, disk reads and the RAM left after model switches vary by 2–60% between identical runs. With the floors alone, 12 comparisons of identical code in the server suites came out "faster" or "slower"; with the spread rule, none.
+- Baselines of 0.1.3 on an RTX 3050 Laptop (4 GB) with 15 GB RAM: Anima Q4_K_M 0.611 s/step at 512² and 1.68 at 1024²; the turbo LoRA adds 0.30 s/step; Qwen-Image 2.1 at 1024² 6.0 s/step; LTX-2.5 (larger than RAM) 15–30 s/step.
+- Where the time goes (profiles): 0.1.3's dequantization takes 0.31–0.36 s of every Anima step, 58% of a 512² step and 19% at 1024², and the GPU is 95–99% busy. Faster exact kernels would therefore shorten the step directly; inductor's fused kernels do the same work in a seventh of the time. The LoRA math takes another 0.29 s per step.
+- Found in 0.1.3, to be fixed in M5:
+  - Qwen-Image 2.1 at 1024² on 4 GB: the second run in a session runs out of VRAM. Once the text encoder's output is cached, more of the model gets loaded, and the dequantization reserve does not cover the offloaded layers. After two such errors, the next run with a LoRA gives a different image each time.
+  - Gemma 4 12B (LTX-2.5's text encoder) runs out of VRAM on a 4 GB GPU; on the CPU it encodes a prompt in about 104 s, half of it dequantization.
+  - Switching back and forth between two models grows the anonymous RAM by 1.3–1.5 GiB over three switches, and Anima runs 1.3% slower after the first switch.
+  - LTX-2.5, larger than RAM: the second run in a session is 3.5× slower than the first. Its page faults read 4 KiB at a time once most of the model sits in the page cache. Under an 8 GiB memory limit every run takes 17 s/step.
+- The dynamic VRAM path gives bit-identical images whenever it makes the classic path's batching decision. Under VRAM pressure it can batch cond and uncond where the classic path does not, and then the whole image changes (Anima 1536² cfg 4). Making it the default needs that decision to match.
+- Spikes for later milestones: inductor's `emulate_precision_casts` compiles every type's dequantization exactly (100 of 100 cases, 5.8× faster than eager in the median), and one fused kernel applies a LoRA bit-identically to ComfyUI's math, 1.9× faster.
+
 ## Next 0.1.3
 
 ### Loaders

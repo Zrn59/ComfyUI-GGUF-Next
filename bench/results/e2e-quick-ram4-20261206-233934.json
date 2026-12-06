@@ -1,0 +1,9002 @@
+{
+ "backfilled": "anon_peak_mib/anon_end_mib from monitor.csv, errors slimmed (M3 follow-up)",
+ "comfyui": "/home/zrn59/AI/ComfyUI",
+ "finished": "2026-12-06 23:54:14",
+ "label": "",
+ "machine": {
+  "cpu_governor": "powersave",
+  "gpu": {
+   "clocks.max.sm": "2100",
+   "clocks.sm": "1950",
+   "driver_version": "620.70.06",
+   "memory.used": "26",
+   "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+   "power.draw": "33.45",
+   "pstate": "P0",
+   "temperature.gpu": "71.44"
+  },
+  "gpu_apps": [
+   "2833, /usr/bin/kwin_wayland, 6 MiB"
+  ],
+  "kernel": "7.3.4+tux.1.1-txos-amd64",
+  "load_avg": [
+   2.07421875,
+   1.6474609375,
+   1.8359375
+  ],
+  "mem_available_gib": 9.91,
+  "mem_total_gib": 15.16,
+  "on_ac": true,
+  "power_profile": "",
+  "python": "3.12.8",
+  "swap_used_gib": 4.54,
+  "time": "2026-12-06 23:39:34",
+  "torch": "2.12.1+cu132"
+ },
+ "order": [
+  [
+   "A",
+   "B"
+  ],
+  [
+   "B",
+   "A"
+  ],
+  [
+   "A",
+   "B"
+  ]
+ ],
+ "outputs": {
+  "anima_1024#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_1024_cfg4#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_1024_cfg4#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_1024_lora#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_1024_lora#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_512#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_512#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "anima_512_lora#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  }
+ },
+ "pinned_env": {
+  "TORCHINDUCTOR_DETERMINISTIC": "1",
+  "TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO": "0"
+ },
+ "rounds": 3,
+ "run_dir": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/e2e-quick-ram4-20261206-233934",
+ "runs": [
+  {
+   "cool": [
+    71.44,
+    58.91,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/loras/anima-turbo-lora-v0.2.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/miaomiaoHarem_anima15_txt.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf": 0
+    },
+    "jobs": {
+     "anima_1024#1": {
+      "anon_end_mib": 1687.2,
+      "anon_peak_mib": 1687.2,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.528,
+        "n": 8,
+        "span_s": 13.2874,
+        "steady_s": 1.67991,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 13.5093,
+      "first_s": 1.528,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1557.5,
+      "peak_reserved_mib": 1664.0,
+      "psi_some_us": 18,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1542.11328125,
+      "rss_anon_peak_mib": 1542.11328125,
+      "rss_file_peak_mib": 558.234375,
+      "sm_clock_mean": 1848.2,
+      "status": "success",
+      "steady_s": 1.67991,
+      "steps": 8,
+      "steps_s": [
+       1.52797,
+       1.67542,
+       1.67539,
+       1.67689,
+       1.67892,
+       1.6798,
+       1.68586,
+       1.68711
+      ],
+      "swap_in_pages": 14,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8533.08203125,
+      "temp_max": 74.28,
+      "wall_s": 13.676
+     },
+     "anima_1024_cfg4#1": {
+      "anon_end_mib": 2693.2,
+      "anon_peak_mib": 2864.3,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.5078,
+        "n": 8,
+        "span_s": 25.0662,
+        "steady_s": 3.07978,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 25.4631,
+      "first_s": 3.5078,
+      "gpu_peak_mib": 3094.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 1649,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2693.20703125,
+      "rss_anon_peak_mib": 2864.265625,
+      "rss_file_peak_mib": 558.1015625,
+      "sm_clock_mean": 1838.8,
+      "status": "success",
+      "steady_s": 3.07978,
+      "steps": 8,
+      "steps_s": [
+       3.50779,
+       3.07848,
+       3.07941,
+       3.0797,
+       3.08118,
+       3.08028,
+       3.08101,
+       3.07839
+      ],
+      "swap_in_pages": 27,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7196.43359375,
+      "temp_max": 78.53,
+      "wall_s": 25.622
+     },
+     "anima_1024_cfg4#2": {
+      "anon_end_mib": 2693.2,
+      "anon_peak_mib": 2693.2,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.7546,
+        "n": 8,
+        "span_s": 24.2749,
+        "steady_s": 3.07433,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 24.6726,
+      "first_s": 2.7546,
+      "gpu_peak_mib": 3094.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 247,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2693.20703125,
+      "rss_anon_peak_mib": 2693.20703125,
+      "rss_file_peak_mib": 558.1015625,
+      "sm_clock_mean": 1838.0,
+      "status": "success",
+      "steady_s": 3.07433,
+      "steps": 8,
+      "steps_s": [
+       2.75461,
+       3.07401,
+       3.07254,
+       3.07436,
+       3.07398,
+       3.0739,
+       3.07569,
+       3.07586
+      ],
+      "swap_in_pages": 19,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7376.36328125,
+      "temp_max": 77.88,
+      "wall_s": 24.854
+     },
+     "anima_1024_lora#1": {
+      "anon_end_mib": 2756.4,
+      "anon_peak_mib": 2861.5,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.0724,
+        "n": 8,
+        "span_s": 16.9087,
+        "steady_s": 1.97661,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 17.0045,
+      "first_s": 3.0724,
+      "gpu_peak_mib": 2870.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 21576,
+      "read_mib": 123.0,
+      "rss_anon_end_mib": 2756.42578125,
+      "rss_anon_peak_mib": 2861.546875,
+      "rss_file_peak_mib": 699.734375,
+      "sm_clock_mean": 1857.4,
+      "status": "success",
+      "steady_s": 1.97661,
+      "steps": 8,
+      "steps_s": [
+       3.07244,
+       1.97506,
+       1.97576,
+       1.97542,
+       1.97517,
+       1.9789,
+       1.97707,
+       1.97892
+      ],
+      "swap_in_pages": 16,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7169.94921875,
+      "temp_max": 75.94,
+      "wall_s": 17.173
+     },
+     "anima_1024_lora#2": {
+      "anon_end_mib": 2756.4,
+      "anon_peak_mib": 2756.4,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.0279,
+        "n": 8,
+        "span_s": 15.8961,
+        "steady_s": 1.98117,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 15.9403,
+      "first_s": 2.0279,
+      "gpu_peak_mib": 2870.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 219,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2756.42578125,
+      "rss_anon_peak_mib": 2756.42578125,
+      "rss_file_peak_mib": 699.734375,
+      "sm_clock_mean": 1843.9,
+      "status": "success",
+      "steady_s": 1.98117,
+      "steps": 8,
+      "steps_s": [
+       2.02789,
+       1.97799,
+       1.97942,
+       1.9797,
+       1.98077,
+       1.98358,
+       1.98199,
+       1.98472
+      ],
+      "swap_in_pages": 16,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7324.21875,
+      "temp_max": 77.38,
+      "wall_s": 16.106
+     },
+     "anima_512#1": {
+      "anon_end_mib": 1539.3,
+      "anon_peak_mib": 1785.2,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.8378,
+        "n": 8,
+        "span_s": 6.1023,
+        "steady_s": 0.60922,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "AnimaTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 8.3016,
+      "first_s": 1.8378,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 857,
+      "read_mib": 2418.1,
+      "rss_anon_end_mib": 1538.2421875,
+      "rss_anon_peak_mib": 1785.17578125,
+      "rss_file_peak_mib": 1569.37109375,
+      "sm_clock_mean": 1700.8,
+      "status": "success",
+      "steady_s": 0.60922,
+      "steps": 8,
+      "steps_s": [
+       1.83781,
+       0.60843,
+       0.60654,
+       0.61096,
+       0.6089,
+       0.60937,
+       0.61088,
+       0.60946
+      ],
+      "swap_in_pages": 13,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8239.765625,
+      "temp_max": 67.94,
+      "wall_s": 8.475
+     },
+     "anima_512#2": {
+      "anon_end_mib": 1541.1,
+      "anon_peak_mib": 1541.1,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.5983,
+        "n": 8,
+        "span_s": 4.901,
+        "steady_s": 0.61467,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 4.98,
+      "first_s": 0.5983,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 8,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1539.28515625,
+      "rss_anon_peak_mib": 1539.28515625,
+      "rss_file_peak_mib": 558.234375,
+      "sm_clock_mean": 1857.5,
+      "status": "success",
+      "steady_s": 0.61467,
+      "steps": 8,
+      "steps_s": [
+       0.59834,
+       0.61567,
+       0.61189,
+       0.61578,
+       0.61505,
+       0.61363,
+       0.61574,
+       0.61496
+      ],
+      "swap_in_pages": 3,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8515.41796875,
+      "temp_max": 70.22,
+      "wall_s": 5.023
+     },
+     "anima_512_lora#1": {
+      "anon_end_mib": 2756.4,
+      "anon_peak_mib": 2756.4,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.9785,
+        "n": 8,
+        "span_s": 7.3611,
+        "steady_s": 0.9118,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 7.3833,
+      "first_s": 0.9785,
+      "gpu_peak_mib": 2678.0,
+      "peak_alloc_mib": 1558.8,
+      "peak_reserved_mib": 1600.0,
+      "psi_some_us": 18,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2756.42578125,
+      "rss_anon_peak_mib": 2756.42578125,
+      "rss_file_peak_mib": 699.734375,
+      "sm_clock_mean": 1850.7,
+      "status": "success",
+      "steady_s": 0.9118,
+      "steps": 8,
+      "steps_s": [
+       0.97848,
+       0.91112,
+       0.91133,
+       0.91191,
+       0.91184,
+       0.91181,
+       0.91221,
+       0.91236
+      ],
+      "swap_in_pages": 7,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7318.75390625,
+      "temp_max": 77.59,
+      "wall_s": 7.533
+     }
+    },
+    "ready_s": 7.0,
+    "state": "ram4"
+   },
+   "mem_available_gib": 9.66,
+   "round": 0,
+   "side": "A",
+   "started": "2026-12-06 23:39:54"
+  },
+  {
+   "cool": [
+    73.03,
+    59.69,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/loras/anima-turbo-lora-v0.2.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/miaomiaoHarem_anima15_txt.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf": 0
+    },
+    "jobs": {
+     "anima_1024#1": {
+      "anon_end_mib": 1740.5,
+      "anon_peak_mib": 1740.5,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.5354,
+        "n": 8,
+        "span_s": 13.328,
+        "steady_s": 1.68467,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 13.5487,
+      "first_s": 1.5354,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1557.5,
+      "peak_reserved_mib": 1664.0,
+      "psi_some_us": 143,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1539.953125,
+      "rss_anon_peak_mib": 1539.953125,
+      "rss_file_peak_mib": 558.1171875,
+      "sm_clock_mean": 1839.7,
+      "status": "success",
+      "steady_s": 1.68467,
+      "steps": 8,
+      "steps_s": [
+       1.53537,
+       1.67718,
+       1.67721,
+       1.68322,
+       1.6869,
+       1.68772,
+       1.68943,
+       1.691
+      ],
+      "swap_in_pages": 14,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8517.484375,
+      "temp_max": 75.62,
+      "wall_s": 13.724
+     },
+     "anima_1024_cfg4#1": {
+      "anon_end_mib": 2754.2,
+      "anon_peak_mib": 2862.0,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.4413,
+        "n": 8,
+        "span_s": 24.9744,
+        "steady_s": 3.07616,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 25.3719,
+      "first_s": 3.4413,
+      "gpu_peak_mib": 2166.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 3833,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2406.15625,
+      "rss_anon_peak_mib": 2513.7421875,
+      "rss_file_peak_mib": 558.08984375,
+      "sm_clock_mean": 1839.5,
+      "status": "success",
+      "steady_s": 3.07616,
+      "steps": 8,
+      "steps_s": [
+       3.44131,
+       3.07571,
+       3.07533,
+       3.07499,
+       3.07686,
+       3.07653,
+       3.07847,
+       3.07522
+      ],
+      "swap_in_pages": 22,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7272.87109375,
+      "temp_max": 78.16,
+      "wall_s": 25.608
+     },
+     "anima_1024_cfg4#2": {
+      "anon_end_mib": 2754.2,
+      "anon_peak_mib": 2754.2,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.75,
+        "n": 8,
+        "span_s": 24.2749,
+        "steady_s": 3.07499,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 24.6716,
+      "first_s": 2.75,
+      "gpu_peak_mib": 2166.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 117,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2406.15625,
+      "rss_anon_peak_mib": 2406.15625,
+      "rss_file_peak_mib": 558.08984375,
+      "sm_clock_mean": 1836.8,
+      "status": "success",
+      "steady_s": 3.07499,
+      "steps": 8,
+      "steps_s": [
+       2.74999,
+       3.07501,
+       3.07585,
+       3.07543,
+       3.07472,
+       3.07422,
+       3.07452,
+       3.07517
+      ],
+      "swap_in_pages": 57,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7401.60546875,
+      "temp_max": 77.53,
+      "wall_s": 24.854
+     },
+     "anima_1024_lora#1": {
+      "anon_end_mib": 2754.2,
+      "anon_peak_mib": 2859.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.894,
+        "n": 8,
+        "span_s": 17.7497,
+        "steady_s": 1.97939,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 17.85,
+      "first_s": 3.894,
+      "gpu_peak_mib": 2422.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1824.0,
+      "psi_some_us": 292868,
+      "read_mib": 123.0,
+      "rss_anon_end_mib": 2405.90234375,
+      "rss_anon_peak_mib": 2461.984375,
+      "rss_file_peak_mib": 699.72265625,
+      "sm_clock_mean": 1857.7,
+      "status": "success",
+      "steady_s": 1.97939,
+      "steps": 8,
+      "steps_s": [
+       3.89398,
+       1.97698,
+       1.97866,
+       1.97838,
+       1.97972,
+       1.98027,
+       1.97987,
+       1.98182
+      ],
+      "swap_in_pages": 18,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7295.8828125,
+      "temp_max": 76.97,
+      "wall_s": 18.036
+     },
+     "anima_1024_lora#2": {
+      "anon_end_mib": 2754.2,
+      "anon_peak_mib": 2754.2,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.0318,
+        "n": 8,
+        "span_s": 15.9095,
+        "steady_s": 1.98253,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 15.9533,
+      "first_s": 2.0318,
+      "gpu_peak_mib": 1942.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 43,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2405.9140625,
+      "rss_anon_peak_mib": 2405.9140625,
+      "rss_file_peak_mib": 699.72265625,
+      "sm_clock_mean": 1840.8,
+      "status": "success",
+      "steady_s": 1.98253,
+      "steps": 8,
+      "steps_s": [
+       2.0318,
+       1.98137,
+       1.98207,
+       1.9816,
+       1.98245,
+       1.98317,
+       1.98337,
+       1.98369
+      ],
+      "swap_in_pages": 12,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7402.734375,
+      "temp_max": 77.97,
+      "wall_s": 16.117
+     },
+     "anima_512#1": {
+      "anon_end_mib": 1536.6,
+      "anon_peak_mib": 1877.2,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.8749,
+        "n": 8,
+        "span_s": 6.1501,
+        "steady_s": 0.61075,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "AnimaTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 8.2351,
+      "first_s": 1.8749,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 479,
+      "read_mib": 2425.0,
+      "rss_anon_end_mib": 1536.33984375,
+      "rss_anon_peak_mib": 1877.234375,
+      "rss_file_peak_mib": 1321.84375,
+      "sm_clock_mean": 1693.4,
+      "status": "success",
+      "steady_s": 0.61075,
+      "steps": 8,
+      "steps_s": [
+       1.87487,
+       0.60728,
+       0.60898,
+       0.61199,
+       0.60807,
+       0.61237,
+       0.61352,
+       0.61303
+      ],
+      "swap_in_pages": 8,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8008.78125,
+      "temp_max": 69.09,
+      "wall_s": 8.41
+     },
+     "anima_512#2": {
+      "anon_end_mib": 1539.0,
+      "anon_peak_mib": 1539.0,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.5965,
+        "n": 8,
+        "span_s": 4.9021,
+        "steady_s": 0.61508,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 4.9819,
+      "first_s": 0.5965,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 28,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1537.12109375,
+      "rss_anon_peak_mib": 1537.12109375,
+      "rss_file_peak_mib": 558.1171875,
+      "sm_clock_mean": 1850.4,
+      "status": "success",
+      "steady_s": 0.61508,
+      "steps": 8,
+      "steps_s": [
+       0.59654,
+       0.6168,
+       0.61198,
+       0.61577,
+       0.61594,
+       0.61357,
+       0.61645,
+       0.61506
+      ],
+      "swap_in_pages": 5,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8444.6015625,
+      "temp_max": 71.41,
+      "wall_s": 5.025
+     },
+     "anima_512_lora#1": {
+      "anon_end_mib": 2777.8,
+      "anon_peak_mib": 2777.8,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.9773,
+        "n": 8,
+        "span_s": 7.3609,
+        "steady_s": 0.91193,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 7.3847,
+      "first_s": 0.9773,
+      "gpu_peak_mib": 1750.0,
+      "peak_alloc_mib": 1558.8,
+      "peak_reserved_mib": 1600.0,
+      "psi_some_us": 71,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2405.921875,
+      "rss_anon_peak_mib": 2405.921875,
+      "rss_file_peak_mib": 699.72265625,
+      "sm_clock_mean": 1852.0,
+      "status": "success",
+      "steady_s": 0.91193,
+      "steps": 8,
+      "steps_s": [
+       0.97733,
+       0.91085,
+       0.91249,
+       0.91228,
+       0.91166,
+       0.9119,
+       0.91198,
+       0.91237
+      ],
+      "swap_in_pages": 6,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7387.0625,
+      "temp_max": 78.22,
+      "wall_s": 7.534
+     }
+    },
+    "ready_s": 7.0,
+    "state": "ram4"
+   },
+   "mem_available_gib": 9.97,
+   "round": 0,
+   "side": "B",
+   "started": "2026-12-06 23:42:20"
+  },
+  {
+   "cool": [
+    72.75,
+    59.41,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/loras/anima-turbo-lora-v0.2.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/miaomiaoHarem_anima15_txt.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf": 0
+    },
+    "jobs": {
+     "anima_1024#1": {
+      "anon_end_mib": 1886.6,
+      "anon_peak_mib": 1886.6,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.5255,
+        "n": 8,
+        "span_s": 13.3139,
+        "steady_s": 1.68406,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 13.5348,
+      "first_s": 1.5255,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1557.5,
+      "peak_reserved_mib": 1664.0,
+      "psi_some_us": 51,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1540.23046875,
+      "rss_anon_peak_mib": 1540.23046875,
+      "rss_file_peak_mib": 557.84765625,
+      "sm_clock_mean": 1841.7,
+      "status": "success",
+      "steady_s": 1.68406,
+      "steps": 8,
+      "steps_s": [
+       1.5255,
+       1.67762,
+       1.67786,
+       1.68295,
+       1.68679,
+       1.68672,
+       1.68763,
+       1.68887
+      ],
+      "swap_in_pages": 8,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8523.09765625,
+      "temp_max": 75.41,
+      "wall_s": 13.707
+     },
+     "anima_1024_cfg4#1": {
+      "anon_end_mib": 2761.3,
+      "anon_peak_mib": 2863.7,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.4451,
+        "n": 8,
+        "span_s": 24.9927,
+        "steady_s": 3.07823,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 25.3914,
+      "first_s": 3.4451,
+      "gpu_peak_mib": 2198.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 2293,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2430.72265625,
+      "rss_anon_peak_mib": 2532.890625,
+      "rss_file_peak_mib": 557.921875,
+      "sm_clock_mean": 1839.3,
+      "status": "success",
+      "steady_s": 3.07823,
+      "steps": 8,
+      "steps_s": [
+       3.44507,
+       3.07911,
+       3.07846,
+       3.07733,
+       3.07787,
+       3.07877,
+       3.0789,
+       3.07721
+      ],
+      "swap_in_pages": 24,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7296.8671875,
+      "temp_max": 77.94,
+      "wall_s": 25.609
+     },
+     "anima_1024_cfg4#2": {
+      "anon_end_mib": 2761.3,
+      "anon_peak_mib": 2761.3,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.7526,
+        "n": 8,
+        "span_s": 24.2841,
+        "steady_s": 3.07593,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 24.6819,
+      "first_s": 2.7526,
+      "gpu_peak_mib": 2198.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 287,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2430.72265625,
+      "rss_anon_peak_mib": 2430.72265625,
+      "rss_file_peak_mib": 557.921875,
+      "sm_clock_mean": 1837.5,
+      "status": "success",
+      "steady_s": 3.07593,
+      "steps": 8,
+      "steps_s": [
+       2.75258,
+       3.07482,
+       3.07468,
+       3.07648,
+       3.07632,
+       3.07623,
+       3.07645,
+       3.0765
+      ],
+      "swap_in_pages": 23,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7397.0546875,
+      "temp_max": 77.66,
+      "wall_s": 24.854
+     },
+     "anima_1024_lora#1": {
+      "anon_end_mib": 2761.3,
+      "anon_peak_mib": 2859.8,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.8007,
+        "n": 8,
+        "span_s": 17.6486,
+        "steady_s": 1.97826,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 17.748,
+      "first_s": 3.8007,
+      "gpu_peak_mib": 2422.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1824.0,
+      "psi_some_us": 672565,
+      "read_mib": 123.0,
+      "rss_anon_end_mib": 2419.28125,
+      "rss_anon_peak_mib": 2509.26953125,
+      "rss_file_peak_mib": 699.5546875,
+      "sm_clock_mean": 1856.3,
+      "status": "success",
+      "steady_s": 1.97826,
+      "steps": 8,
+      "steps_s": [
+       3.80074,
+       1.97657,
+       1.97669,
+       1.97708,
+       1.97865,
+       1.9793,
+       1.97993,
+       1.97962
+      ],
+      "swap_in_pages": 17,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7324.9921875,
+      "temp_max": 76.44,
+      "wall_s": 17.935
+     },
+     "anima_1024_lora#2": {
+      "anon_end_mib": 2761.3,
+      "anon_peak_mib": 2761.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.0295,
+        "n": 8,
+        "span_s": 15.9029,
+        "steady_s": 1.98192,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 15.9462,
+      "first_s": 2.0295,
+      "gpu_peak_mib": 1974.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 146,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2430.44921875,
+      "rss_anon_peak_mib": 2430.44921875,
+      "rss_file_peak_mib": 699.5546875,
+      "sm_clock_mean": 1842.0,
+      "status": "success",
+      "steady_s": 1.98192,
+      "steps": 8,
+      "steps_s": [
+       2.02947,
+       1.9789,
+       1.97991,
+       1.98148,
+       1.98199,
+       1.98274,
+       1.98382,
+       1.98458
+      ],
+      "swap_in_pages": 20,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7423.3125,
+      "temp_max": 77.72,
+      "wall_s": 16.106
+     },
+     "anima_512#1": {
+      "anon_end_mib": 1536.9,
+      "anon_peak_mib": 1951.6,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.8621,
+        "n": 8,
+        "span_s": 6.1385,
+        "steady_s": 0.61091,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "AnimaTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 8.1911,
+      "first_s": 1.8621,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 48,
+      "read_mib": 2418.8,
+      "rss_anon_end_mib": 1536.6171875,
+      "rss_anon_peak_mib": 1951.5859375,
+      "rss_file_peak_mib": 1779.625,
+      "sm_clock_mean": 1692.7,
+      "status": "success",
+      "steady_s": 0.61091,
+      "steps": 8,
+      "steps_s": [
+       1.86211,
+       0.60875,
+       0.60788,
+       0.61193,
+       0.6101,
+       0.61133,
+       0.6138,
+       0.61258
+      ],
+      "swap_in_pages": 12,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7957.109375,
+      "temp_max": 69.0,
+      "wall_s": 8.365
+     },
+     "anima_512#2": {
+      "anon_end_mib": 1539.2,
+      "anon_peak_mib": 1539.2,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.5959,
+        "n": 8,
+        "span_s": 4.9006,
+        "steady_s": 0.61495,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 4.9797,
+      "first_s": 0.5959,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 0,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1537.3984375,
+      "rss_anon_peak_mib": 1537.3984375,
+      "rss_file_peak_mib": 557.84765625,
+      "sm_clock_mean": 1852.2,
+      "status": "success",
+      "steady_s": 0.61495,
+      "steps": 8,
+      "steps_s": [
+       0.59591,
+       0.61679,
+       0.61186,
+       0.6161,
+       0.61553,
+       0.61326,
+       0.61629,
+       0.61484
+      ],
+      "swap_in_pages": 6,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8454.75,
+      "temp_max": 71.38,
+      "wall_s": 5.024
+     },
+     "anima_512_lora#1": {
+      "anon_end_mib": 2761.3,
+      "anon_peak_mib": 2761.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.9782,
+        "n": 8,
+        "span_s": 7.36,
+        "steady_s": 0.91168,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 7.3821,
+      "first_s": 0.9782,
+      "gpu_peak_mib": 1782.0,
+      "peak_alloc_mib": 1558.8,
+      "peak_reserved_mib": 1600.0,
+      "psi_some_us": 71,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2430.46875,
+      "rss_anon_peak_mib": 2430.46875,
+      "rss_file_peak_mib": 699.5546875,
+      "sm_clock_mean": 1849.2,
+      "status": "success",
+      "steady_s": 0.91168,
+      "steps": 8,
+      "steps_s": [
+       0.97825,
+       0.91083,
+       0.91148,
+       0.91208,
+       0.91187,
+       0.91176,
+       0.91163,
+       0.91213
+      ],
+      "swap_in_pages": 8,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7423.86328125,
+      "temp_max": 78.0,
+      "wall_s": 7.534
+     }
+    },
+    "ready_s": 7.0,
+    "state": "ram4"
+   },
+   "mem_available_gib": 9.96,
+   "round": 1,
+   "side": "B",
+   "started": "2026-12-06 23:44:47"
+  },
+  {
+   "cool": [
+    73.12,
+    59.56,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/loras/anima-turbo-lora-v0.2.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/miaomiaoHarem_anima15_txt.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf": 0
+    },
+    "jobs": {
+     "anima_1024#1": {
+      "anon_end_mib": 1870.8,
+      "anon_peak_mib": 1870.8,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.5232,
+        "n": 8,
+        "span_s": 13.3177,
+        "steady_s": 1.68493,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 13.5385,
+      "first_s": 1.5232,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1557.5,
+      "peak_reserved_mib": 1664.0,
+      "psi_some_us": 52,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1541.984375,
+      "rss_anon_peak_mib": 1541.984375,
+      "rss_file_peak_mib": 558.13671875,
+      "sm_clock_mean": 1840.8,
+      "status": "success",
+      "steady_s": 1.68493,
+      "steps": 8,
+      "steps_s": [
+       1.52317,
+       1.67686,
+       1.67765,
+       1.68359,
+       1.68748,
+       1.6889,
+       1.68943,
+       1.6906
+      ],
+      "swap_in_pages": 15,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8474.78515625,
+      "temp_max": 75.5,
+      "wall_s": 13.707
+     },
+     "anima_1024_cfg4#1": {
+      "anon_end_mib": 2693.1,
+      "anon_peak_mib": 2863.6,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.4464,
+        "n": 8,
+        "span_s": 24.9656,
+        "steady_s": 3.07417,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 25.3629,
+      "first_s": 3.4464,
+      "gpu_peak_mib": 2166.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 3790,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2363.640625,
+      "rss_anon_peak_mib": 2533.8828125,
+      "rss_file_peak_mib": 558.16015625,
+      "sm_clock_mean": 1841.2,
+      "status": "success",
+      "steady_s": 3.07417,
+      "steps": 8,
+      "steps_s": [
+       3.44642,
+       3.07304,
+       3.07445,
+       3.07196,
+       3.07503,
+       3.07328,
+       3.07545,
+       3.07599
+      ],
+      "swap_in_pages": 34,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7267.20703125,
+      "temp_max": 77.47,
+      "wall_s": 25.611
+     },
+     "anima_1024_cfg4#2": {
+      "anon_end_mib": 2693.1,
+      "anon_peak_mib": 2693.1,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.7502,
+        "n": 8,
+        "span_s": 24.2717,
+        "steady_s": 3.0745,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 24.6687,
+      "first_s": 2.7502,
+      "gpu_peak_mib": 2166.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 48,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2363.640625,
+      "rss_anon_peak_mib": 2363.640625,
+      "rss_file_peak_mib": 558.16015625,
+      "sm_clock_mean": 1839.2,
+      "status": "success",
+      "steady_s": 3.0745,
+      "steps": 8,
+      "steps_s": [
+       2.75019,
+       3.07454,
+       3.07297,
+       3.07413,
+       3.07406,
+       3.07561,
+       3.07543,
+       3.07479
+      ],
+      "swap_in_pages": 26,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7463.7421875,
+      "temp_max": 77.56,
+      "wall_s": 24.855
+     },
+     "anima_1024_lora#1": {
+      "anon_end_mib": 2756.3,
+      "anon_peak_mib": 2861.4,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.9104,
+        "n": 8,
+        "span_s": 17.7699,
+        "steady_s": 1.97993,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 17.8741,
+      "first_s": 3.9104,
+      "gpu_peak_mib": 2422.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1824.0,
+      "psi_some_us": 614986,
+      "read_mib": 123.0,
+      "rss_anon_end_mib": 2426.58203125,
+      "rss_anon_peak_mib": 2491.79296875,
+      "rss_file_peak_mib": 699.79296875,
+      "sm_clock_mean": 1857.3,
+      "status": "success",
+      "steady_s": 1.97993,
+      "steps": 8,
+      "steps_s": [
+       3.91041,
+       1.97744,
+       1.97929,
+       1.97817,
+       1.98085,
+       1.98117,
+       1.98025,
+       1.98231
+      ],
+      "swap_in_pages": 23,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7310.1328125,
+      "temp_max": 76.88,
+      "wall_s": 18.082
+     },
+     "anima_1024_lora#2": {
+      "anon_end_mib": 2756.3,
+      "anon_peak_mib": 2756.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.0309,
+        "n": 8,
+        "span_s": 15.9087,
+        "steady_s": 1.98255,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 15.9522,
+      "first_s": 2.0309,
+      "gpu_peak_mib": 1942.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 31,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2426.58984375,
+      "rss_anon_peak_mib": 2426.58984375,
+      "rss_file_peak_mib": 699.79296875,
+      "sm_clock_mean": 1840.4,
+      "status": "success",
+      "steady_s": 1.98255,
+      "steps": 8,
+      "steps_s": [
+       2.03087,
+       1.98122,
+       1.98223,
+       1.98148,
+       1.98275,
+       1.98276,
+       1.98291,
+       1.98453
+      ],
+      "swap_in_pages": 16,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7408.28125,
+      "temp_max": 77.91,
+      "wall_s": 16.115
+     },
+     "anima_512#1": {
+      "anon_end_mib": 1538.6,
+      "anon_peak_mib": 1879.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.833,
+        "n": 8,
+        "span_s": 6.1068,
+        "steady_s": 0.61055,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "AnimaTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 8.1941,
+      "first_s": 1.833,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 875,
+      "read_mib": 2425.5,
+      "rss_anon_end_mib": 1538.375,
+      "rss_anon_peak_mib": 1879.26953125,
+      "rss_file_peak_mib": 1313.9375,
+      "sm_clock_mean": 1692.6,
+      "status": "success",
+      "steady_s": 0.61055,
+      "steps": 8,
+      "steps_s": [
+       1.83299,
+       0.60825,
+       0.60805,
+       0.6118,
+       0.60848,
+       0.61173,
+       0.61298,
+       0.61256
+      ],
+      "swap_in_pages": 13,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8060.640625,
+      "temp_max": 68.59,
+      "wall_s": 8.365
+     },
+     "anima_512#2": {
+      "anon_end_mib": 1541.0,
+      "anon_peak_mib": 1541.0,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.5982,
+        "n": 8,
+        "span_s": 4.9021,
+        "steady_s": 0.61484,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 4.9814,
+      "first_s": 0.5982,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 60,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1539.15234375,
+      "rss_anon_peak_mib": 1539.15234375,
+      "rss_file_peak_mib": 558.13671875,
+      "sm_clock_mean": 1854.2,
+      "status": "success",
+      "steady_s": 0.61484,
+      "steps": 8,
+      "steps_s": [
+       0.59822,
+       0.61687,
+       0.61191,
+       0.61621,
+       0.61511,
+       0.61364,
+       0.61569,
+       0.61448
+      ],
+      "swap_in_pages": 7,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8425.15234375,
+      "temp_max": 70.78,
+      "wall_s": 5.024
+     },
+     "anima_512_lora#1": {
+      "anon_end_mib": 2794.5,
+      "anon_peak_mib": 2794.5,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.9777,
+        "n": 8,
+        "span_s": 7.359,
+        "steady_s": 0.91161,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 7.381,
+      "first_s": 0.9777,
+      "gpu_peak_mib": 1750.0,
+      "peak_alloc_mib": 1558.8,
+      "peak_reserved_mib": 1600.0,
+      "psi_some_us": 36,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2426.6015625,
+      "rss_anon_peak_mib": 2426.6015625,
+      "rss_file_peak_mib": 699.79296875,
+      "sm_clock_mean": 1847.4,
+      "status": "success",
+      "steady_s": 0.91161,
+      "steps": 8,
+      "steps_s": [
+       0.97769,
+       0.91109,
+       0.91138,
+       0.91195,
+       0.91207,
+       0.91171,
+       0.91161,
+       0.91147
+      ],
+      "swap_in_pages": 4,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7394.60546875,
+      "temp_max": 78.12,
+      "wall_s": 7.535
+     }
+    },
+    "ready_s": 7.0,
+    "state": "ram4"
+   },
+   "mem_available_gib": 9.96,
+   "round": 1,
+   "side": "A",
+   "started": "2026-12-06 23:47:14"
+  },
+  {
+   "cool": [
+    72.53,
+    59.5,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/loras/anima-turbo-lora-v0.2.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/miaomiaoHarem_anima15_txt.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf": 0
+    },
+    "jobs": {
+     "anima_1024#1": {
+      "anon_end_mib": 1883.6,
+      "anon_peak_mib": 1883.6,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.5232,
+        "n": 8,
+        "span_s": 13.3107,
+        "steady_s": 1.68394,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 13.5313,
+      "first_s": 1.5232,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1557.5,
+      "peak_reserved_mib": 1664.0,
+      "psi_some_us": 42,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1542.0078125,
+      "rss_anon_peak_mib": 1542.0078125,
+      "rss_file_peak_mib": 558.22265625,
+      "sm_clock_mean": 1841.4,
+      "status": "success",
+      "steady_s": 1.68394,
+      "steps": 8,
+      "steps_s": [
+       1.52315,
+       1.67736,
+       1.67765,
+       1.68009,
+       1.68615,
+       1.68793,
+       1.68871,
+       1.68966
+      ],
+      "swap_in_pages": 10,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8614.28515625,
+      "temp_max": 75.25,
+      "wall_s": 13.695
+     },
+     "anima_1024_cfg4#1": {
+      "anon_end_mib": 2693.1,
+      "anon_peak_mib": 2864.2,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.4735,
+        "n": 8,
+        "span_s": 25.0109,
+        "steady_s": 3.07678,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 25.4077,
+      "first_s": 3.4735,
+      "gpu_peak_mib": 2902.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 1984.0,
+      "psi_some_us": 2568,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2693.09765625,
+      "rss_anon_peak_mib": 2864.15625,
+      "rss_file_peak_mib": 558.6328125,
+      "sm_clock_mean": 1841.0,
+      "status": "success",
+      "steady_s": 3.07678,
+      "steps": 8,
+      "steps_s": [
+       3.47346,
+       3.07708,
+       3.07612,
+       3.07678,
+       3.07682,
+       3.07747,
+       3.07654,
+       3.07666
+      ],
+      "swap_in_pages": 35,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7250.796875,
+      "temp_max": 77.94,
+      "wall_s": 25.605
+     },
+     "anima_1024_cfg4#2": {
+      "anon_end_mib": 2693.1,
+      "anon_peak_mib": 2693.1,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.7532,
+        "n": 8,
+        "span_s": 24.2888,
+        "steady_s": 3.0765,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 24.6871,
+      "first_s": 2.7532,
+      "gpu_peak_mib": 2934.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 123,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2693.09765625,
+      "rss_anon_peak_mib": 2693.09765625,
+      "rss_file_peak_mib": 558.6328125,
+      "sm_clock_mean": 1837.1,
+      "status": "success",
+      "steady_s": 3.0765,
+      "steps": 8,
+      "steps_s": [
+       2.75324,
+       3.07614,
+       3.07736,
+       3.07575,
+       3.07685,
+       3.07529,
+       3.07573,
+       3.0784
+      ],
+      "swap_in_pages": 27,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7419.55859375,
+      "temp_max": 77.47,
+      "wall_s": 24.853
+     },
+     "anima_1024_lora#1": {
+      "anon_end_mib": 2756.3,
+      "anon_peak_mib": 2861.4,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.1258,
+        "n": 8,
+        "span_s": 16.9781,
+        "steady_s": 1.97891,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 17.0942,
+      "first_s": 3.1258,
+      "gpu_peak_mib": 2870.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 33320,
+      "read_mib": 123.0,
+      "rss_anon_end_mib": 2756.31640625,
+      "rss_anon_peak_mib": 2861.4375,
+      "rss_file_peak_mib": 700.265625,
+      "sm_clock_mean": 1854.0,
+      "status": "success",
+      "steady_s": 1.97891,
+      "steps": 8,
+      "steps_s": [
+       3.12577,
+       1.97624,
+       1.97702,
+       1.97815,
+       1.97838,
+       1.98034,
+       1.98048,
+       1.98175
+      ],
+      "swap_in_pages": 28,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7271.4296875,
+      "temp_max": 76.81,
+      "wall_s": 17.329
+     },
+     "anima_1024_lora#2": {
+      "anon_end_mib": 2756.3,
+      "anon_peak_mib": 2756.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.0324,
+        "n": 8,
+        "span_s": 15.9099,
+        "steady_s": 1.98249,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 15.9535,
+      "first_s": 2.0324,
+      "gpu_peak_mib": 2870.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 125,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2756.31640625,
+      "rss_anon_peak_mib": 2756.31640625,
+      "rss_file_peak_mib": 700.265625,
+      "sm_clock_mean": 1839.3,
+      "status": "success",
+      "steady_s": 1.98249,
+      "steps": 8,
+      "steps_s": [
+       2.03242,
+       1.98251,
+       1.98101,
+       1.98133,
+       1.98195,
+       1.98287,
+       1.98421,
+       1.98358
+      ],
+      "swap_in_pages": 13,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7373.875,
+      "temp_max": 77.91,
+      "wall_s": 16.113
+     },
+     "anima_512#1": {
+      "anon_end_mib": 1539.2,
+      "anon_peak_mib": 1895.3,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.7932,
+        "n": 8,
+        "span_s": 6.067,
+        "steady_s": 0.61054,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "AnimaTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 8.1338,
+      "first_s": 1.7932,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 4352,
+      "read_mib": 2425.6,
+      "rss_anon_end_mib": 1538.640625,
+      "rss_anon_peak_mib": 1895.27734375,
+      "rss_file_peak_mib": 1368.234375,
+      "sm_clock_mean": 1692.7,
+      "status": "success",
+      "steady_s": 0.61054,
+      "steps": 8,
+      "steps_s": [
+       1.79324,
+       0.60702,
+       0.60807,
+       0.61153,
+       0.60913,
+       0.61184,
+       0.61366,
+       0.61255
+      ],
+      "swap_in_pages": 5,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8207.12890625,
+      "temp_max": 68.72,
+      "wall_s": 8.364
+     },
+     "anima_512#2": {
+      "anon_end_mib": 1541.0,
+      "anon_peak_mib": 1541.0,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.5956,
+        "n": 8,
+        "span_s": 4.9002,
+        "steady_s": 0.61494,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 4.9789,
+      "first_s": 0.5956,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 85,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1539.17578125,
+      "rss_anon_peak_mib": 1539.17578125,
+      "rss_file_peak_mib": 558.22265625,
+      "sm_clock_mean": 1851.5,
+      "status": "success",
+      "steady_s": 0.61494,
+      "steps": 8,
+      "steps_s": [
+       0.59561,
+       0.6166,
+       0.61192,
+       0.61651,
+       0.61485,
+       0.61395,
+       0.61611,
+       0.61464
+      ],
+      "swap_in_pages": 11,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8602.60546875,
+      "temp_max": 70.94,
+      "wall_s": 5.023
+     },
+     "anima_512_lora#1": {
+      "anon_end_mib": 2800.1,
+      "anon_peak_mib": 2800.1,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.977,
+        "n": 8,
+        "span_s": 7.3662,
+        "steady_s": 0.91273,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 7.3884,
+      "first_s": 0.977,
+      "gpu_peak_mib": 2678.0,
+      "peak_alloc_mib": 1558.8,
+      "peak_reserved_mib": 1600.0,
+      "psi_some_us": 0,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2756.31640625,
+      "rss_anon_peak_mib": 2756.31640625,
+      "rss_file_peak_mib": 700.265625,
+      "sm_clock_mean": 1848.4,
+      "status": "success",
+      "steady_s": 0.91273,
+      "steps": 8,
+      "steps_s": [
+       0.97703,
+       0.91218,
+       0.9124,
+       0.91255,
+       0.91281,
+       0.91388,
+       0.91276,
+       0.91257
+      ],
+      "swap_in_pages": 7,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7385.76171875,
+      "temp_max": 78.12,
+      "wall_s": 7.534
+     }
+    },
+    "ready_s": 7.5,
+    "state": "ram4"
+   },
+   "mem_available_gib": 9.97,
+   "round": 2,
+   "side": "A",
+   "started": "2026-12-06 23:49:41"
+  },
+  {
+   "cool": [
+    72.44,
+    59.34,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/loras/anima-turbo-lora-v0.2.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/miaomiaoHarem_anima15_txt.safetensors": 0,
+     "/home/zrn59/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf": 0
+    },
+    "jobs": {
+     "anima_1024#1": {
+      "anon_end_mib": 1872.0,
+      "anon_peak_mib": 1872.0,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.5358,
+        "n": 8,
+        "span_s": 13.3223,
+        "steady_s": 1.68379,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 13.5435,
+      "first_s": 1.5358,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1557.5,
+      "peak_reserved_mib": 1664.0,
+      "psi_some_us": 185,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1540.203125,
+      "rss_anon_peak_mib": 1540.203125,
+      "rss_file_peak_mib": 558.19921875,
+      "sm_clock_mean": 1844.2,
+      "status": "success",
+      "steady_s": 1.68379,
+      "steps": 8,
+      "steps_s": [
+       1.53578,
+       1.67819,
+       1.67767,
+       1.68275,
+       1.6855,
+       1.68625,
+       1.6873,
+       1.68887
+      ],
+      "swap_in_pages": 22,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8459.43359375,
+      "temp_max": 75.28,
+      "wall_s": 13.703
+     },
+     "anima_1024_cfg4#1": {
+      "anon_end_mib": 2691.3,
+      "anon_peak_mib": 2863.2,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.515,
+        "n": 8,
+        "span_s": 25.1946,
+        "steady_s": 3.09708,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 25.5946,
+      "first_s": 3.515,
+      "gpu_peak_mib": 2710.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 1984.0,
+      "psi_some_us": 1199,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2691.30859375,
+      "rss_anon_peak_mib": 2863.2109375,
+      "rss_file_peak_mib": 558.20703125,
+      "sm_clock_mean": 1826.1,
+      "status": "success",
+      "steady_s": 3.09708,
+      "steps": 8,
+      "steps_s": [
+       3.51503,
+       3.09473,
+       3.09529,
+       3.09676,
+       3.0992,
+       3.09895,
+       3.09673,
+       3.09788
+      ],
+      "swap_in_pages": 25,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7212.5859375,
+      "temp_max": 79.56,
+      "wall_s": 25.756
+     },
+     "anima_1024_cfg4#2": {
+      "anon_end_mib": 2691.3,
+      "anon_peak_mib": 2691.3,
+      "apply_model": [
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         2,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.7696,
+        "n": 8,
+        "span_s": 24.4062,
+        "steady_s": 3.09095,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 24.8053,
+      "first_s": 2.7696,
+      "gpu_peak_mib": 2742.0,
+      "peak_alloc_mib": 1736.6,
+      "peak_reserved_mib": 2016.0,
+      "psi_some_us": 119,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2691.30859375,
+      "rss_anon_peak_mib": 2691.30859375,
+      "rss_file_peak_mib": 558.20703125,
+      "sm_clock_mean": 1826.0,
+      "status": "success",
+      "steady_s": 3.09095,
+      "steps": 8,
+      "steps_s": [
+       2.76957,
+       3.0924,
+       3.09061,
+       3.09139,
+       3.09046,
+       3.09088,
+       3.08994,
+       3.09096
+      ],
+      "swap_in_pages": 23,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7384.17578125,
+      "temp_max": 79.03,
+      "wall_s": 24.966
+     },
+     "anima_1024_lora#1": {
+      "anon_end_mib": 2754.5,
+      "anon_peak_mib": 2859.6,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 3.0922,
+        "n": 8,
+        "span_s": 16.9573,
+        "steady_s": 1.98073,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 17.0519,
+      "first_s": 3.0922,
+      "gpu_peak_mib": 2870.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 36729,
+      "read_mib": 123.0,
+      "rss_anon_end_mib": 2754.515625,
+      "rss_anon_peak_mib": 2859.63671875,
+      "rss_file_peak_mib": 699.83984375,
+      "sm_clock_mean": 1853.9,
+      "status": "success",
+      "steady_s": 1.98073,
+      "steps": 8,
+      "steps_s": [
+       3.0922,
+       1.97748,
+       1.9784,
+       1.97856,
+       1.98013,
+       1.98154,
+       1.98523,
+       1.9838
+      ],
+      "swap_in_pages": 15,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7141.17578125,
+      "temp_max": 77.38,
+      "wall_s": 17.241
+     },
+     "anima_1024_lora#2": {
+      "anon_end_mib": 2754.5,
+      "anon_peak_mib": 2754.5,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         128,
+         128
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 2.0397,
+        "n": 8,
+        "span_s": 15.9669,
+        "steady_s": 1.98961,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 16.0111,
+      "first_s": 2.0397,
+      "gpu_peak_mib": 2870.0,
+      "peak_alloc_mib": 1667.5,
+      "peak_reserved_mib": 1792.0,
+      "psi_some_us": 156,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2754.51953125,
+      "rss_anon_peak_mib": 2754.51953125,
+      "rss_file_peak_mib": 699.83984375,
+      "sm_clock_mean": 1832.8,
+      "status": "success",
+      "steady_s": 1.98961,
+      "steps": 8,
+      "steps_s": [
+       2.03966,
+       1.98465,
+       1.98442,
+       1.98832,
+       1.99202,
+       1.99299,
+       1.9924,
+       1.99245
+      ],
+      "swap_in_pages": 20,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7318.4296875,
+      "temp_max": 78.78,
+      "wall_s": 16.175
+     },
+     "anima_512#1": {
+      "anon_end_mib": 1537.4,
+      "anon_peak_mib": 1891.4,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 1.8391,
+        "n": 8,
+        "span_s": 6.1145,
+        "steady_s": 0.61077,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "AnimaTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "AnimaTEModel_",
+         "1136",
+         "0"
+        ],
+        "event": "dynamic",
+        "info": []
+       },
+       {
+        "decision": [
+         "Anima"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "1344.22",
+         "True"
+        ],
+        "event": "load_full",
+        "info": []
+       }
+      ],
+      "exec_s": 8.1989,
+      "first_s": 1.8391,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 528,
+      "read_mib": 2433.0,
+      "rss_anon_end_mib": 1536.828125,
+      "rss_anon_peak_mib": 1891.3828125,
+      "rss_file_peak_mib": 1859.87890625,
+      "sm_clock_mean": 1691.7,
+      "status": "success",
+      "steady_s": 0.61077,
+      "steps": 8,
+      "steps_s": [
+       1.83911,
+       0.6085,
+       0.60843,
+       0.61185,
+       0.6087,
+       0.61163,
+       0.61337,
+       0.61291
+      ],
+      "swap_in_pages": 10,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8048.42578125,
+      "temp_max": 68.66,
+      "wall_s": 8.39
+     },
+     "anima_512#2": {
+      "anon_end_mib": 1539.2,
+      "anon_peak_mib": 1539.2,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.5997,
+        "n": 8,
+        "span_s": 4.9099,
+        "steady_s": 0.61574,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 4.9892,
+      "first_s": 0.5997,
+      "gpu_peak_mib": 2582.0,
+      "peak_alloc_mib": 1448.8,
+      "peak_reserved_mib": 1504.0,
+      "psi_some_us": 0,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 1537.3671875,
+      "rss_anon_peak_mib": 1537.3671875,
+      "rss_file_peak_mib": 558.19921875,
+      "sm_clock_mean": 1851.5,
+      "status": "success",
+      "steady_s": 0.61574,
+      "steps": 8,
+      "steps_s": [
+       0.59969,
+       0.61576,
+       0.61342,
+       0.61655,
+       0.61616,
+       0.61467,
+       0.61747,
+       0.61615
+      ],
+      "swap_in_pages": 4,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 8419.14453125,
+      "temp_max": 71.16,
+      "wall_s": 5.025
+     },
+     "anima_512_lora#1": {
+      "anon_end_mib": 2785.9,
+      "anon_peak_mib": 2785.9,
+      "apply_model": [
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ],
+       [
+        [
+         1,
+         16,
+         1,
+         64,
+         64
+        ],
+        "torch.float32"
+       ]
+      ],
+      "bars": [
+       {
+        "first_s": 0.9814,
+        "n": 8,
+        "span_s": 7.3903,
+        "steady_s": 0.91556,
+        "total": 8
+       }
+      ],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [],
+      "exec_s": 7.4127,
+      "first_s": 0.9814,
+      "gpu_peak_mib": 2678.0,
+      "peak_alloc_mib": 1558.8,
+      "peak_reserved_mib": 1600.0,
+      "psi_some_us": 1,
+      "read_mib": 0.0,
+      "rss_anon_end_mib": 2754.5234375,
+      "rss_anon_peak_mib": 2754.5234375,
+      "rss_file_peak_mib": 699.83984375,
+      "sm_clock_mean": 1835.3,
+      "status": "success",
+      "steady_s": 0.91556,
+      "steps": 8,
+      "steps_s": [
+       0.98139,
+       0.91479,
+       0.91529,
+       0.9156,
+       0.91653,
+       0.91523,
+       0.91579,
+       0.9157
+      ],
+      "swap_in_pages": 6,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 7320.01953125,
+      "temp_max": 79.09,
+      "wall_s": 7.535
+     }
+    },
+    "ready_s": 7.5,
+    "state": "ram4"
+   },
+   "mem_available_gib": 10.01,
+   "round": 2,
+   "side": "B",
+   "started": "2026-12-06 23:52:07"
+  }
+ ],
+ "sides": [
+  {
+   "label": "0.1.3",
+   "name": "A",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/baseline/310ad73",
+   "ref": "310ad73"
+  },
+  {
+   "label": ".",
+   "name": "B",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next",
+   "ref": "79c665a+dirty"
+  }
+ ],
+ "state": "ram4",
+ "suite": "e2e-quick",
+ "summary": {
+  "anima_1024#1": {
+   "anon_end_mib": {
+    "A": [
+     1687.2,
+     1870.8,
+     1883.6
+    ],
+    "B": [
+     1740.5,
+     1886.6,
+     1872.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1870.8,
+    "median_B": 1872.0,
+    "noise": 0.10498182595680985,
+    "ratio": {
+     "hi": 1.03159,
+     "lo": 0.99384,
+     "n": 3,
+     "per_round": [
+      1.0316,
+      1.0084,
+      0.9938
+     ],
+     "ratio": 1.01117
+    },
+    "spread_A": 0.10498182595680985,
+    "spread_B": 0.07804487179487174,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1687.2,
+     1870.8,
+     1883.6
+    ],
+    "B": [
+     1740.5,
+     1886.6,
+     1872.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1870.8,
+    "median_B": 1872.0,
+    "noise": 0.10498182595680985,
+    "ratio": {
+     "hi": 1.03159,
+     "lo": 0.99384,
+     "n": 3,
+     "per_round": [
+      1.0316,
+      1.0084,
+      0.9938
+     ],
+     "ratio": 1.01117
+    },
+    "spread_A": 0.10498182595680985,
+    "spread_B": 0.07804487179487174,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     13.5093,
+     13.5385,
+     13.5313
+    ],
+    "B": [
+     13.5487,
+     13.5348,
+     13.5435
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 13.5313,
+    "median_B": 13.5435,
+    "noise": 0.0021579596934515697,
+    "ratio": {
+     "hi": 1.00292,
+     "lo": 0.99973,
+     "n": 3,
+     "per_round": [
+      1.0029,
+      0.9997,
+      1.0009
+     ],
+     "ratio": 1.00118
+    },
+    "spread_A": 0.0021579596934515697,
+    "spread_B": 0.0010263225901723763,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     1.528,
+     1.5232,
+     1.5232
+    ],
+    "B": [
+     1.5354,
+     1.5255,
+     1.5358
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 1.5232,
+    "median_B": 1.5354,
+    "noise": 0.006708349615735297,
+    "ratio": {
+     "hi": 1.00827,
+     "lo": 1.00151,
+     "n": 3,
+     "per_round": [
+      1.0048,
+      1.0015,
+      1.0083
+     ],
+     "ratio": 1.00487
+    },
+    "spread_A": 0.003151260504201625,
+    "spread_B": 0.006708349615735297,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     2742.0,
+     2742.0,
+     2742.0
+    ],
+    "B": [
+     2742.0,
+     2742.0,
+     2742.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2742.0,
+    "median_B": 2742.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1557.5,
+     1557.5,
+     1557.5
+    ],
+    "B": [
+     1557.5,
+     1557.5,
+     1557.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1557.5,
+    "median_B": 1557.5,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     1.67991,
+     1.68493,
+     1.68394
+    ],
+    "B": [
+     1.68467,
+     1.68406,
+     1.68379
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 1.68394,
+    "median_B": 1.68406,
+    "noise": 0.002981103839804283,
+    "ratio": {
+     "hi": 1.00283,
+     "lo": 0.99948,
+     "n": 3,
+     "per_round": [
+      1.0028,
+      0.9995,
+      0.9999
+     ],
+     "ratio": 1.00074
+    },
+    "spread_A": 0.002981103839804283,
+    "spread_B": 0.0005225467026115411,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     13.676,
+     13.707,
+     13.695
+    ],
+    "B": [
+     13.724,
+     13.707,
+     13.703
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 13.695,
+    "median_B": 13.707,
+    "noise": 0.0022635998539613424,
+    "ratio": {
+     "hi": 1.00351,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0035,
+      1.0,
+      1.0006
+     ],
+     "ratio": 1.00136
+    },
+    "spread_A": 0.0022635998539613424,
+    "spread_B": 0.0015320639089516886,
+    "verdict": "same"
+   }
+  },
+  "anima_1024_cfg4#1": {
+   "anon_end_mib": {
+    "A": [
+     2693.2,
+     2693.1,
+     2693.1
+    ],
+    "B": [
+     2754.2,
+     2761.3,
+     2691.3
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2693.1,
+    "median_B": 2754.2,
+    "noise": 0.025415728705250166,
+    "ratio": {
+     "hi": 1.02532,
+     "lo": 0.99933,
+     "n": 3,
+     "per_round": [
+      1.0226,
+      1.0253,
+      0.9993
+     ],
+     "ratio": 1.0157
+    },
+    "spread_A": 3.713192974635515e-05,
+    "spread_B": 0.025415728705250166,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2864.3,
+     2863.6,
+     2864.2
+    ],
+    "B": [
+     2862.0,
+     2863.7,
+     2863.2
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2864.2,
+    "median_B": 2863.2,
+    "noise": 0.0005937412685106937,
+    "ratio": {
+     "hi": 1.00003,
+     "lo": 0.9992,
+     "n": 3,
+     "per_round": [
+      0.9992,
+      1.0,
+      0.9997
+     ],
+     "ratio": 0.99963
+    },
+    "spread_A": 0.0002443963410377323,
+    "spread_B": 0.0005937412685106937,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     25.4631,
+     25.3629,
+     25.4077
+    ],
+    "B": [
+     25.3719,
+     25.3914,
+     25.5946
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 25.4077,
+    "median_B": 25.3914,
+    "noise": 0.00877068613782618,
+    "ratio": {
+     "hi": 1.00736,
+     "lo": 0.99642,
+     "n": 3,
+     "per_round": [
+      0.9964,
+      1.0011,
+      1.0074
+     ],
+     "ratio": 1.00162
+    },
+    "spread_A": 0.003943686362795568,
+    "spread_B": 0.00877068613782618,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     3.5078,
+     3.4464,
+     3.4735
+    ],
+    "B": [
+     3.4413,
+     3.4451,
+     3.515
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 3.4735,
+    "median_B": 3.4451,
+    "noise": 0.02139270267916754,
+    "ratio": {
+     "hi": 1.01195,
+     "lo": 0.98104,
+     "n": 3,
+     "per_round": [
+      0.981,
+      0.9996,
+      1.0119
+     ],
+     "ratio": 0.99746
+    },
+    "spread_A": 0.01767669497624871,
+    "spread_B": 0.02139270267916754,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     3094.0,
+     2166.0,
+     2902.0
+    ],
+    "B": [
+     2166.0,
+     2198.0,
+     2710.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2902.0,
+    "median_B": 2198.0,
+    "noise": 0.31977946243969674,
+    "ratio": {
+     "hi": 1.01477,
+     "lo": 0.70006,
+     "n": 3,
+     "per_round": [
+      0.7001,
+      1.0148,
+      0.9338
+     ],
+     "ratio": 0.87215
+    },
+    "spread_A": 0.31977946243969674,
+    "spread_B": 0.24749772520473157,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1736.6,
+     1736.6,
+     1736.6
+    ],
+    "B": [
+     1736.6,
+     1736.6,
+     1736.6
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1736.6,
+    "median_B": 1736.6,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     3.07978,
+     3.07417,
+     3.07678
+    ],
+    "B": [
+     3.07616,
+     3.07823,
+     3.09708
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 3.07678,
+    "median_B": 3.07823,
+    "noise": 0.006796113350854313,
+    "ratio": {
+     "hi": 1.0066,
+     "lo": 0.99882,
+     "n": 3,
+     "per_round": [
+      0.9988,
+      1.0013,
+      1.0066
+     ],
+     "ratio": 1.00224
+    },
+    "spread_A": 0.001823334785067471,
+    "spread_B": 0.006796113350854313,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     25.622,
+     25.611,
+     25.605
+    ],
+    "B": [
+     25.608,
+     25.609,
+     25.756
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 25.611,
+    "median_B": 25.609,
+    "noise": 0.005779218243586227,
+    "ratio": {
+     "hi": 1.0059,
+     "lo": 0.99945,
+     "n": 3,
+     "per_round": [
+      0.9995,
+      0.9999,
+      1.0059
+     ],
+     "ratio": 1.00175
+    },
+    "spread_A": 0.0006637772831986045,
+    "spread_B": 0.005779218243586227,
+    "verdict": "same"
+   }
+  },
+  "anima_1024_cfg4#2": {
+   "anon_end_mib": {
+    "A": [
+     2693.2,
+     2693.1,
+     2693.1
+    ],
+    "B": [
+     2754.2,
+     2761.3,
+     2691.3
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2693.1,
+    "median_B": 2754.2,
+    "noise": 0.025415728705250166,
+    "ratio": {
+     "hi": 1.02532,
+     "lo": 0.99933,
+     "n": 3,
+     "per_round": [
+      1.0226,
+      1.0253,
+      0.9993
+     ],
+     "ratio": 1.0157
+    },
+    "spread_A": 3.713192974635515e-05,
+    "spread_B": 0.025415728705250166,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2693.2,
+     2693.1,
+     2693.1
+    ],
+    "B": [
+     2754.2,
+     2761.3,
+     2691.3
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2693.1,
+    "median_B": 2754.2,
+    "noise": 0.025415728705250166,
+    "ratio": {
+     "hi": 1.02532,
+     "lo": 0.99933,
+     "n": 3,
+     "per_round": [
+      1.0226,
+      1.0253,
+      0.9993
+     ],
+     "ratio": 1.0157
+    },
+    "spread_A": 3.713192974635515e-05,
+    "spread_B": 0.025415728705250166,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     24.6726,
+     24.6687,
+     24.6871
+    ],
+    "B": [
+     24.6716,
+     24.6819,
+     24.8053
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 24.6726,
+    "median_B": 24.6819,
+    "noise": 0.005416924953103185,
+    "ratio": {
+     "hi": 1.00479,
+     "lo": 0.99996,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0005,
+      1.0048
+     ],
+     "ratio": 1.00176
+    },
+    "spread_A": 0.0007457665588547519,
+    "spread_B": 0.005416924953103185,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     2.7546,
+     2.7502,
+     2.7532
+    ],
+    "B": [
+     2.75,
+     2.7526,
+     2.7696
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 2.7532,
+    "median_B": 2.7526,
+    "noise": 0.007120540579815469,
+    "ratio": {
+     "hi": 1.00596,
+     "lo": 0.99833,
+     "n": 3,
+     "per_round": [
+      0.9983,
+      1.0009,
+      1.006
+     ],
+     "ratio": 1.00171
+    },
+    "spread_A": 0.0015981403457794418,
+    "spread_B": 0.007120540579815469,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     3094.0,
+     2166.0,
+     2934.0
+    ],
+    "B": [
+     2166.0,
+     2198.0,
+     2742.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2934.0,
+    "median_B": 2198.0,
+    "noise": 0.316291751874574,
+    "ratio": {
+     "hi": 1.01477,
+     "lo": 0.70006,
+     "n": 3,
+     "per_round": [
+      0.7001,
+      1.0148,
+      0.9346
+     ],
+     "ratio": 0.87238
+    },
+    "spread_A": 0.316291751874574,
+    "spread_B": 0.26205641492265697,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1736.6,
+     1736.6,
+     1736.6
+    ],
+    "B": [
+     1736.6,
+     1736.6,
+     1736.6
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1736.6,
+    "median_B": 1736.6,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     3.07433,
+     3.0745,
+     3.0765
+    ],
+    "B": [
+     3.07499,
+     3.07593,
+     3.09095
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 3.0745,
+    "median_B": 3.07593,
+    "noise": 0.00518867464474151,
+    "ratio": {
+     "hi": 1.0047,
+     "lo": 1.00021,
+     "n": 3,
+     "per_round": [
+      1.0002,
+      1.0005,
+      1.0047
+     ],
+     "ratio": 1.00179
+    },
+    "spread_A": 0.0007058058220848935,
+    "spread_B": 0.00518867464474151,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     24.854,
+     24.855,
+     24.853
+    ],
+    "B": [
+     24.854,
+     24.854,
+     24.966
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 24.854,
+    "median_B": 24.854,
+    "noise": 0.004506316890641421,
+    "ratio": {
+     "hi": 1.00455,
+     "lo": 0.99996,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0045
+     ],
+     "ratio": 1.0015
+    },
+    "spread_A": 8.046994447569372e-05,
+    "spread_B": 0.004506316890641421,
+    "verdict": "same"
+   }
+  },
+  "anima_1024_lora#1": {
+   "anon_end_mib": {
+    "A": [
+     2756.4,
+     2756.3,
+     2756.3
+    ],
+    "B": [
+     2754.2,
+     2761.3,
+     2754.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2756.3,
+    "median_B": 2754.5,
+    "noise": 0.0025776002904339674,
+    "ratio": {
+     "hi": 1.00181,
+     "lo": 0.9992,
+     "n": 3,
+     "per_round": [
+      0.9992,
+      1.0018,
+      0.9993
+     ],
+     "ratio": 1.00012
+    },
+    "spread_A": 3.628052098824839e-05,
+    "spread_B": 0.0025776002904339674,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2861.5,
+     2861.4,
+     2861.4
+    ],
+    "B": [
+     2859.3,
+     2859.8,
+     2859.6
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2861.4,
+    "median_B": 2859.6,
+    "noise": 0.00017484962931878584,
+    "ratio": {
+     "hi": 0.99944,
+     "lo": 0.99923,
+     "n": 3,
+     "per_round": [
+      0.9992,
+      0.9994,
+      0.9994
+     ],
+     "ratio": 0.99935
+    },
+    "spread_A": 3.494792758786225e-05,
+    "spread_B": 0.00017484962931878584,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     17.0045,
+     17.8741,
+     17.0942
+    ],
+    "B": [
+     17.85,
+     17.748,
+     17.0519
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 17.0942,
+    "median_B": 17.748,
+    "noise": 0.05087105567970413,
+    "ratio": {
+     "hi": 1.04972,
+     "lo": 0.99295,
+     "n": 3,
+     "per_round": [
+      1.0497,
+      0.9929,
+      0.9975
+     ],
+     "ratio": 1.01307
+    },
+    "spread_A": 0.05087105567970413,
+    "spread_B": 0.04496844714897462,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     3.0724,
+     3.9104,
+     3.1258
+    ],
+    "B": [
+     3.894,
+     3.8007,
+     3.0922
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 3.1258,
+    "median_B": 3.8007,
+    "noise": 0.26809136860963595,
+    "ratio": {
+     "hi": 1.26741,
+     "lo": 0.97195,
+     "n": 3,
+     "per_round": [
+      1.2674,
+      0.9719,
+      0.9893
+     ],
+     "ratio": 1.06813
+    },
+    "spread_A": 0.26809136860963595,
+    "spread_B": 0.210961138737601,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     2870.0,
+     2422.0,
+     2870.0
+    ],
+    "B": [
+     2422.0,
+     2422.0,
+     2870.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2870.0,
+    "median_B": 2422.0,
+    "noise": 0.18497109826589594,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 0.8439,
+     "n": 3,
+     "per_round": [
+      0.8439,
+      1.0,
+      1.0
+     ],
+     "ratio": 0.945
+    },
+    "spread_A": 0.15609756097560976,
+    "spread_B": 0.18497109826589594,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1667.5,
+     1667.5,
+     1667.5
+    ],
+    "B": [
+     1667.5,
+     1667.5,
+     1667.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1667.5,
+    "median_B": 1667.5,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     123.0,
+     123.0,
+     123.0
+    ],
+    "B": [
+     123.0,
+     123.0,
+     123.0
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 123.0,
+    "median_B": 123.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     1.97661,
+     1.97993,
+     1.97891
+    ],
+    "B": [
+     1.97939,
+     1.97826,
+     1.98073
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 1.97891,
+    "median_B": 1.97939,
+    "noise": 0.001677691254276339,
+    "ratio": {
+     "hi": 1.00141,
+     "lo": 0.99916,
+     "n": 3,
+     "per_round": [
+      1.0014,
+      0.9992,
+      1.0009
+     ],
+     "ratio": 1.00049
+    },
+    "spread_A": 0.001677691254276339,
+    "spread_B": 0.001247859188942146,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     17.173,
+     18.082,
+     17.329
+    ],
+    "B": [
+     18.036,
+     17.935,
+     17.241
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 17.329,
+    "median_B": 17.935,
+    "noise": 0.05245542154769476,
+    "ratio": {
+     "hi": 1.05025,
+     "lo": 0.99187,
+     "n": 3,
+     "per_round": [
+      1.0503,
+      0.9919,
+      0.9949
+     ],
+     "ratio": 1.012
+    },
+    "spread_A": 0.05245542154769476,
+    "spread_B": 0.04432673543351,
+    "verdict": "same"
+   }
+  },
+  "anima_1024_lora#2": {
+   "anon_end_mib": {
+    "A": [
+     2756.4,
+     2756.3,
+     2756.3
+    ],
+    "B": [
+     2754.2,
+     2761.3,
+     2754.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2756.3,
+    "median_B": 2754.5,
+    "noise": 0.0025776002904339674,
+    "ratio": {
+     "hi": 1.00181,
+     "lo": 0.9992,
+     "n": 3,
+     "per_round": [
+      0.9992,
+      1.0018,
+      0.9993
+     ],
+     "ratio": 1.00012
+    },
+    "spread_A": 3.628052098824839e-05,
+    "spread_B": 0.0025776002904339674,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2756.4,
+     2756.3,
+     2756.3
+    ],
+    "B": [
+     2754.2,
+     2761.3,
+     2754.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2756.3,
+    "median_B": 2754.5,
+    "noise": 0.0025776002904339674,
+    "ratio": {
+     "hi": 1.00181,
+     "lo": 0.9992,
+     "n": 3,
+     "per_round": [
+      0.9992,
+      1.0018,
+      0.9993
+     ],
+     "ratio": 1.00012
+    },
+    "spread_A": 3.628052098824839e-05,
+    "spread_B": 0.0025776002904339674,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     15.9403,
+     15.9522,
+     15.9535
+    ],
+    "B": [
+     15.9533,
+     15.9462,
+     16.0111
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 15.9522,
+    "median_B": 15.9533,
+    "noise": 0.004068123836447615,
+    "ratio": {
+     "hi": 1.00361,
+     "lo": 0.99962,
+     "n": 3,
+     "per_round": [
+      1.0008,
+      0.9996,
+      1.0036
+     ],
+     "ratio": 1.00135
+    },
+    "spread_A": 0.000827472072817507,
+    "spread_B": 0.004068123836447615,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     2.0279,
+     2.0309,
+     2.0324
+    ],
+    "B": [
+     2.0318,
+     2.0295,
+     2.0397
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 2.0309,
+    "median_B": 2.0318,
+    "noise": 0.0050201791514911725,
+    "ratio": {
+     "hi": 1.00359,
+     "lo": 0.99931,
+     "n": 3,
+     "per_round": [
+      1.0019,
+      0.9993,
+      1.0036
+     ],
+     "ratio": 1.00161
+    },
+    "spread_A": 0.0022157664089813237,
+    "spread_B": 0.0050201791514911725,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     2870.0,
+     1942.0,
+     2870.0
+    ],
+    "B": [
+     1942.0,
+     1974.0,
+     2870.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2870.0,
+    "median_B": 1974.0,
+    "noise": 0.47011144883485306,
+    "ratio": {
+     "hi": 1.01648,
+     "lo": 0.67666,
+     "n": 3,
+     "per_round": [
+      0.6767,
+      1.0165,
+      1.0
+     ],
+     "ratio": 0.88272
+    },
+    "spread_A": 0.3233449477351916,
+    "spread_B": 0.47011144883485306,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1667.5,
+     1667.5,
+     1667.5
+    ],
+    "B": [
+     1667.5,
+     1667.5,
+     1667.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1667.5,
+    "median_B": 1667.5,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     1.98117,
+     1.98255,
+     1.98249
+    ],
+    "B": [
+     1.98253,
+     1.98192,
+     1.98961
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 1.98249,
+    "median_B": 1.98253,
+    "noise": 0.003878882034572086,
+    "ratio": {
+     "hi": 1.00359,
+     "lo": 0.99968,
+     "n": 3,
+     "per_round": [
+      1.0007,
+      0.9997,
+      1.0036
+     ],
+     "ratio": 1.00132
+    },
+    "spread_A": 0.0006960943056458982,
+    "spread_B": 0.003878882034572086,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     16.106,
+     16.115,
+     16.113
+    ],
+    "B": [
+     16.117,
+     16.106,
+     16.175
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 16.113,
+    "median_B": 16.117,
+    "noise": 0.004281193770552774,
+    "ratio": {
+     "hi": 1.00385,
+     "lo": 0.99944,
+     "n": 3,
+     "per_round": [
+      1.0007,
+      0.9994,
+      1.0038
+     ],
+     "ratio": 1.00132
+    },
+    "spread_A": 0.0005585552038724501,
+    "spread_B": 0.004281193770552774,
+    "verdict": "same"
+   }
+  },
+  "anima_512#1": {
+   "anon_end_mib": {
+    "A": [
+     1539.3,
+     1538.6,
+     1539.2
+    ],
+    "B": [
+     1536.6,
+     1536.9,
+     1537.4
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1539.2,
+    "median_B": 1536.9,
+    "noise": 0.0005205283362614236,
+    "ratio": {
+     "hi": 0.9989,
+     "lo": 0.99825,
+     "n": 3,
+     "per_round": [
+      0.9982,
+      0.9989,
+      0.9988
+     ],
+     "ratio": 0.99866
+    },
+    "spread_A": 0.0004547817047817343,
+    "spread_B": 0.0005205283362614236,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1785.2,
+     1879.3,
+     1895.3
+    ],
+    "B": [
+     1877.2,
+     1951.6,
+     1891.4
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1879.3,
+    "median_B": 1891.4,
+    "noise": 0.058585643590698615,
+    "ratio": {
+     "hi": 1.05153,
+     "lo": 0.99794,
+     "n": 3,
+     "per_round": [
+      1.0515,
+      1.0385,
+      0.9979
+     ],
+     "ratio": 1.02906
+    },
+    "spread_A": 0.058585643590698615,
+    "spread_B": 0.03933594163053815,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     8.3016,
+     8.1941,
+     8.1338
+    ],
+    "B": [
+     8.2351,
+     8.1911,
+     8.1989
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 8.1941,
+    "median_B": 8.1989,
+    "noise": 0.02047814891202203,
+    "ratio": {
+     "hi": 1.008,
+     "lo": 0.99199,
+     "n": 3,
+     "per_round": [
+      0.992,
+      0.9996,
+      1.008
+     ],
+     "ratio": 0.99985
+    },
+    "spread_A": 0.02047814891202203,
+    "spread_B": 0.0053665735647463325,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     1.8378,
+     1.833,
+     1.7932
+    ],
+    "B": [
+     1.8749,
+     1.8621,
+     1.8391
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 1.833,
+    "median_B": 1.8621,
+    "noise": 0.024331696672122313,
+    "ratio": {
+     "hi": 1.0256,
+     "lo": 1.01588,
+     "n": 3,
+     "per_round": [
+      1.0202,
+      1.0159,
+      1.0256
+     ],
+     "ratio": 1.02055
+    },
+    "spread_A": 0.024331696672122313,
+    "spread_B": 0.019225605499167634,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     2582.0,
+     2582.0,
+     2582.0
+    ],
+    "B": [
+     2582.0,
+     2582.0,
+     2582.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2582.0,
+    "median_B": 2582.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1448.8,
+     1448.8,
+     1448.8
+    ],
+    "B": [
+     1448.8,
+     1448.8,
+     1448.8
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1448.8,
+    "median_B": 1448.8,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     2418.1,
+     2425.5,
+     2425.6
+    ],
+    "B": [
+     2425.0,
+     2418.8,
+     2433.0
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 2425.5,
+    "median_B": 2425.0,
+    "noise": 0.005855670103092708,
+    "ratio": {
+     "hi": 1.00305,
+     "lo": 0.99724,
+     "n": 3,
+     "per_round": [
+      1.0029,
+      0.9972,
+      1.0031
+     ],
+     "ratio": 1.00104
+    },
+    "spread_A": 0.0030921459492888066,
+    "spread_B": 0.005855670103092708,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     0.60922,
+     0.61055,
+     0.61054
+    ],
+    "B": [
+     0.61075,
+     0.61091,
+     0.61077
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.61054,
+    "median_B": 0.61077,
+    "noise": 0.002178399449667595,
+    "ratio": {
+     "hi": 1.00251,
+     "lo": 1.00038,
+     "n": 3,
+     "per_round": [
+      1.0025,
+      1.0006,
+      1.0004
+     ],
+     "ratio": 1.00116
+    },
+    "spread_A": 0.002178399449667595,
+    "spread_B": 0.0002619644055862894,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     8.475,
+     8.365,
+     8.364
+    ],
+    "B": [
+     8.41,
+     8.365,
+     8.39
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 8.365,
+    "median_B": 8.39,
+    "noise": 0.013269575612671712,
+    "ratio": {
+     "hi": 1.00311,
+     "lo": 0.99233,
+     "n": 3,
+     "per_round": [
+      0.9923,
+      1.0,
+      1.0031
+     ],
+     "ratio": 0.99847
+    },
+    "spread_A": 0.013269575612671712,
+    "spread_B": 0.005363528009535152,
+    "verdict": "same"
+   }
+  },
+  "anima_512#2": {
+   "anon_end_mib": {
+    "A": [
+     1541.1,
+     1541.0,
+     1541.0
+    ],
+    "B": [
+     1539.0,
+     1539.2,
+     1539.2
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1541.0,
+    "median_B": 1539.2,
+    "noise": 0.0001299376299376595,
+    "ratio": {
+     "hi": 0.99883,
+     "lo": 0.99864,
+     "n": 3,
+     "per_round": [
+      0.9986,
+      0.9988,
+      0.9988
+     ],
+     "ratio": 0.99877
+    },
+    "spread_A": 6.489292667093384e-05,
+    "spread_B": 0.0001299376299376595,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1541.1,
+     1541.0,
+     1541.0
+    ],
+    "B": [
+     1539.0,
+     1539.2,
+     1539.2
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1541.0,
+    "median_B": 1539.2,
+    "noise": 0.0001299376299376595,
+    "ratio": {
+     "hi": 0.99883,
+     "lo": 0.99864,
+     "n": 3,
+     "per_round": [
+      0.9986,
+      0.9988,
+      0.9988
+     ],
+     "ratio": 0.99877
+    },
+    "spread_A": 6.489292667093384e-05,
+    "spread_B": 0.0001299376299376595,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     4.98,
+     4.9814,
+     4.9789
+    ],
+    "B": [
+     4.9819,
+     4.9797,
+     4.9892
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 4.98,
+    "median_B": 4.9819,
+    "noise": 0.0019069029888195393,
+    "ratio": {
+     "hi": 1.00207,
+     "lo": 0.99966,
+     "n": 3,
+     "per_round": [
+      1.0004,
+      0.9997,
+      1.0021
+     ],
+     "ratio": 1.0007
+    },
+    "spread_A": 0.0005020080321284142,
+    "spread_B": 0.0019069029888195393,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     0.5983,
+     0.5982,
+     0.5956
+    ],
+    "B": [
+     0.5965,
+     0.5959,
+     0.5997
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.5982,
+    "median_B": 0.5965,
+    "noise": 0.006370494551550755,
+    "ratio": {
+     "hi": 1.00688,
+     "lo": 0.99616,
+     "n": 3,
+     "per_round": [
+      0.997,
+      0.9962,
+      1.0069
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.004513540621865657,
+    "spread_B": 0.006370494551550755,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     2582.0,
+     2582.0,
+     2582.0
+    ],
+    "B": [
+     2582.0,
+     2582.0,
+     2582.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2582.0,
+    "median_B": 2582.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1448.8,
+     1448.8,
+     1448.8
+    ],
+    "B": [
+     1448.8,
+     1448.8,
+     1448.8
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1448.8,
+    "median_B": 1448.8,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     0.61467,
+     0.61484,
+     0.61494
+    ],
+    "B": [
+     0.61508,
+     0.61495,
+     0.61574
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.61484,
+    "median_B": 0.61508,
+    "noise": 0.0012843857709565543,
+    "ratio": {
+     "hi": 1.0013,
+     "lo": 1.00018,
+     "n": 3,
+     "per_round": [
+      1.0007,
+      1.0002,
+      1.0013
+     ],
+     "ratio": 1.00072
+    },
+    "spread_A": 0.00043913863769434725,
+    "spread_B": 0.0012843857709565543,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     5.023,
+     5.024,
+     5.023
+    ],
+    "B": [
+     5.025,
+     5.024,
+     5.025
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 5.023,
+    "median_B": 5.025,
+    "noise": 0.00019908421262200557,
+    "ratio": {
+     "hi": 1.0004,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0004,
+      1.0,
+      1.0004
+     ],
+     "ratio": 1.00027
+    },
+    "spread_A": 0.00019908421262200557,
+    "spread_B": 0.00019900497512444456,
+    "verdict": "same"
+   }
+  },
+  "anima_512_lora#1": {
+   "anon_end_mib": {
+    "A": [
+     2756.4,
+     2794.5,
+     2800.1
+    ],
+    "B": [
+     2777.8,
+     2761.3,
+     2785.9
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2794.5,
+    "median_B": 2777.8,
+    "noise": 0.015637860082304462,
+    "ratio": {
+     "hi": 1.00776,
+     "lo": 0.98812,
+     "n": 3,
+     "per_round": [
+      1.0078,
+      0.9881,
+      0.9949
+     ],
+     "ratio": 0.9969
+    },
+    "spread_A": 0.015637860082304462,
+    "spread_B": 0.008855929152566746,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2756.4,
+     2794.5,
+     2800.1
+    ],
+    "B": [
+     2777.8,
+     2761.3,
+     2785.9
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2794.5,
+    "median_B": 2777.8,
+    "noise": 0.015637860082304462,
+    "ratio": {
+     "hi": 1.00776,
+     "lo": 0.98812,
+     "n": 3,
+     "per_round": [
+      1.0078,
+      0.9881,
+      0.9949
+     ],
+     "ratio": 0.9969
+    },
+    "spread_A": 0.015637860082304462,
+    "spread_B": 0.008855929152566746,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     7.3833,
+     7.381,
+     7.3884
+    ],
+    "B": [
+     7.3847,
+     7.3821,
+     7.4127
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 7.3833,
+    "median_B": 7.3847,
+    "noise": 0.004143702520075255,
+    "ratio": {
+     "hi": 1.00329,
+     "lo": 1.00015,
+     "n": 3,
+     "per_round": [
+      1.0002,
+      1.0001,
+      1.0033
+     ],
+     "ratio": 1.00121
+    },
+    "spread_A": 0.0010022618612273142,
+    "spread_B": 0.004143702520075255,
+    "verdict": "same"
+   },
+   "first_s": {
+    "A": [
+     0.9785,
+     0.9777,
+     0.977
+    ],
+    "B": [
+     0.9773,
+     0.9782,
+     0.9814
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.9777,
+    "median_B": 0.9782,
+    "noise": 0.004191371907585467,
+    "ratio": {
+     "hi": 1.0045,
+     "lo": 0.99877,
+     "n": 3,
+     "per_round": [
+      0.9988,
+      1.0005,
+      1.0045
+     ],
+     "ratio": 1.00126
+    },
+    "spread_A": 0.0015342129487573455,
+    "spread_B": 0.004191371907585467,
+    "verdict": "same"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     2678.0,
+     1750.0,
+     2678.0
+    ],
+    "B": [
+     1750.0,
+     1782.0,
+     2678.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2678.0,
+    "median_B": 1782.0,
+    "noise": 0.5207631874298541,
+    "ratio": {
+     "hi": 1.01829,
+     "lo": 0.65347,
+     "n": 3,
+     "per_round": [
+      0.6535,
+      1.0183,
+      1.0
+     ],
+     "ratio": 0.87304
+    },
+    "spread_A": 0.34652725914861837,
+    "spread_B": 0.5207631874298541,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1558.8,
+     1558.8,
+     1558.8
+    ],
+    "B": [
+     1558.8,
+     1558.8,
+     1558.8
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1558.8,
+    "median_B": 1558.8,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     0.9118,
+     0.91161,
+     0.91273
+    ],
+    "B": [
+     0.91193,
+     0.91168,
+     0.91556
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.9118,
+    "median_B": 0.91193,
+    "noise": 0.004254712532760184,
+    "ratio": {
+     "hi": 1.0031,
+     "lo": 1.00008,
+     "n": 3,
+     "per_round": [
+      1.0001,
+      1.0001,
+      1.0031
+     ],
+     "ratio": 1.00111
+    },
+    "spread_A": 0.0012283395481465342,
+    "spread_B": 0.004254712532760184,
+    "verdict": "same"
+   },
+   "wall_s": {
+    "A": [
+     7.533,
+     7.535,
+     7.534
+    ],
+    "B": [
+     7.534,
+     7.534,
+     7.535
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 7.534,
+    "median_B": 7.534,
+    "noise": 0.00026546323334215285,
+    "ratio": {
+     "hi": 1.00013,
+     "lo": 0.99987,
+     "n": 3,
+     "per_round": [
+      1.0001,
+      0.9999,
+      1.0001
+     ],
+     "ratio": 1.00004
+    },
+    "spread_A": 0.00026546323334215285,
+    "spread_B": 0.00013273161667113538,
+    "verdict": "same"
+   }
+  }
+ }
+}
