@@ -13,7 +13,7 @@ With no environment variables only the CPU kernel tests run. The rest is enabled
 | --- | --- |
 | `GGUF_TEST_DEVICE=cuda` | kernels on the GPU |
 | `GGUF_TEST_COMPILE=1` | the `torch.compile` path: every type, every output dtype, two tensor sizes |
-| `COMFYUI_PATH=/path/to/ComfyUI` | layer and loader tests, `torch.compile` of a whole model, the interface checks, other packs' calls, the ComfyUI contract |
+| `COMFYUI_PATH=/path/to/ComfyUI` | layer and loader tests, `torch.compile` of a whole model, the interface checks, other packs' calls, the ComfyUI contract, the bit-for-bit comparison with 0.1.3 (needs the git history) |
 
 Everything at once:
 
@@ -29,9 +29,58 @@ GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1 COMFYUI_PATH=~/ComfyUI python -m pytes
 - `tests/test_interface_rules.py` (no ComfyUI needed): every kind of breaking change is caught, and the model of the frontend's widget restore matches what the real frontend 1.59.6 did with workflows saved in every era's format (`tests/compat/README.md`).
 - `tests/test_facades.py`: the pack installed as a drop-in `ComfyUI-GGUF`, and the calls that ComfyUI-MultiGPU, ComfyUI-KJNodes, ComfyUI-Trellis2-GGUF, the image metadata extension and WanVideoWrapper make into its modules still work.
 - `tests/test_comfy_contract.py`: every ComfyUI function and method the pack calls or overrides, with the parameter positions it relies on. A known 0.1.3 bug is reported as an expected failure on ComfyUI versions where it bites: `GGUFModelPatcher.patch_weight_to_device` does not take `return_weight`, so saving a GGUF model fails.
+- `tests/test_compare.py`: the current code against 0.1.3, bit for bit, through `bench/compare.py` (next section): CPU, plus CUDA with `GGUF_TEST_DEVICE=cuda`. Skipped in a shallow clone.
 - `tests/test_loader.py`: synthetic GGUFs. llama.cpp → HF names for llama, mistral3, qwen2, qwen3 and gemma2. Q/K un-permute with the head counts from the metadata. Gemma norm fix. Files with ComfyUI names. Unknown archs. Tensor kinds. `mmproj` lookup. `convert.py` fingerprints don't shadow each other.
 
 CI (`.github/workflows/tests.yml`) runs the kernels on Python 3.10 and 3.12 with `gguf` 0.13.0, the latest release and llama.cpp master, and the integration tests with `GGUF_TEST_COMPILE=1` against ComfyUI v0.3.68 and v0.46.4 (the two ends of the supported range) and master, plus a Windows job (CPU, ComfyUI v0.46.4). It also checks that `pip install -r requirements.txt` changes no installed package.
+
+## Comparison with 0.1.3
+
+`bench/` holds the comparators that the 0.2 rewrite is checked with (`PLAN.md`, milestone M2). 0.1.3 (`310ad73`) is extracted from git into `.cache/baseline/310ad73`. 0.1.3 and the current code run every scenario in a fresh interpreter of its own, so a result does not depend on what ran before it in the same process. Tensors are compared as integers, so NaN payloads and signed zeros count.
+
+```bash
+COMFYUI_PATH=~/ComfyUI python bench/compare.py
+```
+
+```bash
+python bench/compare.py --comfy ~/ComfyUI --determinism
+```
+
+```bash
+python bench/compare.py --comfy ~/ComfyUI --scenarios real_files --real all
+```
+
+```bash
+python bench/e2e.py --comfy ~/ComfyUI
+```
+
+The first runs every scenario below except `real_files` on the CPU, and on CUDA when there is a GPU. `--determinism` runs 0.1.3 twice first. `--real all` takes every GGUF under the ComfyUI `models` folder (or `--real a.gguf,b.gguf`). The last one runs whole generations (below).
+
+| Scenario | What both sides run |
+| --- | --- |
+| `kernels` | every quantized type on sane, random and special blocks (subnormal, Inf and NaN scales), with dequant and output dtypes native, fp16, bf16 and fp32 |
+| `state_dicts` | synthetic GGUFs: diffusion layouts, prefixes, stable-diffusion.cpp names, unknown archs, 5-D tensors, ConvRot, every text-encoder family with vision towers and `mmproj`. Keys, shapes, types, the bytes of every tensor, dequantized values with their shape, tokenizers, metadata |
+| `real_files` | the same for local files; dequantized values for the first three tensors of each type |
+| `layers` | Linear, Conv1d/2d/3d, ConvTranspose, norms and embeddings in fp32, bf16 and fp16, every `dequant_dtype` |
+| `lora` | LoRA, LoHa, LoKr, DoRA, OFT, BOFT, GLoRA, diff, set, offset keys; strengths 0, −1 and 2.5; two LoRAs stacked; every `patch_dtype`; `patch_on_device`; partial loads (layers past the VRAM budget, or all of them, offloaded) |
+| `compile` | `torch.compile` of a GGUF model and `compile_dequant` on it, with the distance to fp32 |
+| `compile_kernels` | `compile_dequant` on every quantized type, normal and special blocks |
+| `interop` | hook LoRAs, ModelMerge (what each key hands to the merge, and a real merge of two GGUF models), model saving, the dtype leak between loaders: what 0.1.3 does, recorded |
+| `nodes` | the six nodes called with every option value on the synthetic files, with ComfyUI's model builders replaced by recorders: the state dicts, CLIP type and model options each node hands to ComfyUI, and the model it gets back (patcher, options, model size, VRAM reserve, layers) |
+
+Outputs of 0.1.3 are cached per environment (Python, torch, CUDA, GPU, gguf, ComfyUI version, scenario code) under `.cache/compare`, so only the first run pays for both sides. The exit status is 1 on any difference; the report is `.cache/compare/report.json`.
+
+Every process of both comparators, ComfyUI servers included, gets its own empty `TORCHINDUCTOR_CACHE_DIR`, `TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO=0` and `TORCHINDUCTOR_DETERMINISTIC=1` (`PINNED_ENV` in `bench/common.py`). Without them the output of `torch.compile` depends on more than the code. A shared cache replays what earlier processes compiled. A shape profile left by an earlier process turns static compiles dynamic. With an empty cache, inductor picks some kernels by timing them on the GPU. On Anima, two such picks gave TorchCompileModel latents up to 1.37 apart.
+
+`bench/e2e.py` starts a throwaway ComfyUI server for each side and configuration (`--base-directory` under `.cache/e2e`, only this pack and a helper pack in `custom_nodes`, the models of your ComfyUI through `extra_model_paths`, `--cache-classic`, because ComfyUI's default RAM-pressure cache re-runs nodes depending on how much RAM other programs leave free). It queues real workflows with every widget value set, as the frontend sends them, all on Anima Q4_K_M at 512×512:
+
+- `default` (`--reserve-vram 0`, so the model loads fully with a margin): cfg 1; cfg 4 (cond and uncond in one batch); a LoRA; CLIPLoader (GGUF) on a `.safetensors` text encoder; the Advanced loader with `dequant_dtype=target`, with `model_dtype` float16 and bfloat16, and with `dynamic_vram`, without and with a LoRA;
+- `partial` (`--reserve-vram 2.5`): the model loads partially, without and with a LoRA;
+- `compile`: TorchCompileModel, then `compile_dequant` (in their own server: in 0.1.3 the switch is process-wide).
+
+The saved latents and conditionings are compared bit for bit, and so are the memory decisions: the batch shape of every model call, full loads with their size, partial loads, dynamic VRAM staging, unloads. 0.1.3 runs twice first. If a job's outputs differ between the two runs, the job is reported as non-deterministic and its values are not compared. Its status, the names, dtypes and shapes of its outputs, and its decisions are still compared. Decisions that differ between the two runs are not held against the candidate. A job that fails in 0.1.3 must fail the same way. It needs `anima-turbo-v1.1-Q4_K_M.gguf`, `miaomiaoHarem_anima15_txt.safetensors` and `anima-turbo-lora-v0.2.safetensors`, takes about 8 minutes on an RTX 3050 Laptop the first time (0.1.3 twice and the candidate) and about 3 minutes after that, and passes further flags to ComfyUI (`--flags=--disable-dynamic-vram`).
+
+The comparators were themselves tested with 29 deliberate changes to a copy of the pack (`bench/mutants.py`, 2 to 3 hours for all of them; `PLAN.md`, M2). Every change that alters what a user gets must be flagged, and an unchanged copy must not be. All 26 such changes were flagged: 19 in the first round, and the other 7 once the gaps that round exposed were closed. Of the 3 controls (no change, a changed comment, the same operation written differently), only the unchanged copy was ever flagged. That happened twice, both times because of the environment, which is now pinned (ComfyUI's RAM-pressure cache, the `torch.compile` caches).
 
 ## Manual check for 0.1.0
 

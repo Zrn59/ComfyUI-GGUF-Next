@@ -7,8 +7,9 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M | Status | Result |
 |---|---|---|
 | M1 Compatibility harness | **done** | see below |
-| M2 Correctness comparators | next | |
-| M3–M13 | pending | |
+| M2 Correctness comparators | **done** | see below |
+| M3 Bench & profiling + spikes | next | |
+| M4–M13 | pending | |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -51,6 +52,196 @@ What could still be better:
 - Facade checks bind signatures and exercise loaders on tiny files; a full MultiGPU/KJNodes run with a real
   model belongs in the M3 e2e suites.
 - The duplicate-install warning false positive (comfyui-multigpu) is fixed in M5.
+
+### M2 — correctness comparators (done 2026-12-06)
+
+What was built:
+- `bench/compare.py` + `bench/worker.py`: 0.1.3 (`git archive 310ad73` → `.cache/baseline/310ad73`) and the
+  current code run the same scenarios, every scenario in a fresh interpreter of its own. A process carries
+  `torch.compile` state and lookup tables from one scenario to the next, and 0.1.3's results are cached per
+  scenario. Tensors are compared as integer views (NaN payloads and signed zeros count), recorded results for
+  equality. 0.1.3 outputs are cached per environment
+  (Python, torch, CUDA, GPU, gguf, ComfyUI, scenario code hash, pinned variables); `--determinism` runs 0.1.3
+  twice (R4).
+- `bench/corpus.py`: 29 synthetic GGUFs — diffusion layouts, prefixes, sd.cpp names, unknown archs, 5-D
+  (`orig_shape`), tokenizer blobs, ConvRot Q8/Q4/Q1 (+ retired and future formats), every text-encoder family
+  (llama, qwen2, qwen3, mistral3 tekken, gemma2/3/4 incl. the ComfyUI layout, qwen3.5, t5, qwen2.5-VL and
+  qwen3-VL with and without mmproj), files without an arch.
+- `bench/scenarios/`:
+  - `kernels`: every type × sane/random/special blocks × dequant {none, f16, bf16, f32} × output {f16, bf16, f32}.
+  - `state_dicts` and `real_files`: keys, shapes, qtypes, raw bytes of every tensor, dequantized values with
+    dtype and shape (local files: the first 3 tensors of each type), tokenizers, metadata.
+  - `layers`.
+  - `lora`: 24 runs — LoRA, LoHa, LoKr, DoRA, OFT, BOFT, GLoRA, diff, set, offsets, strengths 0/−1/2.5,
+    stacked, every `patch_dtype`, `patch_on_device`, partial loads (layers past the budget, or all of them,
+    offloaded).
+  - `compile`: TorchCompileModel-style, `compile_dequant`, fp32 reference.
+  - `compile_kernels`: `compile_dequant` on every quantized type, sane and special blocks, three
+    dequant/output combinations.
+  - `interop`: hooks, ModelMerge (the value each key hands over, and a real ModelMergeSimple of two GGUF
+    models), save, dtype leak.
+  - `nodes`: the six nodes with every option value on the synthetic files. ComfyUI's model builders are
+    replaced by recorders, which capture the state dicts, CLIP type and model options each node hands to
+    ComfyUI; the patcher class and attributes, model size, VRAM reserve, `memory_required` and layers it gets
+    back; and the process-wide dtype/compile switches.
+
+  gguf-py vs kernels bitwise stays in `tests/test_dequant.py`.
+- `bench/e2e.py` + `bench/helper_nodes/`: a throwaway ComfyUI server per side and configuration
+  (`--base-directory`, only the pack and the helper pack in `custom_nodes`, `--cache-classic`).
+  - API prompts carry every widget value: ComfyUI hands an omitted optional input to the node as `None`,
+    which the frontend never sends.
+  - Latents and conditionings are compared bitwise, and so are the decisions: the batch shape of every
+    `apply_model` call, full loads with their size, partial loads, lowvram patches, dynamic staging, unloads.
+  - 13 jobs on Anima Q4_K_M 512² in three configurations:
+    - `default` (`--reserve-vram 0`): cfg 1, cfg 4, LoRA, CLIPLoader (GGUF) on safetensors, Advanced
+      `dequant_dtype=target`, `model_dtype` fp16/bf16, `dynamic_vram` ± LoRA;
+    - `partial` (`--reserve-vram 2.5`): cfg 1, LoRA;
+    - `compile`: TorchCompileModel, `compile_dequant`.
+  - 0.1.3 runs twice first and is cached per environment. When the two 0.1.3 runs of a job give different
+    values, those values are not compared, but the job's status (or the way it fails), output names, dtypes
+    and shapes, and decisions still are.
+- Pinned environment for every comparison process (`PINNED_ENV` in `bench/common.py`, R3): a private, empty
+  inductor cache, `TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO=0`, `TORCHINDUCTOR_DETERMINISTIC=1` (why: below).
+- `bench/mutants.py`: the mutation test of the comparators (below), re-runnable. The edits are written against
+  0.1.3's source and the copies start from 0.1.3, so it keeps working while the runtime code changes.
+- `tests/test_compare.py`: the quick set inside pytest (CPU; + CUDA with `GGUF_TEST_DEVICE=cuda`) and the
+  e2e verdict rules; CI checkouts fetch the full history.
+
+Numbers (this laptop; candidate = this branch, whose runtime code is still 0.1.3, so this checks the harness):
+| Comparison | CPU | CUDA |
+|---|---|---|
+| kernels | 975 tensors identical (25 types × 3 corpora × 13 dtype combinations; Q8_1 has no kernel on either side) | same |
+| state_dicts | 29 synthetic files: 260 tensors (149 dequantized) identical, 4 expected load errors identical | same |
+| real_files | all 11 local files (4 diffusion models, 7 text encoders; 70.9 GB, 10,246 tensors) identical; 34 min for both sides, peak RSS 10.8 GB. Run before the deterministic-mode pin and the per-scenario processes; neither applies to it (it compiles nothing and ran alone) | — |
+| layers / lora / compile / compile_kernels / interop | 86 / 50 / 12 / 147 / 8 tensors identical | 124 / 50 / 12 / 147 / 8 |
+| nodes | every record identical | same |
+| 0.1.3 run twice (R4) | deterministic in every scenario | same |
+| Quick set with `--determinism`, both devices | 16 min (0.1.3 twice and the candidate, one process per scenario) | |
+| e2e, 13 jobs in 3 configurations | — | 13/13 identical incl. decisions, 0.1.3 deterministic (TorchCompileModel: the same latent from 7 fresh servers in 3 runs); 8.6 min with 0.1.3 twice, 4 min with the `compile` baseline cached |
+| pytest, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 217 passed, 1 expected failure, 380 s (including the comparison on CPU and CUDA) | |
+| Benchmarks | none in M2 | |
+
+Mutation test (`bench/mutants.py`): 29 copies of 0.1.3 with one deliberate change each.
+- 3 controls: no change, a comment, `torch.mul(d, x)` for `d * x`.
+- 26 changes:
+  - kernels: fused multiply-add in Q4_K, fp32 Q8_0 scale product, canonical NaN, signed zero, flat dequant
+    shape;
+  - layers: `target` ignored, bias added after the GEMM, fp32 embedding gather;
+  - LoRA: math in the weight dtype, node-level `patch_dtype` default, offsets dropped, LoRA lost under partial
+    load;
+  - compile: `dynamic=True`, plain-tensor fix removed;
+  - memory accounting: `temp.weight` removed, temp estimate in fp32, reserve ×5, reserve summed;
+  - options: `model_dtype` swapped, dynamic-VRAM compute in fp32, DualCLIP type ignored, `compile_dequant`
+    inverted;
+  - loader: Gemma norm pattern, llama permute, embedding dtype, error text.
+
+Results by round:
+- Round 1: 19 of 26 caught by real output differences. The 7 misses were the predicted blind spots: LoRA
+  lost under partial load, `dynamic=True`, plain-tensor fix, temp estimate in fp32, `model_dtype` mapping,
+  dynamic-VRAM compute precision, DualCLIP type. The unchanged copy was flagged: ComfyUI's RAM-pressure cache
+  re-ran the text encoder in one server and not in the other.
+- Fixes. Detectors added: the `nodes` recorder, `compile_kernels`, partial-load LoRA runs, merge values
+  instead of keys, dequantized shapes, the e2e `partial` and `compile` configurations and the
+  Advanced-option jobs. The e2e setup changed:
+  - prompts send every widget value;
+  - "MB loaded" is a decision;
+  - `--cache-classic`;
+  - decisions that vary between the 0.1.3 runs are not held against the candidate;
+  - reserve flags are 0 / 2.5 (1.0 was not reliably partial);
+  - "0 models unloaded" is ignored.
+
+  Two defects in the harness itself: a job failing in 0.1.3 was classified non-deterministic and never
+  compared, and jobs whose names share a prefix read each other's outputs.
+- Round 2, 11 mutants: the 7 misses, plus 4 that round 1 caught only with a detector not aimed at them. All
+  11 were caught by the intended detector. The unchanged copy was flagged again: `compile_kernels` differed
+  between processes because of the shared inductor cache and torch's local shape profile, so both are now
+  pinned.
+- Final checks:
+  - The unchanged copy is identical in every scenario on both devices.
+  - `dynamic=True` is caught.
+  - The final e2e run showed TorchCompileModel non-deterministic with empty caches: two outcomes, latents up
+    to 1.37 apart. Fixed with `TORCHINDUCTOR_DETERMINISTIC=1`.
+  - A job classified non-deterministic still had its status, outputs and decisions skipped. That is fixed
+    and unit-tested.
+  - Scenarios shared one worker process, while 0.1.3's results are cached per scenario. pytest's candidate
+    ran `kernels` before `compile_kernels`, but the cached 0.1.3 result came from a process without
+    `kernels`. 7 IQ cases on CUDA then differed by one bf16 rounding step (the mechanism is under "0.1.3
+    behaviour" below). Every scenario now runs in a process of its own.
+  - On the final harness, through `bench/mutants.py`: the two controls from round 1 (a comment,
+    `torch.mul`) are identical on CPU and CUDA. The plain-tensor mutant is flagged: TorchCompileModel fails
+    with the `rms_rope_split_half` TypeError that 0.1.3 fixed.
+- Not re-run against the final harness: the 19 round-1 catches (about 2 hours for all 29). Since then the
+  harness only gained detectors and changed the e2e reserve flags.
+
+0.1.3 behaviour recorded (settles what the plan left open):
+- **E3 exists**: hook (scheduled) LoRAs do not reach quantized weights (`hook_lora_reaches_quantized_conv`
+  false), but do reach F16 GGUF weights (`hook_lora_reaches_f16_lin3` true). M6 fixes it; the Legacy node
+  reverts it.
+- **E1 confirmed**: `dequant_dtype="target"` set through one loader changes another GGUF model's output. The
+  node recorder shows the mechanism at the loader level: the last loader's `dequant_dtype`, `patch_dtype` and
+  `compile_dequant` stay set for the whole process.
+- Saving a GGUF model fails with `RuntimeError: only Tensors of floating point dtype can require gradients`
+  (ComfyUI wraps the raw uint8 weight in a `LazyCastingParam`). That is more than the `return_weight`
+  TypeError the contract test predicts: M5 must hand ComfyUI dequantized weights.
+- ModelMerge with a GGUF model as the patch source fails. `get_key_patches` reads every state-dict key, and
+  the fake `temp.weight` key (the VRAM estimate of the largest layer) is no attribute → `AttributeError:
+  'Linear' object has no attribute 'temp'`. Every loaded GGUF model has that key, so ModelMerge* with a GGUF
+  second model always fails (city96 too).
+  Without the key, the merge receives raw quantized blocks and a real ModelMergeSimple of two GGUF models
+  fails: `The size of tensor a (256) must match the size of tensor b (144)`. M5 must hand the merge
+  dequantized weights.
+- Partial loads give the same outputs as full loads, with LoRAs too: `GGUFModelPatcher.load` forces
+  `force_patch_weights=True`, so offloaded layers get their patches at load and no lowvram patches exist.
+  Without it, ComfyUI attaches `LowVramPatch` hooks that GGML layers never call, and the LoRA is lost (the
+  `n-lowvram-lora-dropped` mutant). Any new backend must keep this.
+- Memory decisions change outputs (R2 evidence): a VRAM reserve 5× larger (863 instead of 173 MB on Anima)
+  made cfg 4 run cond and uncond as 8 single calls instead of 4 batches of 2, and the latent changed by up to
+  4.13.
+- torch.compile accuracy: on CUDA (fp16 compute) both compiled paths (TorchCompileModel, `compile_dequant`)
+  are further from fp32 than eager on the Q4_K Linear: max |Δ| 0.0060 vs 0.0033; on CPU (bf16) closer
+  (0.032 / 0.030 vs 0.040). These are the bars for E4/E5.
+- torch.compile reproducibility: 0.1.3's own compiled output depends on the compile caches. With a shared
+  inductor cache, `compile_dequant` output changed between processes (local shape profile). With empty
+  caches, TorchCompileModel on Anima gave one of two latents in fresh processes, up to 1.37 apart, depending
+  on inductor timing its kernels. A user with a warm cache gets a stable result; a cleared cache or a new
+  torch can change it. This sets the context for E4/E5: compiled output is not stable across environments
+  even in 0.1.3.
+- `compile_dequant` output also depends on the process's history.
+  - The mechanism: the eager warm-up call builds a type's lookup tables only for the dtype of that call. If
+    the bf16 copy of an IQ grid does not exist yet when the type is compiled for bf16, it is built during
+    tracing. The lock around the table cache causes two graph breaks, and the split graph rounds
+    differently.
+  - Measured on CUDA, IQ2_S sane blocks bf16→bf16: 702/4352 elements differ by one bf16 step (max 0.0078);
+    IQ1_S, IQ2_XS and IQ3_S likewise.
+  - In ComfyUI this happens when a type's first call in the session used another `dequant_dtype`, e.g.
+    after switching the Advanced loader from default to bfloat16.
+  - The Legacy node (E5) must reproduce compiled output from a defined state, and the new kernels must not
+    take locks inside traced code.
+- torch 2.12.1 still miscompiles `compile_dequant` with `dynamic=True`: Q2_K, Q3_K, Q6_K, TQ1_0 and TQ2_0
+  with bf16 dequant, on CPU and CUDA (errors up to 2.7e8, NaNs in other places). 0.1.3's comment says this
+  of torch 2.11, so `dynamic=None` stays (M9).
+- Anima on 4 GB: cfg 4 batches cond+uncond (`[2, 16, 1, 64, 64]`); the stock CLIPLoader encoder loads on
+  the dynamic path, the GGUF UNet and CLIPLoader (GGUF) on the classic one (`loaded completely`).
+- ComfyUI's BOFT adapter compares `alpha > 0` with `None` when a LoRA has no alpha key: it logs an error and
+  skips the patch (a ComfyUI bug; the corpus gives BOFT an alpha).
+
+What could still be better:
+- e2e covers one family (Anima) at 512² in the default dynamic-VRAM mode. Qwen-Image / LTX / MiniMax and
+  their encoders, `--disable-dynamic-vram`, and cgroup-constrained runs come with M3 (e2e-full, S3).
+- CI compares on CPU only; CUDA comparisons and e2e run locally.
+- LoRA on a GGUF CLIP model is not exercised on its own. It runs the same patcher and layer code as the
+  diffusion path (ComfyUI maps the keys), and the local Anima LoRA has no text-encoder keys. An e2e job with
+  a text-encoder LoRA joins in M3.
+- Decisions are parsed from ComfyUI log lines; a format change shows up as "decisions differ", not silently.
+- The kernel goldens are regenerated from 0.1.3 per environment rather than stored. A torch upgrade that
+  changes cast rounding moves both sides together (intended: bit-identity is claimed per environment).
+- The comparators run inductor in deterministic mode, so they check the code, not the kernel choice a user's
+  machine makes. Deterministic mode may pick slower kernels, so compile timings come from M3's benchmarks,
+  not from the comparators.
+- Re-run the whole mutation test (`bench/mutants.py`, 2–3 h) once against the final harness, and add mutants
+  for the new code as M4+ replace modules: these mutants only edit 0.1.3's source.
+- The ConvRot VRAM reserve adds a fixed 192 MiB (3 chunks) whatever the layer size. It could be tighter, but
+  any change moves `memory_required` (R2), so it waits for the decision gate.
 
 ## Context
 
@@ -321,7 +512,10 @@ time goes; Backend Options last.
 ## 8. Verification
 ```
 GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1 COMFYUI_PATH=~/AI/ComfyUI ~/ai_venv/bin/python -m pytest
-~/ai_venv/bin/python bench/compare.py --baseline 310ad73 --suite goldens,state_dicts,layers,compile,lora
+COMFYUI_PATH=~/AI/ComfyUI GGUF_TEST_COMPILE=1 ~/ai_venv/bin/python bench/compare.py --determinism
+~/ai_venv/bin/python bench/compare.py --comfy ~/AI/ComfyUI --scenarios real_files --real all   # ~35 min, asked
+~/ai_venv/bin/python bench/e2e.py --comfy ~/AI/ComfyUI                                        # e2e-quick correctness, ~9 min
+~/ai_venv/bin/python bench/mutants.py --comfy ~/AI/ComfyUI                                    # the comparators' own test, 2-3 h, asked
 ~/ai_venv/bin/python bench/run.py --suite micro --compare baseline
 ~/ai_venv/bin/python bench/run.py --suite e2e-quick --state quiet --compare baseline   # asked before running
 ```

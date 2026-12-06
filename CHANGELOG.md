@@ -11,6 +11,27 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - CI tests ComfyUI v0.3.68 (the oldest version this pack works with: its `cast_bias_weight` wrapper needs the `offloadable` parameter), v0.46.4 and master, gguf-py from llama.cpp master, and Windows (CPU).
 - Docs: GPT-OSS and Ming-Image text encoders do not load from any GGUF (the docs said GPT-OSS loads from GGUFs with ComfyUI tensor names); planned for 0.2.
 
+### M2: correctness comparators
+- `bench/compare.py` runs the same scenarios with 0.1.3 (extracted from git) and with the current code, every scenario in a fresh interpreter, and compares every tensor bit for bit (NaN payloads and signed zeros included). The scenarios:
+  - every quantized type on normal, random and special blocks with every dequant and output dtype;
+  - the state dicts of 29 synthetic GGUFs covering every diffusion layout and text-encoder family, and of local files;
+  - GGUF layers;
+  - 24 LoRA runs over every adapter type ComfyUI has, also with the model partly or fully offloaded;
+  - `torch.compile`, and `compile_dequant` on every quantized type;
+  - hook LoRAs, ModelMerge and model saving;
+  - the six nodes with every option value, recording what each hands to ComfyUI and gets back.
+
+  `tests/test_compare.py` runs it in pytest and CI. Details in [docs/en/testing.md](docs/en/testing.md#comparison-with-013).
+- `bench/e2e.py` runs whole generations through a throwaway ComfyUI server per side. It compares latents, conditionings and memory decisions (batch shapes, full or partial loads, dynamic VRAM staging, unloads) across 13 jobs in three configurations: full load, partial load and compile. 0.1.3 runs twice first, to tell non-determinism from differences.
+- Both comparators pin what `torch.compile` output depends on: an empty inductor cache per process, no shape profile carried over from earlier runs, and inductor's deterministic mode. Without that, 0.1.3's own compiled output differs between runs.
+- With that pinned, 0.1.3 is deterministic in every scenario and every end-to-end job, on CPU and CUDA. The comparators find no difference between 0.1.3 and this branch, whose runtime code is still 0.1.3, including on all 11 local GGUF files (70.9 GB, 10,246 tensors).
+- `bench/mutants.py` checks the comparators themselves with 29 deliberate changes to a copy of 0.1.3. All 26 changes that alter what a user gets were flagged; the 3 controls are not.
+- Found in 0.1.3, to be fixed in 0.2:
+  - scheduled (hook) LoRAs skip quantized weights;
+  - `dequant_dtype` set on one Advanced loader changes other GGUF models;
+  - saving a GGUF model fails (`only Tensors of floating point dtype can require gradients`);
+  - ModelMerge with a GGUF model as the second model fails (`'Linear' object has no attribute 'temp'`). Without that key it would receive raw quantized blocks (`The size of tensor a (256) must match the size of tensor b (144)`).
+
 ## Next 0.1.3
 
 ### Loaders
