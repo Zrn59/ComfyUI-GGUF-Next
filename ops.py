@@ -1,6 +1,5 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load
-import gguf
 import torch
 import logging
 import threading
@@ -10,6 +9,7 @@ import comfy.ops
 import comfy.lora
 import comfy.model_management
 from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
+from .gguf_next.format import qtypes
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -174,7 +174,7 @@ class GGMLLayer(torch.nn.Module):
     dequant_dtype = None
     patch_dtype = None
     largest_layer = False
-    torch_compatible_tensor_types = {None, gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16}
+    torch_compatible_tensor_types = {None, qtypes.member("F32"), qtypes.member("F16")}
 
     def is_ggml_quantized(self, *, weight=None, bias=None):
         if weight is None:

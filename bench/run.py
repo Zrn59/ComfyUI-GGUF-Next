@@ -7,6 +7,7 @@ per-case medians and the B/A ratio with a bootstrap 95% CI over rounds (bench/st
 Suites (bench/suites.py):
   micro      dequantization of every quantized type, CUDA (16M elements) and CPU (8M)      (bench/micro.py)
   layer      GGML Linear forward at Anima's shapes, without and with a rank-32 LoRA         (bench/micro.py)
+  load       GGUF file to state dict: every local text encoder, two diffusion models; cold, warm (bench/micro.py)
   e2e-quick  Anima Q4_K_M: 512² and 1024², with and without the turbo LoRA, cfg 4 at 1024²; 8 steps
   e2e-qwen   Qwen-Image 2.1 Q4_K_M at 1024², 8 steps, with and without the viggle LoRA r256
   te         text encoders from GGUF, load + encode: Gemma 4 12B, Qwen3-VL-8B, Qwen3-VL-32B, Qwen3.5-9B
@@ -222,8 +223,9 @@ def summarize(res):
     vals = {}  # (case, metric) -> {side: [per round]}
     floors = {}
     for run in res["runs"]:
-        if suite["kind"] == "process":
-            items = [(case, "ms", v.get("ms"), process_floor(suite, case)) for case, v in run["results"].items()]
+        if suite["kind"] == "process":  # time, plus the memory metrics a case reports (load)
+            items = [(case, m, v.get(m), process_floor(suite, case) if m == "ms" else READ_FLOOR if m == "read_mib" else MEM_FLOOR)
+                     for case, v in run["results"].items() for m in ("ms", *MEM_METRICS) if m == "ms" or m in v]
         else:
             floor = {j["id"]: j["floor"] for j in suite["jobs"]}
             items = [(case, m, (j.get(m) if j.get("status") == "success" else None),

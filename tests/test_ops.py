@@ -18,18 +18,18 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def setup():
     if not COMFYUI_PATH:
         return None, None
-    if "gguf_next" in sys.modules:
-        return importlib.import_module("gguf_next.ops"), importlib.import_module("gguf_next.dequant")
+    if "gguf_pack" in sys.modules:
+        return importlib.import_module("gguf_pack.ops"), importlib.import_module("gguf_pack.dequant")
     sys.argv = [sys.argv[0], "--cpu"]
     sys.path.insert(0, COMFYUI_PATH)
     import comfy.options
     comfy.options.enable_args_parsing()
     # import this repo as a package regardless of folder name
-    spec = importlib.util.spec_from_file_location("gguf_next", os.path.join(REPO, "__init__.py"), submodule_search_locations=[REPO])
+    spec = importlib.util.spec_from_file_location("gguf_pack", os.path.join(REPO, "__init__.py"), submodule_search_locations=[REPO])
     pkg = importlib.util.module_from_spec(spec)
-    sys.modules["gguf_next"] = pkg
+    sys.modules["gguf_pack"] = pkg
     spec.loader.exec_module(pkg)
-    return importlib.import_module("gguf_next.ops"), importlib.import_module("gguf_next.dequant")
+    return importlib.import_module("gguf_pack.ops"), importlib.import_module("gguf_pack.dequant")
 
 def make_q(x, qtype, ops):
     raw = gguf.quants.quantize(x.numpy(), qtype)
@@ -265,7 +265,7 @@ def test_module_level_cast_dequantizes(ops, dq):
 def test_dynamic_layout_matches_regular_path(ops, dq):
     # dynamic_vram: a GGUF weight wrapped in ComfyUI's QuantizedTensor must dequantize to exactly what the
     # regular path gives (kernel's own precision, then the cast to the compute dtype)
-    dynamic = importlib.import_module("gguf_next.dynamic")
+    dynamic = importlib.import_module("gguf_pack.dynamic")
     if dynamic.QuantizedTensor is None:
         pytest.skip("comfy_kitchen not installed")
     Q = gguf.GGMLQuantizationType

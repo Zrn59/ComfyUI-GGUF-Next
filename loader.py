@@ -1,15 +1,19 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
-# Modified by ComfyUI-GGUF-Next: open architecture detection, more text encoders, comfy-layout passthrough
+# Modified by ComfyUI-GGUF-Next: open architecture detection, more text encoders, comfy-layout passthrough,
+# own GGUF reader (gguf_next/format/reader.py) opened once per file
 import json
 import warnings
 import logging
 import torch
-import gguf
 import re
 import os
 
 from .ops import GGMLTensor
 from .dequant import is_quantized, dequantize_tensor, TORCH_NATIVE_DTYPES, INTEGER_QTYPES, INT8_CONVROT, INT4_CONVROT, INT1_CONVROT
+from .gguf_next.format import qtypes
+from .gguf_next.format.reader import GGUFFile, GGUFValueType
+
+_I8 = qtypes.member("I8")
 
 # Architectures we know load correctly. Diffusion models are detected by ComfyUI
 # itself from the tensor names, so unknown arch strings are accepted with a warning
@@ -39,14 +43,21 @@ VIS_TYPE_LIST = {"clip-vision", "mmproj"}
 # uses ComfyUI/HF state dict names and must not be remapped.
 LCPP_KEY_MARKERS = ("blk.", "token_embd.", "output_norm.", "enc.blk.", "v.blk.", "dec.blk.")
 
+def open_gguf(path):
+    """One open GGUF file (the first part of a split model opens all parts). The helpers below take it, or a
+    gguf-py GGUFReader, which other packs (ComfyUI-Trellis2-GGUF) still pass to get_orig_shape."""
+    return path if isinstance(path, GGUFFile) else GGUFFile(path)
+
 def get_orig_shape(reader, tensor_name):
     field_key = f"comfy.gguf.orig_shape.{tensor_name}"
     field = reader.get_field(field_key)
     if field is None:
         return None
     # Has original shape metadata, so we try to decode it.
-    if len(field.types) != 2 or field.types[0] != gguf.GGUFValueType.ARRAY or field.types[1] != gguf.GGUFValueType.INT32:
+    if len(field.types) != 2 or field.types[0] != GGUFValueType.ARRAY or field.types[1] != GGUFValueType.INT32:
         raise TypeError(f"Bad original shape metadata for {field_key}: Expected ARRAY of INT32, got {field.types}")
+    if isinstance(reader, GGUFFile):
+        return torch.Size(tuple(int(v) for v in field.numbers()))
     return torch.Size(tuple(int(field.parts[part_idx][0]) for part_idx in field.data))
 
 def get_field(reader, field_name, field_type):
@@ -55,10 +66,14 @@ def get_field(reader, field_name, field_type):
         return None
     elif field_type == str:
         # extra check here as this is used for checking arch string
-        if len(field.types) != 1 or field.types[0] != gguf.GGUFValueType.STRING:
+        if len(field.types) != 1 or field.types[0] != GGUFValueType.STRING:
             raise TypeError(f"Bad type for GGUF {field_name} key: expected string, got {field.types!r}")
+        if isinstance(reader, GGUFFile):
+            return field.value()
         return str(field.parts[field.data[-1]], encoding="utf-8")
     elif field_type in [int, float, bool]:
+        if isinstance(reader, GGUFFile):
+            return field_type(field.numbers()[-1]) # the last element, as gguf-py's field.data[-1]
         return field_type(field.parts[field.data[-1]].item())
     else:
         raise TypeError(f"Unknown field type {field_type}")
@@ -68,34 +83,39 @@ def get_list_field(reader, field_name, field_type):
     if field is None:
         return None
     elif field_type == str:
+        if isinstance(reader, GGUFFile):
+            return tuple(field.strings()) # decoded only now: a tokenizer's 150k-260k strings
         return tuple(str(field.parts[part_idx], encoding="utf-8") for part_idx in field.data)
     elif field_type in [int, float, bool]:
+        if isinstance(reader, GGUFFile):
+            return tuple(map(field_type, field.numbers()))
         return tuple(field_type(field.parts[part_idx][0]) for part_idx in field.data)
     else:
         raise TypeError(f"Unknown field type {field_type}")
 
 _SCALAR_TYPES = {
-    gguf.GGUFValueType.UINT8: int, gguf.GGUFValueType.INT8: int,
-    gguf.GGUFValueType.UINT16: int, gguf.GGUFValueType.INT16: int,
-    gguf.GGUFValueType.UINT32: int, gguf.GGUFValueType.INT32: int,
-    gguf.GGUFValueType.UINT64: int, gguf.GGUFValueType.INT64: int,
-    gguf.GGUFValueType.FLOAT32: float, gguf.GGUFValueType.FLOAT64: float,
-    gguf.GGUFValueType.BOOL: bool,
+    GGUFValueType.UINT8: int, GGUFValueType.INT8: int,
+    GGUFValueType.UINT16: int, GGUFValueType.INT16: int,
+    GGUFValueType.UINT32: int, GGUFValueType.INT32: int,
+    GGUFValueType.UINT64: int, GGUFValueType.INT64: int,
+    GGUFValueType.FLOAT32: float, GGUFValueType.FLOAT64: float,
+    GGUFValueType.BOOL: bool,
 }
 
 def get_gguf_metadata(reader):
     """Extract all simple metadata fields like safetensors"""
     metadata = {}
+    ours = isinstance(reader, GGUFFile)
     for field_name in reader.fields:
         try:
             field = reader.get_field(field_name)
             if len(field.types) != 1:  # Simple scalar fields only
                 continue
             ftype = field.types[0]
-            if ftype == gguf.GGUFValueType.STRING:
-                metadata[field_name] = str(field.parts[field.data[-1]], "utf-8")
+            if ftype == GGUFValueType.STRING:
+                metadata[field_name] = field.value() if ours else str(field.parts[field.data[-1]], "utf-8")
             elif ftype in _SCALAR_TYPES:
-                metadata[field_name] = _SCALAR_TYPES[ftype](field.parts[field.data[-1]].item())
+                metadata[field_name] = _SCALAR_TYPES[ftype](field.value() if ours else field.parts[field.data[-1]].item())
         except Exception:
             continue
     return metadata
@@ -185,7 +205,9 @@ def gguf_sd_loader(path, handle_prefix="model.diffusion_model.", is_text_model=F
     """
     Read state dict as fake tensors
     """
-    reader = gguf.GGUFReader(path)
+    return _sd_loader(open_gguf(path), path, handle_prefix, is_text_model)
+
+def _sd_loader(reader, path, handle_prefix="model.diffusion_model.", is_text_model=False):
 
     # filter and strip prefix
     has_prefix = False
@@ -266,7 +288,7 @@ def gguf_sd_loader(path, handle_prefix="model.diffusion_model.", is_text_model=F
         if tensor.tensor_type in INTEGER_QTYPES:
             # integer payloads (tokenizer blobs, index tables) - plain tensors, never dequantized
             state_dict[sd_key] = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(*shape)
-            if sd_key in RAW_BYTE_TENSOR_KEYS and tensor.tensor_type == gguf.GGMLQuantizationType.I8 and len(shape) == 1:
+            if sd_key in RAW_BYTE_TENSOR_KEYS and tensor.tensor_type == _I8 and len(shape) == 1:
                 # GGUF has no U8 type: byte blobs come as I8, ComfyUI expects uint8
                 state_dict[sd_key] = state_dict[sd_key].view(torch.uint8)
         else:
@@ -404,11 +426,18 @@ def gemma4_tokenizer_json(tokens, merges, token_types):
                   "vocab": {t: i for i, t in enumerate(tokens)},
                   "merges": [m.split(" ", 1) for m in merges]},
     }
-    return torch.ByteTensor(list(json.dumps(data, ensure_ascii=False).encode("utf-8")))
+    return _byte_tensor(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+def _byte_tensor(data):
+    """The bytes as a uint8 tensor: torch.ByteTensor(list(data)) without a Python int per byte (a Gemma 4
+    tokenizer.json is ~30 MB)."""
+    if not data:
+        return torch.ByteTensor([])
+    return torch.frombuffer(bytearray(data), dtype=torch.uint8).clone()
 
 def gguf_gemma4_tokenizer_loader(path):
     logging.info("Recreating the Gemma 4 tokenizer from GGUF metadata...")
-    reader = gguf.GGUFReader(path)
+    reader = open_gguf(path)
     out = gemma4_tokenizer_json(
         get_list_field(reader, "tokenizer.ggml.tokens", str),
         get_list_field(reader, "tokenizer.ggml.merges", str),
@@ -575,7 +604,7 @@ OPTIONAL_MMPROJ_ARCHS = {"qwen3vl", "qwen35"}
 
 def _mmproj_projector(path):
     try:
-        return get_field(gguf.GGUFReader(path), "clip.projector_type", str)
+        return get_field(open_gguf(path), "clip.projector_type", str)
     except Exception:
         return None
 
@@ -680,7 +709,7 @@ def gguf_tokenizer_loader(path, temb_shape):
         raise ImportError("Please make sure sentencepiece and protobuf are installed.\npip install sentencepiece protobuf") from e
     spm = model.ModelProto()
 
-    reader = gguf.GGUFReader(path)
+    reader = open_gguf(path)
 
     if get_field(reader, "tokenizer.ggml.model", str) == "t5":
         if temb_shape == (256384, 4096): # probably UMT5
@@ -713,7 +742,7 @@ def gguf_tokenizer_loader(path, temb_shape):
 
     logging.info(f"Created tokenizer with vocab size of {len(spm.pieces)}")
     del reader
-    return torch.ByteTensor(list(spm.SerializeToString()))
+    return _byte_tensor(spm.SerializeToString())
 
 def gguf_tekken_tokenizer_loader(path, temb_shape):
     # convert ggml (hf) tokenizer metadata to tekken/comfy data
@@ -722,7 +751,7 @@ def gguf_tekken_tokenizer_loader(path, temb_shape):
     import base64
     from transformers.convert_slow_tokenizer import bytes_to_unicode
 
-    reader = gguf.GGUFReader(path)
+    reader = open_gguf(path)
 
     model_str = get_field(reader, "tokenizer.ggml.model", str)
     if model_str == "gpt2":
@@ -763,7 +792,7 @@ def gguf_tekken_tokenizer_loader(path, temb_shape):
 
     logging.info(f"Created tekken tokenizer with vocab size of {len(data['vocab'])} (+{len(data['special_tokens'])})")
     del reader
-    return torch.ByteTensor(list(json.dumps(data).encode('utf-8')))
+    return _byte_tensor(json.dumps(data).encode('utf-8'))
 
 def gguf_gemma_tokenizer_loader(path):
     # Gemma 2 / Gemma 3 sentencepiece (BPE, byte fallback, identity normalizer)
@@ -773,7 +802,7 @@ def gguf_gemma_tokenizer_loader(path):
     except ImportError as e:
         raise ImportError("Please install sentencepiece and protobuf.\npip install sentencepiece protobuf") from e
     spm = model.ModelProto()
-    reader = gguf.GGUFReader(path)
+    reader = open_gguf(path)
 
     spm.normalizer_spec.name = "identity"
     spm.normalizer_spec.add_dummy_prefix = False
@@ -805,7 +834,7 @@ def gguf_gemma_tokenizer_loader(path):
     logging.info(f"Created tokenizer with vocab size of {len(spm.pieces)}")
 
     del reader
-    return torch.ByteTensor(list(spm.SerializeToString()))
+    return _byte_tensor(spm.SerializeToString())
 
 gguf_gemma3_tokenizer_loader = gguf_gemma_tokenizer_loader # backwards compat alias
 
@@ -817,7 +846,8 @@ def _head_counts(metadata, arch, default=(32, 8)):
     return int(n_head), int(n_head_kv)
 
 def gguf_clip_loader(path):
-    sd, extra = gguf_sd_loader(path, is_text_model=True)
+    reader = open_gguf(path) # opened once: state dict, tokenizer rebuild and metadata
+    sd, extra = _sd_loader(reader, path, is_text_model=True)
     arch = extra.get("arch_str", None)
     metadata = extra.get("metadata", {})
 
@@ -838,7 +868,7 @@ def gguf_clip_loader(path):
         temb_key = "token_embd.weight"
         if temb_key in sd and sd[temb_key].shape == (256384, 4096):
             # non-standard Comfy-Org tokenizer
-            sd["spiece_model"] = gguf_tokenizer_loader(path, sd[temb_key].shape)
+            sd["spiece_model"] = gguf_tokenizer_loader(reader, sd[temb_key].shape)
             # TODO: dequantizing token embed here is janky but otherwise we OOM due to tensor being massive.
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
             sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
@@ -849,9 +879,9 @@ def gguf_clip_loader(path):
         if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
             if arch in PERMUTED_QK_ARCHS and sd[temb_key].shape[0] == 131072:
                 # non-standard Comfy-Org tokenizer (Mistral Small 3.x / Ministral 3)
-                sd["tekken_model"] = gguf_tekken_tokenizer_loader(path, sd[temb_key].shape)
+                sd["tekken_model"] = gguf_tekken_tokenizer_loader(reader, sd[temb_key].shape)
             elif arch in GEMMA_ARCHS:
-                sd["spiece_model"] = gguf_gemma_tokenizer_loader(path)
+                sd["spiece_model"] = gguf_gemma_tokenizer_loader(reader)
             # See note above for T5.
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
             sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
@@ -885,7 +915,7 @@ def gguf_clip_loader(path):
     elif arch == "gemma4":
         temb_key = "token_embd.weight"
         if "tokenizer_json" not in sd:
-            sd["tokenizer_json"] = gguf_gemma4_tokenizer_loader(path)
+            sd["tokenizer_json"] = gguf_gemma4_tokenizer_loader(reader)
         if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
             sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)

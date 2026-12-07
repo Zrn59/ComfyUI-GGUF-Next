@@ -9,7 +9,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M1 Compatibility harness | **done** | see below |
 | M2 Correctness comparators | **done** | see below |
 | M3 Bench & profiling + spikes | **done** | see below |
-| M4–M13 | pending | |
+| M4 Format core | **done** | see below |
+| M5–M13 | pending | order since D9: M8, M9, M5, M6, M7, M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -456,7 +457,7 @@ What the baselines change in the plan:
 - Kernels carry the largest measured speed potential of the default path: dequantization is 58% of a 512²
   step, the GPU is saturated, and S4 gives an exact route at inductor's speed. M8/M9 (exact compat dequantization
   and the fused LoRA tail, both bit-identical in eager mode) could move up to right after M4. E4 (the new kernels
-  under `torch.compile`) still needs M6's Legacy node first. Your call (asked at the end of M3).
+  under `torch.compile`) still needs M6's Legacy node first. Decided after M3: kernels first (§9 D9).
 - M5's targets now each have a reproduction in these suites: the Qwen-Image warm-run out-of-memory error
   (dequantization reserve for offloaded layers), Gemma 4 12B on the GPU (a 735 MiB dequantization), the
   non-reproducible run after an out-of-memory error, RAM growth on switching, and > RAM read-ahead (3.5× on
@@ -479,6 +480,85 @@ What could still be better:
 - `bench/m3_baselines.sh` pipes the runner through `grep`, which buffered the job lines of the log until a
   suite ended (fixed with `--line-buffered`).
 - One laptop: RTX 3050 4 GB, NVMe on btrfs. Windows, AMD and HDDs are unmeasured.
+
+### M4 — format core (done 2026-12-07)
+
+What was built:
+- `gguf_next/format/reader.py`: `GGUFFile`, a GGUF reader on one read-only memory map per file.
+  - The header is parsed with `struct`. Scalars are decoded at once; strings and arrays only when asked for
+    (`Field.value()`, `.strings()`, `.numbers()`, `.array()`). Tokenizer arrays are skipped, not decoded.
+  - Tensors are the numpy views gguf-py's `GGUFReader` hands out (same dtype, shape, numpy class, read-only flag
+    and byte offset), so the loaders' state dicts don't change. `Field.types` is gguf-py's `ReaderField.types`.
+  - Every count, length and offset is checked against the file size before use. Counts are capped (1M keys,
+    1M tensors, 8 dimensions, 2^48 per dimension), and so is the walk over strings and nested arrays (16M per
+    file). Errors are `GGUFError` (a `ValueError`) and name the file and what is wrong.
+  - Split models (llama.cpp's `gguf-split`, `name-00001-of-00003.gguf`): the first part opens all parts and
+    checks `split.no`, `split.count` and `split.tensors.count`; another part raises an error naming the first.
+  - Refused with a clear error: big-endian files (gguf-py parsed their headers, but 0.1.3 then read the tensors
+    wrong), version 1, unknown tensor types, truncated files. Accepted: tensors with up to 8 dimensions.
+  - No reference cycles: a dropped `GGUFFile` is freed at once, and the mapping lives exactly as long as the
+    tensors made from it (Windows can't replace a mapped file).
+- `gguf_next/format/qtypes.py`: ggml's 34 type ids and block sizes (gguf-py 0.19's list). A type is handed out
+  as the installed gguf-py's enum member when gguf-py knows the id, else as the vendored member (both IntEnums,
+  equal and hashing alike). Types only a newer gguf-py knows (master's Q2_0, F8_E4M3) come from gguf-py.
+- `gguf_next/format/iq_tables.py`: the IQ quants' sign table and codebook grids, in gguf-py's hex format.
+- `loader.py`: every read goes through `GGUFFile`. `gguf_clip_loader` opens the file once for the state dict,
+  the tokenizer rebuild and the metadata (0.1.3 opened Gemma, T5 and Mistral encoders twice). The metadata
+  helpers (`get_field`, `get_list_field`, `get_orig_shape`, `get_gguf_metadata`) still accept a gguf-py
+  `GGUFReader`, which ComfyUI-Trellis2-GGUF passes. Tokenizer blobs are built with `torch.frombuffer` instead of
+  `torch.ByteTensor(list(bytes))` (the same tensor). `dequant.py`, `ops.py` and `dynamic.py` take sizes and IQ
+  tables from `gguf_next/format`; gguf-py is imported only for the numpy fallback of a type without a kernel.
+- Tests:
+  - `tests/test_format.py` (no ComfyUI): the tables against gguf-py; every field and tensor against gguf-py's
+    reader on hand-built files (all value types, empty and nested arrays, 0-D and 5-D tensors, alignment 64) and
+    on gguf-py writer output; split models; 21 kinds of damaged or unsupported file; hostile headers; 3,000
+    fuzzed headers; no reference cycles; the reader and kernels without gguf-py installed (IQ and MXFP4 values
+    bit for bit).
+  - `tests/test_loader.py`: a split model through the loader, the metadata helpers with both readers, one open
+    per text encoder, tokenizer bytes.
+  - The tests now import the pack as `gguf_pack` (the name `gguf_next` belongs to the core package), and
+    `tests/test_dequant.py` loads `dequant.py` through a stub package, still without ComfyUI.
+- `bench/run.py --suite load` (`bench/micro.py`): GGUF to state dict for every local text encoder and two
+  diffusion models, cold then warm, with the process's anonymous RAM at its peak and with the state dict loaded.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 239 passed, 1 expected failure. Includes the comparison with 0.1.3 on CPU and CUDA (kernels, the state dicts of the 29 synthetic files, layers, LoRA, compile, interop, nodes): identical | 5 min 23 s |
+| Reader against gguf-py's `GGUFReader` on all 14 local GGUFs: every field (order, types, values) and every tensor (type, shape, dtype, numpy class, byte offset) | identical. Open: 1–108 ms here, 0.02–18.2 s with gguf-py | — |
+| `bench/compare.py --scenarios real_files --real all` (CPU): all 11 local files, 70.9 GB, 10,246 tensors, 121 dequantized samples, the tokenizer.json rebuilt for Gemma 4 E2B | identical | 13.5 min (0.1.3 453 s, this code 349 s) |
+| `load` suite, 3 rounds (below) | text encoders 4.5–20× faster, 0.05–0.48 GiB less RAM after the load | 11 min |
+| `te` suite, 3 rounds: load + first encode in a fresh ComfyUI server, then a second encode | conditionings identical to 0.1.3 in 6 of 6 runs, the same memory decisions. Load + encode: Qwen3-VL-8B 13.41 → 6.23 s, Qwen3-VL-32B 20.89 → 13.18 s, Qwen3.5-9B 20.98 → 9.52 s (all "better"); the second encode, torch and GPU peaks: same. Gemma 4 12B runs out of VRAM on both sides in every run, as in M3 (M5) | 18 min |
+
+GGUF to state dict (`bench/run.py --suite load`; median of 3 rounds, 0.1.3 → this code; RAM = the process's
+anonymous memory above its level before the load; every speed and RAM change listed is a verdict, the LTX encoder
+is "same" in every metric):
+| File | Cold | Warm | RAM peak | RAM after |
+|---|---|---|---|---|
+| Gemma 4 E2B (llama.cpp layout, tokenizer.json rebuilt) | 41.41 → 2.02 s | 41.17 → 1.96 s | 2539 → 2071 MiB | 1328 → 839 MiB |
+| Qwen3.5-9B | 15.09 → 3.36 s | 14.21 → 2.63 s | 5410 → 5082 MiB | 3753 → 3533 MiB |
+| Qwen3-VL-8B + mmproj | 8.61 → 1.12 s | 8.41 → 0.95 s | 3142 → 3097 MiB | 1250 → 1197 MiB |
+| Qwen2.5-VL-7B + mmproj | 8.67 → 1.31 s | 8.16 → 0.88 s | 2965 → 2719 MiB | 1538 → 1352 MiB |
+| Qwen3-VL-32B + mmproj (MiniMax H3) | 8.57 → 1.35 s | 8.65 → 1.21 s | 4087 → 3893 MiB | 1704 → 1491 MiB |
+| Gemma 4 12B for LTX-2.5 (ComfyUI layout) | 4.52 → 4.20 s | 2.19 → 2.08 s | 6931 → 6961 MiB | 1934 → 1924 MiB |
+| LTX-2.5 22B (UNet loader) | 0.34 → 0.13 s | 0.35 → 0.10 s | — | — |
+| Anima (UNet loader) | 0.06 → 0.03 s | 0.05 → 0.02 s | — | — |
+
+Where the rest of a load goes now (profile of a warm Gemma 4 E2B load): the Gemma 4 tokenizer rebuild 1.8 s
+(decoding 778k tokenizer strings 0.8 s, building its tokenizer.json 1.0 s), dequantizing the token embedding to
+fp16 0.7 s, opening the file 0.24 s.
+
+What could still be better:
+- Token embeddings of 64k+ rows are dequantized to fp16 at load in one piece, with fp32 temporaries: the LTX
+  Gemma 4 12B peaks at 6.9 GB of anonymous RAM for a 2 GB table. Row chunks give the same bytes at about a third
+  of the peak (blocks are independent): M5.
+- The Gemma 4 tokenizer rebuild is now most of that load (1.8 of 2.8 s); the strings could be decoded in bulk, or
+  the rebuilt tokenizer cached per file within a session.
+- Parts 2..n of a split model still appear in the node lists; picking one gives an error naming the first part.
+- `tools/` still reads with gguf-py (M12).
+- Windows: the mapping is the same `np.memmap` gguf-py uses, but nothing ran on Windows yet (CI job).
+- The failing Gemma 4 12B job varies a lot before its out-of-memory error (47–89 s, a 3250 or 3730 MiB VRAM peak)
+  in 0.1.3 against itself too; the `te` suite therefore has no load time for it until M5 fixes the error.
 
 ## Context
 
@@ -724,6 +804,12 @@ the best evidence (TE load time, RAM on switching/unload, > RAM stability); the 
 with the Legacy node that undoes them; dynamic native is the strategic path; kernels after S1 says where
 time goes; Backend Options last.
 
+Order since M3 (D9): M4, **M8, M9**, M5, M6, M7, M10–M13. S1 put dequantization at 58% of a 512² step on a saturated
+GPU and S4 found an exact route, so the kernels move ahead of the memory work. Until M6 ships the Legacy node, a
+graph traced by `torch.compile` keeps 0.1.3's reference ops (no E4, no E5), so M8 and M9 stay bit-identical in eager
+and compiled mode; their compiled-mode speedups switch on in M6 together with the node that undoes them. M8's
+Legacy-node criterion becomes "compiled output bitwise equal to 0.1.3's" until then.
+
 ---
 
 ## 6. Benchmark protocol (this laptop)
@@ -774,3 +860,4 @@ and the milestone table in PLAN.md.
 | D6 | Freeze the de facto Python API behind root facades, with tests | Review round |
 | D7 | Support ComfyUI v0.3.68 → latest | Review round |
 | D8 | GPT-OSS / Ming-Image MoE encoders in M10; docs corrected in M1 | Review round |
+| D9 | Kernels first: M8 and M9 run right after M4, before M5; compiled graphs keep the reference ops until M6 | After M3 (2026-12-07) |

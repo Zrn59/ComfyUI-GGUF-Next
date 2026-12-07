@@ -20,6 +20,8 @@ MINIMAX = ("diffusion_models", "minimax_h3_fl2va_pruned-Q4_K.gguf")
 MINIMAX_TE = ("text_encoders", "qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf")
 MINIMAX_VAE = ("vae", "minimax_h3_video_vae_fp16.safetensors")
 QWEN35_9B = ("text_encoders", "qwen35_test/Qwen3.5-9B-Q4_K_M.gguf")
+GEMMA4_E2B = ("text_encoders", "gemma4_test/gemma-4-E2B-it-Q4_K_M.gguf")
+QWEN25VL = ("text_encoders", "Qwen2.5-VL-7B-Instruct-abliterated/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M.gguf")
 
 QWEN_PROMPT = ("Underground techno event poster: black background, a two-line headline in heavy white grotesque capitals, "
                "a scattered pile of overlapping black-and-white halftone portrait photos, thin white grid lines, small "
@@ -151,6 +153,12 @@ SUITES = {
     # CPU timings drift more between rounds (M3 A/A: 6 of 78 CPU cases past 2%, none past 5%)
     "micro": {"kind": "process", "devices": ("cuda", "cpu"), "rounds": 5, "floor": {"cuda": 0.02, "cpu": 0.05}},
     "layer": {"kind": "process", "devices": ("cuda",), "rounds": 5, "floor": 0.02},
+    # GGUF file -> state dict (M4): the CLIP loader on every local text-encoder family (llama.cpp layouts with their
+    # tokenizer arrays, the ComfyUI-layout Gemma 4 12B, mmproj files), the UNet loader on two diffusion models;
+    # cold (evicted from the page cache) then warm, one process per side and round
+    "load": {"kind": "process", "devices": ("cpu",), "rounds": 3, "floor": 0.05, "files": [
+        ("clip", LTX_TE), ("clip", QWEN21_TE), ("clip", MINIMAX_TE), ("clip", QWEN35_9B), ("clip", GEMMA4_E2B),
+        ("clip", QWEN25VL), ("unet", LTX), ("unet", ANIMA)]},
     # Anima Q4_K_M, 8 steps: 512² and 1024², the turbo LoRA (patched at load, applied on every forward), cfg 4 (batched)
     "e2e-quick": {"kind": "server", "rounds": 3, "minutes": 2, "models": [ANIMA, ANIMA_TE, ANIMA_LORA], "jobs": [
         job("anima_512", 1, anima(512), 0.02),  # cold: text encoder and model load

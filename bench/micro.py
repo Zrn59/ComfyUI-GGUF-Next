@@ -8,6 +8,9 @@ perf_counter); bench/run.py runs the sides in ABBA order over several rounds and
 - layer: GGMLOps.Linear forward at Anima's shapes (2048->2048, 2048->8192, 8192->2048) with 1024 and 4096
   tokens (512² and 1024²), Q4_K / Q5_K / Q6_K / Q8_0 weights, bf16 compute, without and with a rank-32 LoRA
   applied through the pack's GGUFModelPatcher (the LoRA is recomputed on every forward of a quantized layer).
+- load: GGUF file to state dict (loader.gguf_clip_loader / gguf_sd_loader) for the files of the "load" suite,
+  cold (file and its mmproj evicted from the page cache) then warm: wall time, the process's anonymous memory
+  (RssAnon + VmSwap, sampled every 5 ms) at its peak and with the state dict still alive, bytes read from disk.
 
     python bench/micro.py --pack . --comfy ~/ComfyUI --suite micro --device cuda --out micro.json
 """
@@ -146,11 +149,94 @@ def layer(ctx, args):
     return out
 
 
+def _anon_mib():
+    """RssAnon + VmSwap of this process in MiB (what the load costs in RAM; file pages of the mmap excluded)."""
+    vals = {}
+    with open("/proc/self/status") as f:
+        for line in f:
+            key, _, v = line.partition(":")
+            if key in ("RssAnon", "VmSwap"):
+                vals[key] = int(v.split()[0]) / 1024
+    return vals.get("RssAnon", 0.0) + vals.get("VmSwap", 0.0)
+
+
+def _read_mib():
+    with open("/proc/self/io") as f:
+        for line in f:
+            if line.startswith("read_bytes:"):
+                return int(line.split()[1]) / 2**20
+    return 0.0
+
+
+class _PeakAnon:
+    """Samples _anon_mib() every 5 ms in a thread, from start() to stop() (returns the peak)."""
+    def __init__(self, start_value):
+        import threading
+        self.peak, self._stop = start_value, threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        while not self._stop.wait(0.005):
+            self.peak = max(self.peak, _anon_mib())
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join()
+        return self.peak
+
+
+def load(ctx, args):
+    import ctypes
+    import gc
+    import suites
+    try:
+        trim = ctypes.CDLL("libc.so.6").malloc_trim
+    except OSError:
+        trim = None
+    files = suites.SUITES["load"]["files"]
+    order = list(range(len(files)))
+    random.Random(args.seed).shuffle(order)
+    out = {}
+    for i in order:
+        kind, (folder, name) = files[i]
+        path = os.path.join(os.path.expanduser(args.comfy), "models", folder, name)
+        label = f"load/{kind}/{os.path.basename(name)[:-5]}"
+        if not os.path.exists(path):
+            out[label] = {"error": f"missing {path}"}
+            continue
+        folder_path = os.path.dirname(path)
+        related = [path] + [os.path.join(folder_path, f) for f in os.listdir(folder_path) if "mmproj" in f.lower() and f.endswith(".gguf")]
+        for temp in ("cold", "warm"):
+            if temp == "cold":
+                for p in related:
+                    fd = os.open(p, os.O_RDONLY)
+                    try:
+                        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+                    finally:
+                        os.close(fd)
+            gc.collect()
+            if trim is not None:
+                trim(0)
+            anon0, read0 = _anon_mib(), _read_mib()
+            sampler = _PeakAnon(anon0)
+            t0 = time.perf_counter()
+            sd = ctx.side.loader.gguf_clip_loader(path) if kind == "clip" else ctx.side.loader.gguf_sd_loader(path)[0]
+            dt = time.perf_counter() - t0
+            peak = sampler.stop()
+            anon1 = _anon_mib()
+            out[f"{label}/{temp}"] = {"ms": dt * 1000, "anon_peak_mib": max(peak, anon1) - anon0,
+                                      "anon_end_mib": anon1 - anon0, "read_mib": _read_mib() - read0, "tensors": len(sd)}
+            del sd
+            print(f"{label}/{temp}: {dt:.2f} s", flush=True)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pack", required=True)
     ap.add_argument("--comfy", default=os.environ.get("COMFYUI_PATH"))
-    ap.add_argument("--suite", choices=("micro", "layer"), required=True)
+    ap.add_argument("--suite", choices=("micro", "layer", "load"), required=True)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0, help="case order (bench/run.py passes the round)")
@@ -165,7 +251,7 @@ def main():
     else:  # one thread per physical core, the same in every process
         torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
     t0 = time.time()
-    results = {"micro": micro, "layer": layer}[args.suite](ctx, args)
+    results = {"micro": micro, "layer": layer, "load": load}[args.suite](ctx, args)
     env = {"torch": torch.__version__, "device": args.device, "seconds": round(time.time() - t0, 1),
            "gpu": torch.cuda.get_device_name(0) if args.device == "cuda" else None,
            "tf32_matmul": torch.backends.cuda.matmul.allow_tf32, "matmul_precision": torch.get_float32_matmul_precision(),

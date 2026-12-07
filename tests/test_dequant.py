@@ -7,15 +7,28 @@ Validate the torch dequant kernels against gguf-py's numpy reference implementat
 Runs on CPU by default; set GGUF_TEST_DEVICE=cuda to test on GPU and
 GGUF_TEST_COMPILE=1 to also exercise the torch.compile path.
 """
+import importlib
 import os
 import sys
+import types
 
 import numpy as np
 import torch
 import gguf
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import dequant  # noqa: E402
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_dequant():
+    """dequant.py with its relative imports (gguf_next/format), without running the pack's __init__: no ComfyUI."""
+    if "gguf_kernels" not in sys.modules:
+        pkg = types.ModuleType("gguf_kernels")
+        pkg.__path__ = [REPO]
+        sys.modules["gguf_kernels"] = pkg
+    return importlib.import_module("gguf_kernels.dequant")
+
+
+dequant = _load_dequant()
 
 DEVICE = os.environ.get("GGUF_TEST_DEVICE", "cpu")
 N_BLOCKS = 257  # odd on purpose

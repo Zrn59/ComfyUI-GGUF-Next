@@ -136,7 +136,7 @@ def _accepts_all(ours, base):
 @pytest.mark.parametrize("method", OVERRIDES)
 def test_patcher_overrides_accept_comfy_arguments(_comfy, method):
     import comfy.model_patcher
-    nodes = importlib.import_module("gguf_next.nodes")
+    nodes = importlib.import_module("gguf_pack.nodes")
     rejected = _accepts_all(getattr(nodes.GGUFModelPatcher, method), getattr(comfy.model_patcher.ModelPatcher, method))
     if rejected and method in KNOWN_BUGS:  # only on ComfyUI versions whose method has the new parameters
         pytest.xfail(f"{KNOWN_BUGS[method]} (rejects {rejected})")

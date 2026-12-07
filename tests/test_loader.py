@@ -5,6 +5,7 @@ Loader tests on tiny synthetic GGUF files (need a ComfyUI checkout, CPU is fine)
     COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests/test_loader.py
 """
 import importlib
+import os
 
 import numpy as np
 import pytest
@@ -16,12 +17,12 @@ Q = gguf.GGMLQuantizationType
 
 @pytest.fixture(scope="module")
 def loader(_comfy):
-    return importlib.import_module("gguf_next.loader")
+    return importlib.import_module("gguf_pack.loader")
 
 
 @pytest.fixture(scope="module")
 def convert(_comfy):
-    return importlib.import_module("gguf_next.tools.convert")
+    return importlib.import_module("gguf_pack.tools.convert")
 
 
 def write_gguf(path, arch, tensors, kv=None, quant=None):
@@ -222,7 +223,7 @@ def test_convert_fingerprints(convert):
 
 
 def test_release_mmap_policy(_comfy, monkeypatch):
-    memory = importlib.import_module("gguf_next.memory")
+    memory = importlib.import_module("gguf_pack.memory")
     pol = memory.release_mmap_policy
     assert pol(1 << 30, available_bytes=8 << 30)  # fits: copy out of the mmap, as upstream
     assert not pol(15 << 30, available_bytes=8 << 30)  # bigger than free RAM: stay file-backed
@@ -234,7 +235,7 @@ def test_release_mmap_policy(_comfy, monkeypatch):
 def test_release_mmap_policy_slow_disk(_comfy, monkeypatch):
     # From a slow disk the model is copied whenever RAM + free swap can hold it (benchmark issue N3);
     # an unknown disk type (fast_storage None) keeps the RAM-only rule.
-    memory = importlib.import_module("gguf_next.memory")
+    memory = importlib.import_module("gguf_pack.memory")
     pol = memory.release_mmap_policy
     monkeypatch.setattr(memory, "storage_is_slow", lambda path: path == "/hdd/model.gguf")
     big, ram = 13 << 30, 9 << 30
@@ -246,7 +247,7 @@ def test_release_mmap_policy_slow_disk(_comfy, monkeypatch):
 
 
 def test_storage_is_slow_unknown_is_fast(_comfy):
-    memory = importlib.import_module("gguf_next.memory")
+    memory = importlib.import_module("gguf_pack.memory")
     assert memory.storage_is_slow(None) is False
     assert memory.storage_is_slow("/nonexistent/model.gguf") is False
 
@@ -400,7 +401,7 @@ def test_qwen3vl_detection_markers(loader, lm_hidden, vis):
 def test_dequant_reserve(_comfy, ops, dq):
     # the sampler must keep room for the largest weight's dequant temporaries, not just its output
     import gguf as _gguf
-    memory = importlib.import_module("gguf_next.memory")
+    memory = importlib.import_module("gguf_pack.memory")
     m = torch.nn.Sequential(ops.GGMLOps.Linear(256, 64, bias=False), ops.GGMLOps.Linear(256, 128, bias=False))
     for lin, rows in zip(m, (64, 128)):
         raw = torch.zeros(rows, 256 // 32 * 18, dtype=torch.uint8)
@@ -417,3 +418,107 @@ def test_dequant_reserve(_comfy, ops, dq):
     assert b.memory_required([1, 4, 8, 8]) == 1024
     memory.reserve_dequant_memory(b, 100) # a reload with another model replaces the reserve
     assert b.memory_required([1, 4, 8, 8]) == 1100
+
+
+# ---------------------------------------------------------------------------------------------------- M4 reader
+def _sd_record(sd, dq):
+    out = {}
+    for k, v in sd.items():
+        plain = torch.Tensor(v) if hasattr(v, "tensor_type") else v
+        out[k] = (type(v).__name__, getattr(v, "tensor_type", None), tuple(getattr(v, "tensor_shape", v.shape)),
+                  v.dtype, tuple(v.shape), plain.contiguous().view(torch.uint8).numpy().tobytes())
+    return out
+
+
+def test_split_gguf_loads_like_the_whole_file(loader, dq, tmp_path):
+    """A model split by gguf-split loads through its first part, with the same state dict as the unsplit file."""
+    rng = np.random.default_rng(5)
+    arrays = {f"double_blocks.{i}.img_attn.proj.weight": rng.standard_normal((32, 64)).astype(np.float32) for i in range(4)}
+    arrays["img_in.weight"] = rng.standard_normal((8, 16)).astype(np.float32)
+    paths = {}
+    for name, split in (("whole", 0), ("split", 2)):
+        w = gguf.GGUFWriter(None, "flux", split_max_tensors=split)
+        for key, arr in arrays.items():
+            if key.endswith("proj.weight"):
+                w.add_tensor(key, gguf.quants.quantize(arr, Q.Q4_0), raw_dtype=Q.Q4_0)
+            else:
+                w.add_tensor(key, arr)
+        w.write_header_to_file(path=tmp_path / f"{name}.gguf")
+        w.write_kv_data_to_file()
+        w.write_tensors_to_file()
+        w.close()
+        paths[name] = sorted(str(p) for p in tmp_path.glob(f"{name}*.gguf"))
+    assert len(paths["split"]) == 3
+    whole, extra_w = loader.gguf_sd_loader(paths["whole"][0])
+    split, extra_s = loader.gguf_sd_loader(paths["split"][0])
+    assert list(split) == list(whole) and _sd_record(split, dq) == _sd_record(whole, dq)
+    assert extra_s["qtypes"] == extra_w["qtypes"] and extra_s["arch_str"] == extra_w["arch_str"] == "flux"
+    with pytest.raises(ValueError, match="part 2 of 3"):
+        loader.gguf_sd_loader(paths["split"][1])
+
+
+def test_metadata_helpers_accept_both_readers(loader, tmp_path):
+    """get_field / get_list_field / get_orig_shape / get_gguf_metadata give the same values from this pack's
+    reader and from a gguf-py GGUFReader (ComfyUI-Trellis2-GGUF passes its own to get_orig_shape)."""
+    w = gguf.GGUFWriter(str(tmp_path / "meta.gguf"), "wan")
+    w.add_string("tokenizer.ggml.model", "t5")
+    w.add_array("tokenizer.ggml.tokens", ["<pad>", "▁a", "b"])
+    w.add_array("tokenizer.ggml.scores", [0.0, -1.25, 0.1])
+    w.add_array("tokenizer.ggml.token_type", [3, 1, 1])
+    w.add_bool("tokenizer.ggml.add_space_prefix", True)
+    w.add_uint32("tokenizer.ggml.eos_token_id", 1)
+    w.add_float32("some.float", 0.1)
+    w.add_array("comfy.gguf.orig_shape.x.weight", [2, 1, 4, 4])
+    w.add_tensor("x.weight", np.ones((2, 16), dtype=np.float32))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+    path = str(tmp_path / "meta.gguf")
+    ours, theirs = loader.open_gguf(path), gguf.GGUFReader(path)
+    for name, typ in (("tokenizer.ggml.model", str), ("tokenizer.ggml.eos_token_id", int), ("some.float", float),
+                      ("tokenizer.ggml.add_space_prefix", bool), ("missing", int), ("tokenizer.ggml.token_type", int)):
+        a, b = loader.get_field(ours, name, typ), loader.get_field(theirs, name, typ)
+        assert a == b and type(a) is type(b), name
+    for name, typ in (("tokenizer.ggml.tokens", str), ("tokenizer.ggml.scores", float), ("tokenizer.ggml.token_type", int)):
+        assert loader.get_list_field(ours, name, typ) == loader.get_list_field(theirs, name, typ), name
+    assert loader.get_orig_shape(ours, "x.weight") == loader.get_orig_shape(theirs, "x.weight") == torch.Size((2, 1, 4, 4))
+    assert loader.get_gguf_metadata(ours) == loader.get_gguf_metadata(theirs)
+    with pytest.raises(TypeError, match="expected string"):
+        loader.get_field(ours, "tokenizer.ggml.tokens", str)
+    assert loader.open_gguf(ours) is ours
+
+
+def test_text_encoder_file_is_opened_once(loader, tmp_path, monkeypatch):
+    """State dict, Gemma tokenizer rebuild and metadata come from one open of the file (0.1.3 opened it twice)."""
+    rng = np.random.default_rng(6)
+    w = gguf.GGUFWriter(str(tmp_path / "gemma3.gguf"), "gemma3")
+    n = 64 * 1024 + 8  # a vocab this large gets its tokenizer rebuilt
+    w.add_array("tokenizer.ggml.tokens", [f"t{i}" for i in range(n)])
+    w.add_array("tokenizer.ggml.scores", [0.0] * n)
+    w.add_array("tokenizer.ggml.token_type", [1] * n)
+    w.add_tensor("token_embd.weight", rng.standard_normal((n, 32)).astype(np.float16))
+    w.add_tensor("blk.0.attn_q.weight", rng.standard_normal((32, 32)).astype(np.float32))
+    w.write_header_to_file()
+    w.write_kv_data_to_file()
+    w.write_tensors_to_file()
+    w.close()
+    reader_cls = loader.GGUFFile
+    opened = []
+
+    class Counting(reader_cls):
+        def __init__(self, path, _part=None):
+            opened.append(os.path.basename(path))
+            super().__init__(path, _part)
+    monkeypatch.setattr(loader, "GGUFFile", Counting)
+    sd = loader.gguf_clip_loader(str(tmp_path / "gemma3.gguf"))
+    assert opened == ["gemma3.gguf"]
+    assert "spiece_model" in sd and sd["spiece_model"].dtype == torch.uint8 and sd["spiece_model"].numel() > n
+
+
+def test_byte_tensor_is_bytetensor_of_list(loader):
+    rng = np.random.default_rng(7)
+    for data in (b"", b"\x00", bytes(range(256)), rng.integers(0, 256, 100_003, dtype=np.uint8).tobytes()):
+        a, b = loader._byte_tensor(data), torch.ByteTensor(list(data))
+        assert type(a) is type(b) and a.dtype == b.dtype == torch.uint8 and a.shape == b.shape and torch.equal(a, b)
+        assert a.is_contiguous() and a.storage_offset() == 0

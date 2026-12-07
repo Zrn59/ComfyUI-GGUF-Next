@@ -46,6 +46,21 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - The dynamic VRAM path gives bit-identical images whenever it makes the classic path's batching decision. Under VRAM pressure it can batch cond and uncond where the classic path does not, and then the whole image changes (Anima 1536² cfg 4). Making it the default needs that decision to match.
 - Spikes for later milestones: inductor's `emulate_precision_casts` compiles every type's dequantization exactly (100 of 100 cases, 5.8× faster than eager in the median), and one fused kernel applies a LoRA bit-identically to ComfyUI's math, 1.9× faster.
 
+### M4: GGUF reader
+- GGUF files are read by the pack's own reader (`gguf_next/format/reader.py`) instead of gguf-py's `GGUFReader`. The tensors are the same views of one read-only memory map, so every state dict is byte for byte 0.1.3's: checked on the 29 synthetic files of the comparator and on all 11 local model files (70.9 GB, 10,246 tensors, Gemma 4's tokenizer rebuilt from its file included). Metadata arrays are decoded only when they are needed. Opening a llama.cpp text encoder, whose tokenizer arrays hold 150k–260k strings, takes 40–110 ms instead of 7–18 s.
+- Text encoders are opened once: 0.1.3 read the file a second time to rebuild a Gemma, T5 or Mistral tokenizer. Tokenizer blobs are built without a Python int per byte.
+- Loading a text encoder into a state dict (`bench/run.py --suite load`, cold file, median of 3 rounds):
+  - Gemma 4 E2B: 41.4 s → 2.0 s;
+  - Qwen3.5-9B: 15.1 s → 3.4 s;
+  - Qwen3-VL-8B, Qwen2.5-VL-7B and Qwen3-VL-32B with their mmproj: 8.6–8.7 s → 1.1–1.4 s.
+
+  The process holds 0.05–0.48 GiB less RAM afterwards. The Gemma 4 12B of LTX-2.5 (ComfyUI layout) loads in 4.2–4.5 s either way, since its time goes into dequantizing its 2 GB token embedding.
+- In ComfyUI, loading and encoding the first prompt takes 13.4 → 6.2 s with Qwen3-VL-8B, 20.9 → 13.2 s with Qwen3-VL-32B and 21.0 → 9.5 s with Qwen3.5-9B (`te` suite, 3 rounds). The conditionings are bit for bit 0.1.3's in all 6 runs.
+- Split models (`name-00001-of-00003.gguf`, from llama.cpp's `gguf-split`) load through their first part. Picking another part gives an error that names the first.
+- ggml's type table and the IQ quants' lookup tables are part of the pack (`gguf_next/format/qtypes.py`, `iq_tables.py`, checked against gguf-py in the tests). Files with types the installed gguf-py doesn't know load: MXFP4, NVFP4 and Q1_0 with gguf-py 0.13. The pack also loads and dequantizes without gguf-py installed. A type is still handed out as gguf-py's own enum member when gguf-py knows it, as before.
+- Every count, length and offset in a header is checked against the file size, and the work a header can ask for is capped. Damaged, truncated, big-endian (whose tensors 0.1.3 read wrong) and version 1 files get an error that says what is wrong. In the tests, 3,000 randomly damaged headers each either read or raise that error.
+- Tensors with more than 4 dimensions load (gguf-py master refuses them).
+
 ## Next 0.1.3
 
 ### Loaders

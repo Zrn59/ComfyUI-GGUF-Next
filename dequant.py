@@ -4,20 +4,27 @@
 import logging
 import threading
 
-import gguf
 import torch
 from tqdm import tqdm
 
-Q = gguf.GGMLQuantizationType
+from .gguf_next.format import iq_tables, qtypes
+
+try:
+    import gguf # only for the numpy fallback of a type without a kernel
+except Exception:
+    gguf = None
+
+Q = gguf.GGMLQuantizationType if gguf is not None else qtypes.GGMLQuantizationType
 
 def _qt(name):
-    """Resolve a quant type that may not exist in older gguf-py releases."""
-    return getattr(Q, name, None)
+    """The type member for a name (the installed gguf-py's when it knows the type, else the vendored one),
+    None for a type neither knows."""
+    return qtypes.member(name)
 
 # Types that map 1:1 onto a torch dtype (no dequant step needed)
 TORCH_NATIVE_DTYPES = {
-    Q.F32: torch.float32,
-    Q.F16: torch.float16,
+    _qt("F32"): torch.float32,
+    _qt("F16"): torch.float16,
 }
 for _name, _dtype in (("F64", torch.float64), ("I8", torch.int8), ("I16", torch.int16),
                       ("I32", torch.int32), ("I64", torch.int64)):
@@ -167,6 +174,8 @@ def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
     else:
         # this is incredibly slow
         tqdm.write(f"Falling back to numpy dequant for qtype: {getattr(qtype, 'name', repr(qtype))}")
+        if gguf is None:
+            raise NotImplementedError(f"No kernel for {getattr(qtype, 'name', repr(qtype))} and gguf-py isn't installed")
         new = gguf.quants.dequantize(tensor.cpu().numpy(), qtype)
         return torch.from_numpy(new).to(tensor.device, dtype=dtype).reshape(oshape)
 
@@ -174,7 +183,7 @@ def dequantize(data, qtype, oshape, dtype=None):
     """
     Dequantize tensor back to usable shape/dtype
     """
-    block_size, type_size = gguf.GGML_QUANT_SIZES[qtype]
+    block_size, type_size = qtypes.GGML_QUANT_SIZES[qtype]
 
     if type(data) is not torch.Tensor:
         # the kernels get a plain tensor: under torch.compile a GGMLTensor's view(dtype) fails (BF16)
@@ -518,14 +527,11 @@ def _kvalues_fp4(device):
     return _const("kvalues_fp4", device, lambda: KVALUES_FP4)
 
 def _ksigns(device):
-    return _const("ksigns", device, lambda: torch.tensor(list(gguf.quants.IQ2_XXS.ksigns), dtype=torch.int32))
+    return _const("ksigns", device, lambda: torch.tensor(list(iq_tables.KSIGNS), dtype=torch.int32))
 
 def _grid(cls_name, device):
     def build():
-        cls = getattr(gguf.quants, cls_name)
-        cls.init_grid()
-        grid = torch.from_numpy(cls.grid.copy()).reshape(cls.grid_shape)
-        return grid.to(torch.float32)
+        return torch.from_numpy(iq_tables.grid(cls_name).copy()).to(torch.float32)
     return _const(("grid", cls_name), device, build)
 
 def _grid_lookup(cls_name, idx, dtype):
@@ -790,10 +796,11 @@ _dequant_table = {
 if hasattr(torch, "float8_e4m3fn"):
     _dequant_table["F8_E4M3"] = dequantize_blocks_F8_E4M3
 
-# only register types known to the installed gguf-py (sizes come from GGML_QUANT_SIZES)
+# every type with a kernel whose id and block size are known: the vendored table (gguf_next/format/qtypes.py)
+# plus what a newer installed gguf-py adds (Q2_0 and F8_E4M3 come only from gguf-py master)
 dequantize_functions = {
     _qt(name): fn for name, fn in _dequant_table.items()
-    if _qt(name) is not None and _qt(name) in gguf.GGML_QUANT_SIZES
+    if _qt(name) is not None and _qt(name) in qtypes.GGML_QUANT_SIZES
 }
 
 def supported_qtypes():

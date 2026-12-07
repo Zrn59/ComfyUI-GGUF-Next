@@ -30,7 +30,14 @@ GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1 COMFYUI_PATH=~/ComfyUI python -m pytes
 - `tests/test_facades.py`: the pack installed as a drop-in `ComfyUI-GGUF`, and the calls that ComfyUI-MultiGPU, ComfyUI-KJNodes, ComfyUI-Trellis2-GGUF, the image metadata extension and WanVideoWrapper make into its modules still work.
 - `tests/test_comfy_contract.py`: every ComfyUI function and method the pack calls or overrides, with the parameter positions it relies on. A known 0.1.3 bug is reported as an expected failure on ComfyUI versions where it bites: `GGUFModelPatcher.patch_weight_to_device` does not take `return_weight`, so saving a GGUF model fails.
 - `tests/test_compare.py`: the current code against 0.1.3, bit for bit, through `bench/compare.py` (next section): CPU, plus CUDA with `GGUF_TEST_DEVICE=cuda`. Skipped in a shallow clone.
-- `tests/test_loader.py`: synthetic GGUFs. llama.cpp → HF names for llama, mistral3, qwen2, qwen3 and gemma2. Q/K un-permute with the head counts from the metadata. Gemma norm fix. Files with ComfyUI names. Unknown archs. Tensor kinds. `mmproj` lookup. `convert.py` fingerprints don't shadow each other.
+- `tests/test_loader.py`: synthetic GGUFs. llama.cpp → HF names for llama, mistral3, qwen2, qwen3 and gemma2. Q/K un-permute with the head counts from the metadata. Gemma norm fix. Files with ComfyUI names. Unknown archs. Tensor kinds. `mmproj` lookup. `convert.py` fingerprints don't shadow each other. A split model loads like the unsplit file. The metadata helpers give the same values from this pack's reader and from gguf-py's. A text encoder is opened once.
+- `tests/test_format.py` (no ComfyUI needed): the GGUF reader (`gguf_next/format`).
+  - ggml's type table, the IQ grids and the sign table equal the installed gguf-py's.
+  - Every field and tensor equals what gguf-py's reader gives, on hand-built files (every value type, empty and nested arrays, 0-D and 5-D tensors, alignment 64) and on a file gguf-py writes.
+  - Split models.
+  - 21 kinds of damaged or unsupported file, each with its own error; headers that ask for millions of strings.
+  - 3,000 randomly damaged headers: each either reads or raises `GGUFError`, within a time and RAM limit.
+  - A dropped reader is freed at once, so a file's memory map lives exactly as long as its tensors.
 
 CI (`.github/workflows/tests.yml`) runs the kernels on Python 3.10 and 3.12 with `gguf` 0.13.0, the latest release and llama.cpp master, and the integration tests with `GGUF_TEST_COMPILE=1` against ComfyUI v0.3.68 and v0.46.4 (the two ends of the supported range) and master, plus a Windows job (CPU, ComfyUI v0.46.4). It also checks that `pip install -r requirements.txt` changes no installed package.
 
@@ -108,6 +115,7 @@ python bench/check_suites.py --comfy ~/ComfyUI
 | --- | --- |
 | `micro` | dequantization of every quantized type: 16M elements on CUDA (median of 20 calls, CUDA events), 8M on the CPU (minimum of 15 calls, one thread per physical core) |
 | `layer` | a GGUF Linear forward at Anima's shapes with 1024 and 4096 tokens, Q4_K / Q5_K / Q6_K / Q8_0, with and without a rank-32 LoRA |
+| `load` | GGUF file to state dict (`gguf_clip_loader`, `gguf_sd_loader`) for every local text encoder and two diffusion models, cold (evicted from the page cache) then warm, one process per side and round: time, the process's anonymous RAM at its peak and with the state dict loaded, disk reads |
 | `e2e-quick` | Anima Q4_K_M, 8 steps: 512² and 1024², with and without the turbo LoRA, cfg 4 at 1024² |
 | `e2e-qwen` | Qwen-Image 2.1 Q4_K_M at 1024², 8 steps, with and without the viggle LoRA r256 |
 | `te` | text encoders from GGUF, load + encode, then encode again: Gemma 4 12B, Qwen3-VL-8B, Qwen3-VL-32B, Qwen3.5-9B (Gemma 4 12B runs out of VRAM on a 4 GB GPU with 0.1.3) |
