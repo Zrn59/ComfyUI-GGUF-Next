@@ -1,6 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load,
-# read-ahead for memory-mapped models, large embedding tables not allocated before load
+# large embedding tables not allocated before load
 import torch
 import logging
 import threading
@@ -12,7 +12,6 @@ import comfy.model_management
 from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
 from .gguf_next.format import qtypes
 from .gguf_next.kernels import lora as lora_kernels
-from .gguf_next.kernels.dispatch import is_compiling
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -272,10 +271,6 @@ class GGMLLayer(torch.nn.Module):
 
     @torch_compiler_disable()
     def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None):
-        if not is_compiling():
-            ra = s.__dict__.get("_gguf_readahead")
-            if ra is not None: # a model kept memory-mapped: read its next layers ahead (gguf_next/classic/offload.py)
-                ra[0].touch(ra[1])
         if input is not None:
             if dtype is None:
                 dtype = getattr(input, "dtype", torch.float32)

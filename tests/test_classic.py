@@ -115,54 +115,6 @@ def test_restore_on_unload_repoints_to_the_file(ops, offload, tmp_path):
     assert lin.weight.data_ptr() == ptr
 
 
-def test_readahead_follows_the_call_order(ops, offload, monkeypatch, tmp_path):
-    submitted = []
-    monkeypatch.setattr(offload, "_submit", lambda addr, length: submitted.append((addr, length)))
-    layers = [ops.GGMLOps.Linear(256, 64) for _ in range(4)]
-    for i, lin in enumerate(layers):
-        lin.load_state_dict({"weight": _mapped(ops, offload, tmp_path, rand_q((64, 256), Q4_K, ops, seed=i), f"w{i}.bin")},
-                            strict=False)
-    anon = ops.GGMLOps.Linear(256, 64)  # in RAM, not in a file: nothing to read ahead
-    anon.load_state_dict({"weight": rand_q((64, 256), Q4_K, ops, seed=9)}, strict=False)
-    assert offload._cpu_ranges(anon) == [] and len(offload._cpu_ranges(layers[0])) == 1
-    ra = offload.Readahead(budget=10 << 20)
-    idx = [ra.add(m) for m in layers]
-    order = [idx[2], idx[0], idx[3], idx[1]]  # not the module order
-    for i in order:  # first pass: nothing known yet
-        ra.touch(i)
-    assert submitted == []
-    ra.touch(order[0])  # second pass: everything after it, in the learned order
-    starts = [a for a, _ in submitted]
-    expect = [layers[i].weight.data_ptr() - layers[i].weight.data_ptr() % offload._PAGE for i in order[1:]]
-    assert starts == expect
-    submitted.clear()
-    ra.touch(order[1])  # the rest is advised already; the window has room for the next step's first layer
-    first = layers[order[0]].weight.data_ptr()
-    assert [a for a, _ in submitted] == [first - first % offload._PAGE]
-
-
-def test_attach_readahead_only_when_enabled(ops, offload, monkeypatch):
-    monkeypatch.setattr(offload, "_madvise_fn", lambda: (lambda *a: 0))
-    net = _Net(ops)
-    assert offload.attach_readahead(net, ops.GGMLLayer, enabled=True) == 2
-    assert all("_gguf_readahead" in m.__dict__ for m in (net.lin1, net.lin2))
-    assert offload.attach_readahead(net, ops.GGMLLayer, enabled=False) == 0
-    assert not any("_gguf_readahead" in m.__dict__ for m in (net.lin1, net.lin2))
-
-
-def test_layer_call_touches_readahead(ops):
-    lin = ops.GGMLOps.Linear(256, 64)
-    lin.load_state_dict({"weight": rand_q((64, 256), Q4_K, ops)}, strict=False)
-    seen = []
-
-    class Probe:
-        def touch(self, i):
-            seen.append(i)
-    lin._gguf_readahead = (Probe(), 7)
-    lin.cast_bias_weight(torch.randn(2, 256))
-    assert seen == [7]
-
-
 # ------------------------------------------------------------------------------------------------- patcher API
 def test_patch_weight_to_device_takes_comfyuis_parameters(nodes):
     import comfy.model_patcher
@@ -291,13 +243,3 @@ def test_duplicate_install_check_needs_a_registration(nodes):
     assert not hit('original_loader = NODE_CLASS_MAPPINGS["UnetLoaderGGUF"]()')  # comfyui-multigpu
     assert not hit('"UnetLoaderGGUFMultiGPU": UnetLoaderGGUFMultiGPU,')
     assert not hit("class UnetLoaderGGUF:\n")
-
-
-
-def test_readahead_advises_in_pieces(offload):
-    """The kernel reads at most one read-ahead window per MADV_WILLNEED call (4 MiB on btrfs): one call over a whole
-    tensor brought only its first 4 MiB into the page cache, so every range goes in 2 MiB pieces."""
-    calls = []
-    offload._advise(lambda addr, length, advice: calls.append((addr, length, advice)), 4096, (5 << 20) + 100)
-    assert [(a - 4096, n) for a, n, _ in calls] == [(0, 2 << 20), (2 << 20, 2 << 20), (4 << 20, (1 << 20) + 100)]
-    assert {adv for _, _, adv in calls} == {offload._MADV_WILLNEED}

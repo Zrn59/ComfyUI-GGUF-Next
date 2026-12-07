@@ -77,7 +77,7 @@ update_folder_names_and_paths("clip_gguf", ["text_encoders", "clip"])
 class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     patch_on_device = False
     mmap_policy = "auto"
-    mmap_kept = False # this patcher's load kept the model memory-mapped: restore on unload, read-ahead
+    mmap_kept = False # this patcher's load kept the model memory-mapped: restore on unload
 
     def patch_weight_to_device(self, key, device_to=None, inplace_update=False, return_weight=False, force_cast=False):
         # return_weight / force_cast: ComfyUI's current signature. return_weight=True is how ComfyUI saves a model
@@ -201,7 +201,6 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
                     offload.release_to_ram(m, self.load_device, self.offload_device)
             self.mmap_released = True
             self.named_modules_to_munmap = {}
-        offload.attach_readahead(self.model, GGMLLayer, enabled=self.mmap_kept)
         offload.trim_heap() # weights that went to the GPU left their RAM copies in the heap
 
     def clone(self, *args, **kwargs):
