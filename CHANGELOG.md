@@ -73,6 +73,11 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
   The RAM held after the load is unchanged.
 - Loads from a file not yet in the page cache stay as fast: one parallel pass reads the raw table before the chunks. The chunks alone faulted the memory-mapped pages in short runs, and LTX-2.5's encoder took 4.2 s instead of 3.9 s. Afterwards the heap's free pages go back to the system (glibc). The Qwen-VL encoders still take 0.1–0.2 s longer (1.0–1.5 s), the cost of copying each chunk into the output.
 
+### M8: exact fused LoRA math
+- A LoRA on a GGUF model is applied on every step, after dequantization. ComfyUI ends each plain LoRA patch with three elementwise passes over the weight: an fp32 multiply, a rounding to the weight's dtype and an add. On CUDA with Triton they are now one kernel that rounds the same way, so weights and images stay bit for bit those of 0.1.3 and of ComfyUI's own math. A Linear layer with a rank-32 LoRA is 7–19% faster per forward (`bench/run.py --suite layer`, 5 rounds). Anima Q4_K_M with the turbo LoRA (`e2e-quick`, 3 rounds): 0.912 → 0.789 s/step at 512² (−13.5%) and 1.978 → 1.857 s/step at 1024² (−6.1%), with a 95 MiB lower VRAM peak. The first LoRA step of a session takes about 0.3 s longer: the kernel's check and Triton's start.
+- Before the kernel first runs on a GPU for a dtype, it is checked against ComfyUI's expression on special values (inf, NaN, signed zero, subnormals, extreme strengths). A mismatch or a failure turns it off for the session, with one warning. Other patch types (DoRA, LoHa, LoKr, OFT, offsets, `patch_dtype`), the CPU and machines without Triton use ComfyUI's math unchanged.
+- Under `torch.compile` (TorchCompileModel) the traced graphs stay 0.1.3's, so compiled output doesn't change either (until M6, see `PLAN.md`).
+
 ## Next 0.1.3
 
 ### Loaders

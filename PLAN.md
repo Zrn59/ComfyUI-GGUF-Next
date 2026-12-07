@@ -11,7 +11,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M3 Bench & profiling + spikes | **done** | see below |
 | M4 Format core | **done** | see below |
 | Embedding RAM fix (from M5) | **done** | see below |
-| M5–M13 | pending | order since D9: M8, M9, M5, M6, M7, M10–M13 |
+| M8 Kernel infra + exact LoRA | **done** | see below |
+| M5–M7, M9–M13 | pending | order since D9: M9, M5, M6, M7, M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -609,6 +610,63 @@ What could still be better:
 - The Qwen-VL tables (151k rows × 3.5–5k) load 0.1–0.2 s slower than in M4 (still 6–8× faster than 0.1.3): every
   chunk is copied into the output, 1.2–1.5 GB in all. M9 can let the kernels write into a given output.
 - The heap trim is glibc-only; on Windows and macOS the chunks' freed temporaries stay with the process allocator.
+
+### M8 — kernel infrastructure + exact LoRA (done 2026-12-07)
+
+What was built:
+- `gguf_next/kernels/dispatch.py`: the tracing rule and the self-check gate for every fast kernel to come.
+  - While torch.compile traces, the reference ops (D9): compiled graphs stay 0.1.3's until M6.
+  - Before a kernel first runs on a device for a dtype, a probe runs it next to the reference: ordinary values and
+    every special weight value (inf, NaN, signed zero, subnormals, extremes) against every special input, under
+    scales from 0 and −0 to an fp32 overflow and −inf, with a ragged last block. Any mismatch, or a kernel that
+    can't be built or launched, means the reference for that device and dtype for the session, with one warning.
+    A kernel that fails after passing turns off the same way, and that call uses the reference.
+  - Triton is imported only when a kernel is first built, so ComfyUI's start-up doesn't pay for it.
+- `gguf_next/kernels/lora_tail.py`: one Triton kernel for ComfyUI's LoRA tail,
+  `weight += ((strength * alpha) * lora_diff).type(weight.dtype)`. It keeps the fp32 product (the scalar rounded
+  to fp32), the rounding to the weight's dtype and the fp32 add rounded back, with FMA contraction off.
+- `gguf_next/kernels/lora.py`: `calculate_weight`, a drop-in for `comfy.lora.calculate_weight`.
+  - A patch takes the fused tail only when ComfyUI would end it in that exact expression: a `LoRAAdapter` (not a
+    subclass) without DoRA scale, mid weight or reshape; no offset, function or `strength_model`; numeric strength
+    and alpha; an fp32 intermediate; a contiguous fp16/bf16/fp32 CUDA weight; the gate open.
+  - The factors are cast and multiplied by the same ComfyUI and torch calls as in `LoRAAdapter`. Every other patch
+    goes to ComfyUI's function on its own, in order.
+  - Used by `ops.GGMLLayer.get_weight` (classic path) and `nodes.GGUFLoraPatch` (dynamic VRAM path), the two
+    places a GGUF weight gets its LoRA on every forward. ComfyUI v0.3.68 has the same `LoRAAdapter` math.
+- Tests:
+  - `tests/test_lora_kernels.py` (CUDA with Triton, 14 tests). The kernel against ComfyUI's expression; plain
+    LoRAs (alone and stacked; strengths 1, 0.7, −1, 2.5, 0; alpha none or numeric; bf16/fp16/fp32 factors on
+    fp16/bf16/fp32 weights) against `comfy.lora.calculate_weight`, counting that every one took the kernel.
+    Every case that must fall back: DoRA, a LoCon mid weight, offsets, `strength_model`, functions, diff and set
+    patches, a failing matmul, a bf16 intermediate, non-contiguous and CPU weights. The tracing rule, and a kernel
+    that fails after its probe.
+  - `bench/scenarios/compile_.py`: a model with a LoRA, eager (the fused tail on CUDA) and under torch.compile.
+- Not done, with the reasons:
+  - Custom-op registration: with D9, nothing new runs inside a compiled graph before M6, which registers the
+    kernels as custom ops when E4 starts.
+  - Pinned or resident LoRA factors. Per 1024² step with the turbo LoRA, the factors' copies cost 17 ms and their
+    fp32 conversion 54 ms. Resident fp32 factors would take 284 MiB of VRAM (viggle r256: 2.6 GiB), which moves
+    memory decisions on 4 GB (R2). Pinning saves at most the 17 ms. Both become opt-ins in M11.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 254 passed, 1 expected failure | 5 min 47 s |
+| `bench/compare.py` on CUDA: lora, compile (with the new LoRA case), layers | identical: 50, 18 and 124 tensors | 2 min |
+| `bench/e2e.py`: 13 jobs in 3 configurations (LoRA, dynamic VRAM + LoRA, partial load + LoRA, TorchCompileModel) | identical, outputs and decisions | 2 min (0.1.3 cached) |
+| torch.compile of the test model, eager warm-up first | the same graphs as 0.1.3: 3 graphs of 97, 4 and 40 nodes with a LoRA (84, 4 and 27 without), the same 9 graph breaks (`as_subclass` on `GGMLTensor`, already in 0.1.3) | — |
+| LoRA tail alone, 16.8M elements (Anima's 2048×8192), bf16 | 1.83 → 0.73 ms | — |
+| `layer` suite, 5 rounds against 0.1.3 | all 24 LoRA cases "better" (B/A 0.811–0.930: Q4_K 2048×8192 at 1024 tokens 6.98 → 5.92 ms, its LoRA overhead 2.42 → 1.36 ms); all 24 cases without a LoRA "same" (0.993–1.020) | 6 min |
+| `e2e-quick`, 3 rounds against 0.1.3 | every latent identical in 6 of 6 runs. Turbo LoRA, steady s/step: 0.912 → 0.789 at 512² (−13.5%), 1.978 → 1.857 at 1024² (−6.1%); torch VRAM peak 1559 → 1464 and 1668 → 1573 MiB; job wall time 7.54 → 6.53 s and 17.17 → 16.58 s. Jobs without a LoRA: "same". One "worse": the first step of a server's first LoRA job, 3.05 → 3.29 s (the probe and Triton's start, once per session) | 15 min |
+
+What could still be better:
+- The rest of the LoRA cost is unchanged: the fp32 matmul (50 ms per 1024² turbo-LoRA step), the factors'
+  conversion to fp32 (54 ms) and their copies to the GPU (17 ms, synchronous).
+- torch.compile breaks 9 times on a GGUF model (`as_subclass` on `GGMLTensor`), in 0.1.3 too. Removing the breaks
+  changes what inductor fuses, so it belongs to M6 with E4.
+- Without Triton (Windows without triton-windows, macOS, the CPU) everything stays ComfyUI's math.
+- The first LoRA forward per dtype in a session pays the probe and loading the kernel, 0.2–0.3 s (a slower first
+  step in `e2e-quick`); the first one on a machine also Triton's compile, about 0.7 s (then its disk cache).
 
 ## Context
 

@@ -20,6 +20,7 @@ from .loader import gguf_sd_loader, gguf_clip_loader
 from .dequant import is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
 from .memory import MMAP_POLICIES, annotate_file_path, dequant_reserve_bytes, release_mmap_policy, reserve_dequant_memory
 from . import dynamic
+from .gguf_next.kernels import lora as lora_kernels
 
 logging.info(f"ComfyUI-GGUF-Next: native dequant for {', '.join(supported_qtypes())}")
 
@@ -182,7 +183,7 @@ class GGUFLoraPatch:
         patches = getattr(p, "prepared_patches", None)
         if patches is None:
             patches = p.patches[p.key]
-        return comfy.lora.calculate_weight(patches, weight, p.key)
+        return lora_kernels.calculate_weight(patches, weight, p.key)
 
 class GGUFModelPatcherDynamic(comfy.model_patcher.ModelPatcherDynamic if hasattr(comfy.model_patcher, "ModelPatcherDynamic") else object):
     """ComfyUI's dynamic VRAM patcher for GGUF weights (dynamic_vram option). A LoRA can't be folded back

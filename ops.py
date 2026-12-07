@@ -10,6 +10,7 @@ import comfy.lora
 import comfy.model_management
 from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
 from .gguf_next.format import qtypes
+from .gguf_next.kernels import lora as lora_kernels
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -251,14 +252,14 @@ class GGMLLayer(torch.nn.Module):
         if isinstance(weight, GGMLTensor):
             weight = torch.Tensor(weight) # NOTE: as_subclass() breaks torch.compile here
 
-        # apply patches
+        # apply patches (comfy.lora.calculate_weight, a plain LoRA's tail fused into one exact kernel on CUDA)
         if len(patch_list) > 0:
             if self.patch_dtype is None:
-                weight = comfy.lora.calculate_weight(patch_list, weight, key)
+                weight = lora_kernels.calculate_weight(patch_list, weight, key)
             else:
                 # for testing, may degrade image quality
                 patch_dtype = dtype if self.patch_dtype == "target" else self.patch_dtype
-                weight = comfy.lora.calculate_weight(patch_list, weight, key, patch_dtype)
+                weight = lora_kernels.calculate_weight(patch_list, weight, key, patch_dtype)
         return weight
 
     @torch_compiler_disable()
