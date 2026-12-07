@@ -31,37 +31,42 @@ def is_compiling():
     return bool(_dynamo_is_compiling and _dynamo_is_compiling())
 
 
+def _describe(parts):
+    return ", ".join(getattr(p, "name", None) or str(p).replace("torch.", "") for p in parts)
+
+
 class Gate:
-    """Per (device, dtype): may the fast kernel `name` run? The first ask runs `probe(device, dtype)`, which returns
-    None when the kernel matches the reference bit for bit, else a short reason."""
+    """May the fast kernel `name` run for this key: a device, then whatever else selects a variant (dtype, quant
+    type, ...)? The first ask for a key runs probe(device, *rest), which returns None when the kernel matches the
+    reference bit for bit, else a short reason."""
 
     def __init__(self, name, probe):
         self.name, self._probe = name, probe
         self._state, self._lock = {}, threading.Lock()
 
-    def allowed(self, device, dtype):
-        key = (str(device), dtype)
+    def allowed(self, device, *rest):
+        key = (str(device), *rest)
         ok = self._state.get(key)
         if ok is None:
             with self._lock:
                 ok = self._state.get(key)
                 if ok is None:
                     try:
-                        reason = self._probe(torch.device(device), dtype)
+                        reason = self._probe(torch.device(device), *rest)
                     except Exception as e:  # the kernel can't be built or launched here
                         reason = f"{type(e).__name__}: {e}"
                     ok = reason is None
                     if not ok:
-                        logging.warning(f"ComfyUI-GGUF: the fast {self.name} kernel is off on {device} for {dtype} "
-                                        f"({reason[:300]}); using the reference ops, same results, slower")
+                        logging.warning(f"ComfyUI-GGUF: the fast {self.name} kernel is off on {device} for "
+                                        f"{_describe(rest)} ({reason[:300]}); using the reference ops, same results")
                     self._state[key] = ok
         return ok
 
-    def disable(self, device, dtype, reason):
+    def disable(self, device, *rest, reason=""):
         """A kernel that passed its probe failed later (a launch error): the reference from now on."""
-        key = (str(device), dtype)
+        key = (str(device), *rest)
         if self._state.get(key) is not False:
-            logging.warning(f"ComfyUI-GGUF: the fast {self.name} kernel failed on {device} for {dtype} "
+            logging.warning(f"ComfyUI-GGUF: the fast {self.name} kernel failed on {device} for {_describe(rest)} "
                             f"({str(reason)[:300]}); using the reference ops from now on")
         self._state[key] = False
 

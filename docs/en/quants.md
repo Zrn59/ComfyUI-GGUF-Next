@@ -15,9 +15,9 @@ Every kernel that gguf-py has a numpy reference for is checked bit for bit again
 | Ternary | TQ1_0, TQ2_0 |
 | Microscaling FP4 | MXFP4², NVFP4² |
 
-¹ needs gguf-py from llama.cpp master, not on PyPI yet. ² needs `gguf>=0.19`.
+¹ needs gguf-py from llama.cpp master, not on PyPI yet. ² 0.1.3 needed `gguf>=0.19`; 0.2 reads them with any gguf-py, since the type table is part of the pack.
 
-With an older `gguf` these types are just missing: such a file can't be read, everything else works. That is 35 types with master gguf-py and 33 with `gguf` 0.19.
+With an older gguf-py the types marked ¹ are missing: such a file can't be read, everything else works. That is 35 types with master gguf-py and 33 otherwise.
 
 Integer tensors (I8–I64) are never dequantized or cast to float. Quantized 1D tensors (norms, scalars from sd.cpp) are dequantized on load.
 
@@ -39,6 +39,31 @@ RTX 3050 Laptop, 4 GB, torch 2.11. One 3072×12288 weight (a Flux FFN layer) to 
 A full Anima 2B Q4_K_M step at a 64×64 latent (20 steps, averaged): 724 ms in upstream, 639 ms in Next. Peak VRAM for the whole run is 2.2 GiB in both, and the output is bit-identical.
 
 The step gain comes from removing synchronous host→device copies inside dequantization. In a whole model, attention takes most of the time, so `compile_dequant` matters mostly for IQ and K quants and for small latents.
+
+## Compiled kernels on NVIDIA GPUs (0.2)
+
+On CUDA (and ROCm) the dequantization kernels run compiled by inductor with `emulate_precision_casts`, which keeps every rounding of the regular kernels. The values are the same, bit for bit. Each weight takes one fused kernel instead of 5–20, and the cast to the compute dtype happens inside it.
+
+RTX 3050 Laptop, 16M elements in native precision cast to bf16 (the default path of a bf16 model), median of 3 runs against 0.1.3 (`bench/run.py --suite micro-cuda`):
+
+| Type | regular kernels | compiled |
+| --- | --- | --- |
+| Q4_K | 2.19 ms | 0.49 ms |
+| Q5_K | 3.15 ms | 0.58 ms |
+| Q6_K | 3.08 ms | 1.20 ms |
+| Q8_0 | 0.99 ms | 0.42 ms |
+| IQ4_XS | 3.39 ms | 0.59 ms |
+| IQ2_XS | 10.01 ms | 0.46 ms |
+| IQ1_S | 6.91 ms | 0.42 ms |
+| TQ1_0 | 4.63 ms | 0.81 ms |
+| MXFP4 | 3.52 ms | 0.43 ms |
+
+All 25 quantized types are 1.3–29× faster; BF16 stays as it was.
+
+- Before a type's compiled kernel first runs on a GPU, it is checked against the regular kernel on sane, random and special-value blocks. If anything differs, or the kernel can't be compiled (no working Triton), the regular kernel runs, with one warning.
+- The first steps of a session compile the kernels for the model's types, 0.4–3 s each. Later sessions start from inductor's disk cache. They compile in ComfyUI's own process: inductor's default pool of compile workers would hold several GB of RAM.
+- On the CPU the regular kernels stay: inductor's C++ code rounds half-precision intermediates differently.
+- With TorchCompileModel the whole model is compiled from the regular kernels, as before. `compile_dequant` keeps its old behaviour, below.
 
 ## compile_dequant
 

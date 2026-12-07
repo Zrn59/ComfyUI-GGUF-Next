@@ -79,7 +79,7 @@ if QuantizedTensor is not None:
                                              comfy_quant_group=params.quant_group)
                 out = dequantize_comfy_quant(view, dtype=None)
             else:
-                out = dequantize(qdata, qtype, params.orig_shape, dtype=None)
+                out = dequantize(qdata, qtype, params.orig_shape, dtype=None, out_dtype=params.orig_dtype)
             return out.to(params.orig_dtype)
 
         @classmethod

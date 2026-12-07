@@ -6,6 +6,7 @@ per-case medians and the B/A ratio with a bootstrap 95% CI over rounds (bench/st
 
 Suites (bench/suites.py):
   micro      dequantization of every quantized type, CUDA (16M elements) and CPU (8M)      (bench/micro.py)
+  micro-cuda the same on CUDA only, 3 rounds
   layer      GGML Linear forward at Anima's shapes, without and with a rank-32 LoRA         (bench/micro.py)
   load       GGUF file to state dict: every local text encoder, two diffusion models; cold, warm (bench/micro.py)
   e2e-quick  Anima Q4_K_M: 512² and 1024², with and without the turbo LoRA, cfg 4 at 1024²; 8 steps
@@ -105,7 +106,7 @@ def run_process_group(suite_name, suite, side, rnd, run_dir, comfy):
         log = os.path.join(run_dir, f"r{rnd}-{side['name']}-{dev}.log")
         with open(log, "w") as f:
             code = subprocess.run([sys.executable, os.path.join(HERE, "micro.py"), "--pack", side["path"], "--comfy", comfy, "--suite",
-                                   suite_name, "--device", dev, "--out", out, "--seed", str(rnd)], stdout=f, stderr=subprocess.STDOUT, check=False,
+                                   suite.get("runs", suite_name), "--device", dev, "--out", out, "--seed", str(rnd)], stdout=f, stderr=subprocess.STDOUT, check=False,
                                   env=common.compile_env(os.path.join(run_dir, "inductor-cache"))).returncode
         if code != 0:
             res[f"error/{dev}"] = {"error": f"exit {code}, see {log}"}

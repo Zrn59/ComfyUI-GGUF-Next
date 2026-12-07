@@ -152,6 +152,8 @@ def minimax_sample(width=608, height=352, frames=22, steps=8):
 SUITES = {
     # CPU timings drift more between rounds (M3 A/A: 6 of 78 CPU cases past 2%, none past 5%)
     "micro": {"kind": "process", "devices": ("cuda", "cpu"), "rounds": 5, "floor": {"cuda": 0.02, "cpu": 0.05}},
+    # the same cases on CUDA only (when only the GPU kernels changed, e.g. M9's compiled tier)
+    "micro-cuda": {"kind": "process", "runs": "micro", "devices": ("cuda",), "rounds": 3, "floor": {"cuda": 0.02, "cpu": 0.05}},
     "layer": {"kind": "process", "devices": ("cuda",), "rounds": 5, "floor": 0.02},
     # GGUF file -> state dict (M4): the CLIP loader on every local text-encoder family (llama.cpp layouts with their
     # tokenizer arrays, the ComfyUI-layout Gemma 4 12B, mmproj files), the UNet loader on two diffusion models;

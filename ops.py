@@ -391,7 +391,7 @@ class GGMLOps(comfy.ops.manual_cast):
             rows = rows.to(input.device)
             # same semantics as dequantize_tensor(): None keeps the kernel's native precision
             deq_dtype = dtype if self.dequant_dtype == "target" else self.dequant_dtype
-            out = dequantize(rows, w.tensor_type, (idx.shape[0], w.tensor_shape[1]), dtype=deq_dtype)
+            out = dequantize(rows, w.tensor_type, (idx.shape[0], w.tensor_shape[1]), dtype=deq_dtype, out_dtype=dtype)
             return out.to(dtype).reshape(*input.shape, w.tensor_shape[1])
 
         def forward_ggml_cast_weights(self, input, out_dtype=None):

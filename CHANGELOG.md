@@ -78,6 +78,12 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - Before the kernel first runs on a GPU for a dtype, it is checked against ComfyUI's expression on special values (inf, NaN, signed zero, subnormals, extreme strengths). A mismatch or a failure turns it off for the session, with one warning. Other patch types (DoRA, LoHa, LoKr, OFT, offsets, `patch_dtype`), the CPU and machines without Triton use ComfyUI's math unchanged.
 - Under `torch.compile` (TorchCompileModel) the traced graphs stay 0.1.3's, so compiled output doesn't change either (until M6, see `PLAN.md`).
 
+### M9: exact compiled dequantization
+- On NVIDIA GPUs (CUDA; ROCm untested), dequantization runs as one compiled kernel per weight instead of 5–20 eager ones. These are 0.1.3's own kernels compiled by inductor with `emulate_precision_casts`, which keeps every rounding, so images stay bit for bit those of 0.1.3. The cast to the model's dtype is part of the kernel. Per weight 1.3–29× faster: Q4_K 4.5×, Q5_K 5.4×, Q6_K 2.6×, IQ types 5–29× (`bench/run.py --suite micro-cuda`, 3 rounds). Anima Q4_K_M with M8 (`e2e-quick`, 3 rounds): 0.611 → 0.382 s/step at 512² (−37.5%) and 1.680 → 1.446 at 1024² (−14%); with the turbo LoRA 0.914 → 0.571 and 1.981 → 1.636. Every latent is identical to 0.1.3's.
+- Before a type's compiled kernel first runs on a GPU, it is checked against the regular kernel on sane, random and special-value blocks. A mismatch or a failed compile falls back to the regular kernel with one warning; three types failing turn compiling off for the session.
+- The first steps of a session compile and check the kernels of the model's types. For Anima Q4_K_M that's 5 s with an empty inductor cache (its first job: 10.8 s instead of 8.4) and about 2 s in later sessions, which start from inductor's disk cache. At 512² each step is then 0.23 s faster. The compiles run in ComfyUI's own process with inductor's autotuning off. Its default pool of compile workers held about 5.7 GB of RAM in 13 processes, and its autotuning picked kernels up to 4× slower in some processes.
+- Not used under TorchCompileModel (the model is compiled from the regular kernels, as before), with `compile_dequant` (unchanged) and on the CPU, where inductor's C++ code rounds half-precision math differently.
+
 ## Next 0.1.3
 
 ### Loaders

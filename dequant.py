@@ -9,6 +9,7 @@ import torch
 from tqdm import tqdm
 
 from .gguf_next.format import iq_tables, qtypes
+from .gguf_next.kernels import dequant_compat as exact_tier
 
 try:
     import gguf # only for the numpy fallback of a type without a kernel
@@ -171,7 +172,7 @@ def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
         return dequantize_comfy_quant(tensor, dtype)
     elif qtype in dequantize_functions:
         dequant_dtype = dtype if dequant_dtype == "target" else dequant_dtype
-        return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)
+        return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype, out_dtype=dtype).to(dtype)
     else:
         # this is incredibly slow
         tqdm.write(f"Falling back to numpy dequant for qtype: {getattr(qtype, 'name', repr(qtype))}")
@@ -230,9 +231,10 @@ def dequantize_table(tensor, dtype):
         _trim_heap()
     return out
 
-def dequantize(data, qtype, oshape, dtype=None):
+def dequantize(data, qtype, oshape, dtype=None, out_dtype=None):
     """
-    Dequantize tensor back to usable shape/dtype
+    Dequantize tensor back to usable shape/dtype. dtype: the kernel's compute dtype (None: its native precision).
+    out_dtype: then cast to it, as callers did with .to() after this function (on CUDA in the same kernel).
     """
     block_size, type_size = qtypes.GGML_QUANT_SIZES[qtype]
 
@@ -245,6 +247,17 @@ def dequantize(data, qtype, oshape, dtype=None):
 
     n_blocks = rows.numel() // type_size
     blocks = rows.reshape((n_blocks, type_size))
+
+    if not _COMPILE["enabled"]:
+        # CUDA: 0.1.3's kernel compiled exactly (gguf_next/kernels/dequant_compat.py), the cast fused into it;
+        # None while torch.compile traces, on the CPU, or where its check against the eager kernel failed
+        exact = exact_tier.block_fn(qtype, dequantize_functions[qtype], block_size, type_size, blocks.device, dtype, out_dtype)
+        if exact is not None:
+            exact_tier.mark_dynamic(blocks) # one graph for every tensor size
+            try:
+                return exact(blocks, block_size, type_size, dtype, out_dtype).reshape(oshape)
+            except Exception as e:
+                exact_tier.GATE.disable(blocks.device, qtype, dtype, out_dtype, reason=e)
 
     fn = _get_block_fn(qtype)
     if fn is not dequantize_functions[qtype] and (qtype, blocks.device) not in _compile_warm:
@@ -262,7 +275,8 @@ def dequantize(data, qtype, oshape, dtype=None):
         _compile_failed.add(qtype)
         logging.warning(f"ComfyUI-GGUF: torch.compile dequant failed for {qtype.name}, using eager ({e})")
         out = dequantize_functions[qtype](blocks, block_size, type_size, dtype)
-    return out.reshape(oshape)
+    out = out.reshape(oshape)
+    return out if out_dtype is None else out.to(out_dtype)
 
 # ---------------------------------------------------------------------------
 # Device constant cache. The original implementation created small index /

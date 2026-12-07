@@ -69,7 +69,7 @@ def _apply_plain(p, weight, key):
     try:
         lora_tail.tail_(weight, lora_diff, scale)
     except Exception as e:  # passed its probe but failed now: ComfyUI's expression, and the reference from now on
-        lora_tail.GATE.disable(weight.device, weight.dtype, e)
+        lora_tail.GATE.disable(weight.device, weight.dtype, reason=e)
         lora_tail.reference_tail_(weight, lora_diff, scale)
     return weight
 

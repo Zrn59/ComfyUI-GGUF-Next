@@ -12,7 +12,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M4 Format core | **done** | see below |
 | Embedding RAM fix (from M5) | **done** | see below |
 | M8 Kernel infra + exact LoRA | **done** | see below |
-| M5–M7, M9–M13 | pending | order since D9: M9, M5, M6, M7, M10–M13 |
+| M9 Dequant tiers (CUDA compat tier) | **done** | see below |
+| M5–M7, M10–M13 | pending | order since D9: M5, M6, M7, M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -667,6 +668,65 @@ What could still be better:
 - Without Triton (Windows without triton-windows, macOS, the CPU) everything stays ComfyUI's math.
 - The first LoRA forward per dtype in a session pays the probe and loading the kernel, 0.2–0.3 s (a slower first
   step in `e2e-quick`); the first one on a machine also Triton's compile, about 0.7 s (then its disk cache).
+
+### M9 — exact compiled dequantization (done 2026-12-07)
+
+What was built:
+- `gguf_next/kernels/dequant_compat.py`, the compat tier from S4: 0.1.3's eager block functions compiled by inductor
+  with `emulate_precision_casts`, one fused kernel per call, with the cast to the caller's dtype inside it.
+  - A (device, type, compute dtype, output dtype) runs compiled only after its probe matched the eager kernel bit
+    for bit: sane, random and special-value blocks at 64, 67 and 131 blocks. The probe's eager run also builds the
+    device's lookup tables outside of tracing. A failing compile turns its type off; three such types turn the tier off.
+  - CUDA only. On the CPU inductor's C++ backend isn't exact (Q4_K and Q5_K differ in every dtype, Q6_K in native
+    and bf16) and Q8_0 gets slower, so the CPU keeps the eager kernels.
+  - Not while torch.compile traces (D9), not with `compile_dequant` on (0.1.3's own compiled path, unchanged).
+  - Each combination is a clone of a template function: its own code object, so its own dynamo cache (one entry,
+    the block count dynamic). It calls a private copy of the block function and compiles with `fullgraph=True`.
+  - Inductor options: `compile_threads=1` (the default pool of compile workers held about 5.7 GB in 13 processes)
+    and `triton.autotune_pointwise=False`. Autotuning made fresh processes 2–4× apart: in the first `micro-cuda` run,
+    `bench/results/micro-cuda-quiet-20261207-121626-m9.json`, IQ1_M took 0.27–1.17 ms between rounds. The fixed
+    heuristic is as fast as its best pick and compiles faster.
+- `dequant.dequantize(..., out_dtype=None)`: the final cast, fused on CUDA. `dequantize_tensor`, the embedding row
+  gather and the dynamic VRAM layout pass their dtype. `dispatch.Gate` takes keys of any length.
+- Tests (`tests/test_dequant.py`, CUDA): every quantized type through the tier against eager with three dtype
+  combinations, bit for bit, with the gate open; the rules (tracing, `compile_dequant`, CPU, failing compiles); the
+  tier next to `compile_dequant` in one session.
+- `bench/run.py --suite micro-cuda`: the micro cases on CUDA only, 3 rounds.
+
+Found by the test suite and fixed. In a session that had used `compile_dequant`, the tier ran `compile_dequant`'s
+compiled code: Q4_1 was 1 ulp off in 129 of 2816 values, while its probe had passed earlier.
+- The first wrappers were made with `exec`, and dynamo routes a function without a source file through one shared
+  helper frame (`external_utils.wrap_inline`). All wrappers shared that frame's cache.
+- When it hit the recompile limit, dynamo ran the wrapper's frame eagerly. The block function then ran as a frame
+  of its own, where `compile_dequant`'s entry for the same code object matched.
+- The fix is the clone, the private copy and `fullgraph=True` above. The regression test fails on the old
+  construction and passes now.
+- The kernel scenario of `bench/compare.py` now really compiles all ~325 combinations, 221 s in the comparator's
+  empty cache; before the fix most combinations fell back to eager past the limit, which is why it took 6 s.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 257 passed, 1 expected failure | 11 min |
+| `bench/compare.py` on CUDA, every scenario | identical: kernels 975 tensors (every type × 13 dtype combinations × 3 block sets), layers 124, lora 50, compile 18, compile_kernels 147, interop 8, state dicts, nodes | 7 min |
+| `bench/e2e.py`, 13 jobs in 3 configurations | identical, outputs and decisions | 2 min |
+| `micro-cuda`, 3 rounds against 0.1.3 | 75 cases "better", 1.3–29×; 3 "same" (BF16, not in the tier). Native → bf16: Q4_K 2.19 → 0.49 ms, Q5_K 3.15 → 0.58, Q6_K 3.08 → 1.20, Q8_0 0.99 → 0.42 (16M elements) | 6 min |
+| `layer`, 5 rounds against 0.1.3 (with M8) | 41 "better", 7 "same" (medians 2–15% faster), none worse. Q4_K 2048×8192, 1024 tokens: 4.56 → 2.72 ms, with a LoRA 6.99 → 4.15 ms | 6 min |
+| `e2e-quick`, 3 rounds against 0.1.3 (with M8) | every latent identical in 6 of 6 runs. Steady s/step: 512² 0.611 → 0.382 (−37.5%), 1024² 1.680 → 1.446 (−14%), 1024² cfg 4 3.084 → 2.848 (−7.7%), turbo LoRA 0.914 → 0.571 (512²) and 1.981 → 1.636 (1024²); torch VRAM peak same or lower. "worse": each server's first job, first step 1.81 → 5.73 s, wall 8.42 → 10.76 s (compiles in an empty inductor cache; with a filled cache Anima's three types take 2.2–2.4 s) | 15 min |
+
+What could still be better:
+- The CPU: an exact faster path needs the kernels' half-precision math rewritten with explicit fp32 steps and
+  roundings that a compiler must keep, then checked against the eager kernels. Up to half of a CPU text-encoder
+  prompt (S1: Gemma 4 12B, 47–54 s of ~105 s) is dequantization.
+- Q6_K: inductor's kernel takes 1.2 ms on 16M elements, about 4× what the memory traffic needs; a hand-written
+  kernel for it, under the same gate.
+- Every session pays at its first steps: for Anima's three types 5.2 s with an empty inductor cache and 2.2–2.4 s
+  with a filled one (tracing, cache loads, probes); at 512² that is about 10 steps' savings. Persistent dynamo
+  artifacts, or compiling in the background while the first steps run eager, could take most of it away.
+- The full test suite takes 11 min instead of 6, since the comparator compiles every combination.
+- Exactness rests on inductor's `emulate_precision_casts`. The gate checks every combination at run time, and CI
+  runs against torch releases.
+- The precise tier for `compile_dequant` (E5) moves to M6 with D9.
 
 ## Context
 
