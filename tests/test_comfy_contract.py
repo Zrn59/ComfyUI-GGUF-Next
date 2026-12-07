@@ -17,6 +17,7 @@ import pytest
 #   keywords:   these parameter names are accepted (the pack passes them by keyword)
 #   exists:     the attribute exists
 REQUIRED = [
+    # the pack's wrapper passes calls on as made, but reads its own layers' calls by these positions
     ("comfy.ops", "cast_bias_weight", "positional", ["s", "input", "dtype", "device", "bias_dtype", "offloadable"]),
     ("comfy.ops", "manual_cast.Linear", "exists", None),
     ("comfy.ops", "manual_cast.Conv1d", "exists", None),
@@ -77,11 +78,11 @@ OPTIONAL = [
 ]
 
 # GGUFModelPatcher methods overriding ComfyUI's: they must accept every parameter ComfyUI may pass
-OVERRIDES = ["patch_weight_to_device", "unpatch_model", "pin_weight_to_device", "load", "clone"]
-KNOWN_BUGS = {
-    # found by this contract; fixed in M5. ComfyUI calls it with return_weight=True when saving a model.
-    "patch_weight_to_device": "v0.1.3 override lacks return_weight/force_cast: saving a GGUF model raises TypeError",
-}
+OVERRIDES = ["patch_weight_to_device", "unpatch_model", "partially_unload", "pin_weight_to_device", "load", "clone",
+             "model_state_dict", "get_key_patches", "model_state_dict_for_saving"]
+# overrides known to reject ComfyUI's parameters, as xfail (0.1.3's patch_weight_to_device lacked return_weight /
+# force_cast, which ComfyUI passes when saving a model: fixed in M5)
+KNOWN_BUGS = {}
 
 
 def _resolve(module, dotted):
@@ -101,6 +102,8 @@ def test_required_comfy_api(_comfy, module, attr, kind, expected):
         obj = _resolve(module, attr)
     except (ImportError, AttributeError) as e:
         pytest.fail(f"{module}.{attr} is gone: {e}")
+    if getattr(obj, "__name__", "") == "ggml_aware_cast_bias_weight":  # the pack's wrapper: check ComfyUI's own
+        obj = importlib.import_module("gguf_pack.ops")._COMFY_CAST_BIAS_WEIGHT
     if kind == "positional":
         names = [p.name for p in _params(obj)][:len(expected)]
         assert names == expected, f"{module}.{attr} parameters {names}, the pack passes {expected} positionally"
@@ -137,7 +140,10 @@ def _accepts_all(ours, base):
 def test_patcher_overrides_accept_comfy_arguments(_comfy, method):
     import comfy.model_patcher
     nodes = importlib.import_module("gguf_pack.nodes")
-    rejected = _accepts_all(getattr(nodes.GGUFModelPatcher, method), getattr(comfy.model_patcher.ModelPatcher, method))
+    base = getattr(comfy.model_patcher.ModelPatcher, method, None)
+    if base is None:
+        pytest.skip(f"ModelPatcher.{method} not in this ComfyUI")
+    rejected = _accepts_all(getattr(nodes.GGUFModelPatcher, method), base)
     if rejected and method in KNOWN_BUGS:  # only on ComfyUI versions whose method has the new parameters
         pytest.xfail(f"{KNOWN_BUGS[method]} (rejects {rejected})")
     assert not rejected, f"GGUFModelPatcher.{method} rejects ComfyUI's parameters {rejected}"

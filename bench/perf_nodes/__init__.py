@@ -4,6 +4,7 @@ Bench-only timing probe, mounted by bench/run.py next to the pack under test (ne
 $GGUF_BENCH_PERF set it appends JSON lines to that file:
 - prompt_start / prompt_end around every prompt's execution, with torch's peak allocated and reserved VRAM
   during the prompt (peak stats are reset at the start);
+- glibc heap statistics at the end of every prompt (in use, free inside the heaps, mmapped);
 - pbar when a ComfyUI progress bar is created (a sampler creates one right before it loads the model and
   starts, so the first step includes moving the weights to the GPU), step on every update.
 Every record has t (time.time(), aligned with bench/comfy_server.py's monitor) and pc (time.perf_counter()).
@@ -53,6 +54,24 @@ def _cuda_peaks():
         return {"peak_error": f"{type(e).__name__}: {e}"[:200]}
 
 
+def _mallinfo():
+    """glibc's heap at the end of a prompt, all arenas: in use, free inside the heaps (held by the process, not
+    returned to the system) and in mmapped chunks, MiB. Empty where there is no glibc mallinfo2 (2.33+)."""
+    try:
+        import ctypes
+
+        class MallInfo2(ctypes.Structure):
+            _fields_ = [(n, ctypes.c_size_t) for n in ("arena", "ordblks", "smblks", "hblks", "hblkhd", "usmblks",
+                                                       "fsmblks", "uordblks", "fordblks", "keepcost")]
+        libc = ctypes.CDLL("libc.so.6")
+        libc.mallinfo2.restype = MallInfo2
+        m = libc.mallinfo2()
+        return {"heap_used_mib": round(m.uordblks / 2**20, 1), "heap_free_mib": round(m.fordblks / 2**20, 1),
+                "heap_mmap_mib": round(m.hblkhd / 2**20, 1)}
+    except Exception:
+        return {}
+
+
 if _PATH:
     _execute = execution.PromptExecutor.execute
     _init = comfy.utils.ProgressBar.__init__
@@ -70,7 +89,8 @@ if _PATH:
         try:
             return _execute(self, prompt, prompt_id, *args, **kwargs)
         finally:
-            _write({"e": "prompt_end", "prompt": prompt_id, **(_cuda_peaks() if torch.cuda.is_available() else {})})
+            _write({"e": "prompt_end", "prompt": prompt_id, **(_cuda_peaks() if torch.cuda.is_available() else {}),
+                    **_mallinfo()})
             _state["prompt"] = None
 
     def init(self, total, *args, **kwargs):

@@ -12,7 +12,8 @@ and signed zeros included), the JSON results for equality. Baseline outputs are 
     python bench/compare.py --scenarios real_files --real ~/AI/ComfyUI/models/unet/anima-turbo-v1.1-Q4_K_M.gguf
     python bench/compare.py --scenarios real_files --real all             # every GGUF under <ComfyUI>/models
 
-Exit status 0 when every scenario is identical, 1 otherwise. Report: .cache/compare/report.json
+Exit status 0 when every scenario is identical (differences listed in INTENDED are reported, not failed), 1 otherwise.
+Report: .cache/compare/report.json
 """
 import argparse
 import glob
@@ -30,6 +31,50 @@ import common  # noqa: E402
 import corpus  # noqa: E402
 
 QUICK = ["kernels", "state_dicts", "layers", "lora", "compile", "compile_kernels", "interop", "nodes"]
+
+# Results that differ from 0.1.3 on purpose: scenario -> {tensor name or result path (prefix): why}. Only where 0.1.3
+# raised an error (no output to keep) or under a documented exception (PLAN.md §4.2). Such differences are listed
+# as intended and don't fail the comparison; any other difference still does.
+_SAVE = "M5: saving a GGUF model works (0.1.3: RuntimeError)"
+_MERGE = "M5: merging GGUF models works (0.1.3: RuntimeError)"
+_DEQ = "M5: get_key_patches hands out quantized weights dequantized (0.1.3: raw blocks as values)"
+INTENDED = {
+    "interop": {
+        "save/": _SAVE, "/facts/save": _SAVE,
+        "merge/": _MERGE, "/facts/merge_forward": _MERGE,
+        "/facts/merge_largest_flag": "M5: the VRAM estimate's temp.weight entry stays out of get_key_patches "
+                                     "(0.1.3: AttributeError)",
+        "/merge_largest_flag_values": _DEQ,
+        "/merge_plain_values/conv.weight": _DEQ, "/merge_plain_values/lin1.weight": _DEQ,
+        "/merge_plain_values/lin2.weight": _DEQ,
+    },
+}
+
+
+def _intended(scenario, name):
+    for prefix, why in INTENDED.get(scenario, {}).items():
+        if name == prefix or name.startswith(prefix if prefix.endswith("/") else prefix + "/"):
+            return why
+    return None
+
+
+def split_intended(scenario, result):
+    """Move the intended differences of a compare_outputs result to result["intended"]."""
+    intended = []
+    for k in list(result["tensor_diffs"]):
+        why = _intended(scenario, k)
+        if why:
+            intended.append(f"{k}: {result['tensor_diffs'].pop(k)} ({why})")
+    keep = []
+    for line in result["meta_diffs"]:
+        why = _intended(scenario, line.split(": ", 1)[0])
+        if why:
+            intended.append(f"{line[:160]} ({why})")
+        else:
+            keep.append(line)
+    result["meta_diffs"] = keep
+    result["intended"] = intended
+    return result
 ALL = QUICK + ["real_files"]
 
 
@@ -163,7 +208,7 @@ def main(argv=None):
         shutil.rmtree(cdir, ignore_errors=True)
         print(f"[{device}] candidate: {', '.join(scenarios)}", flush=True)
         run_worker(candidate, comfy, device, scenarios, corpus_dir, real, cdir, os.path.join(root, "logs", f"candidate-{device}"))
-        results = {s: compare_outputs(bdirs[s], cdir, s) for s in scenarios}
+        results = {s: split_intended(s, compare_outputs(bdirs[s], cdir, s)) for s in scenarios}
         if args.determinism:
             rdir = os.path.join(root, f"baseline-{args.baseline}-rerun", device)
             shutil.rmtree(rdir, ignore_errors=True)
@@ -179,6 +224,8 @@ def main(argv=None):
             same = not r["tensor_diffs"] and not r["meta_diffs"]
             failed |= not same
             status = "identical" if same else f"DIFFERENT ({len(r['tensor_diffs'])} tensors, {len(r['meta_diffs'])} results)"
+            if same and r["intended"]:
+                status += f" (+{len(r['intended'])} intended differences)"
             if det is not None:
                 status += "; baseline deterministic" if not nondet else "; BASELINE NOT DETERMINISTIC"
             print(f"  {device:4} {s:12} {r['tensors']:6} tensors  {status}  ({r['seconds'][0]}s / {r['seconds'][1]}s)")
@@ -186,6 +233,8 @@ def main(argv=None):
                 print(f"      {k}: {v}")
             for line in r["meta_diffs"][:8]:
                 print(f"      {line}")
+            for line in r["intended"][:12]:
+                print(f"      intended: {line}")
     common.dump_json(args.report, report)
     return 1 if failed else 0
 

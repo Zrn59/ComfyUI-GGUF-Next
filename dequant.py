@@ -2,7 +2,6 @@
 # Modified by ComfyUI-GGUF-Next: extended quant coverage, device constant cache, optional torch.compile.
 # Kernels are ports of the gguf-py / ggml reference code (MIT, see THIRD_PARTY_NOTICES.md)
 import logging
-import sys
 import threading
 
 import torch
@@ -10,6 +9,7 @@ from tqdm import tqdm
 
 from .gguf_next.format import iq_tables, qtypes
 from .gguf_next.kernels import dequant_compat as exact_tier
+from .gguf_next.classic.offload import trim_heap as _trim_heap # the chunks' temporaries are heap allocations
 
 try:
     import gguf # only for the numpy fallback of a type without a kernel
@@ -186,23 +186,6 @@ def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
 # 1G elements, peaked at 6.9 GB for a 2 GB result). Larger chunks are slower: their temporaries come from fresh
 # mappings every time instead of reused heap memory.
 TABLE_CHUNK = 16 * 1024 * 1024 # elements
-
-_malloc_trim = None
-
-def _trim_heap():
-    """Give free heap pages back to the OS (glibc only). The chunks' temporaries are heap allocations, and without
-    this the process keeps up to a few hundred MB of them after the load."""
-    global _malloc_trim
-    if _malloc_trim is None:
-        _malloc_trim = False
-        if sys.platform.startswith("linux"):
-            try:
-                import ctypes
-                _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
-            except (OSError, AttributeError):
-                pass
-    if _malloc_trim:
-        _malloc_trim(0)
 
 def dequantize_table(tensor, dtype):
     """dequantize_tensor(tensor, dtype) for a large 2-D table, a chunk of rows at a time into one output tensor.

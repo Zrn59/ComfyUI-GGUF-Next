@@ -12,6 +12,7 @@ from .ops import GGMLTensor
 from .dequant import is_quantized, dequantize_tensor, dequantize_table, TORCH_NATIVE_DTYPES, INTEGER_QTYPES, INT8_CONVROT, INT4_CONVROT, INT1_CONVROT
 from .gguf_next.format import qtypes
 from .gguf_next.format.reader import GGUFFile, GGUFValueType
+from .gguf_next.classic.offload import register_mapping
 
 _I8 = qtypes.member("I8")
 
@@ -208,6 +209,8 @@ def gguf_sd_loader(path, handle_prefix="model.diffusion_model.", is_text_model=F
     return _sd_loader(open_gguf(path), path, handle_prefix, is_text_model)
 
 def _sd_loader(reader, path, handle_prefix="model.diffusion_model.", is_text_model=False):
+    for part in reader.parts: # which tensors view the file (restore on unload, read-ahead)
+        register_mapping(part._mm)
 
     # filter and strip prefix
     has_prefix = False

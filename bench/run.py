@@ -9,6 +9,7 @@ Suites (bench/suites.py):
   micro-cuda the same on CUDA only, 3 rounds
   layer      GGML Linear forward at Anima's shapes, without and with a rank-32 LoRA         (bench/micro.py)
   load       GGUF file to state dict: every local text encoder, two diffusion models; cold, warm (bench/micro.py)
+  unload     a model kept memory-mapped, partly on the GPU: load, unload, reload, unload (bench/micro.py)
   e2e-quick  Anima Q4_K_M: 512² and 1024², with and without the turbo LoRA, cfg 4 at 1024²; 8 steps
   e2e-qwen   Qwen-Image 2.1 Q4_K_M at 1024², 8 steps, with and without the viggle LoRA r256
   te         text encoders from GGUF, load + encode: Gemma 4 12B, Qwen3-VL-8B, Qwen3-VL-32B, Qwen3.5-9B
@@ -182,8 +183,9 @@ def run_server_group(suite, side, rnd, run_dir, comfy, state, port, jobs_list=No
             if os.path.exists(prof):
                 with open(prof) as f:
                     j["profile"] = json.load(f)
+            failed = sum(e["event"] == "patch_failed" for e in events)
             print(f"    {job['id']:22} {j['status']:8} wall {j['wall_s']:7.2f}s steady {j['steady_s'] or 0:7.4f}s first {j['first_s'] or 0:6.3f}s "
-                  f"vram {j['gpu_peak_mib']} read {j['read_mib']} MiB", flush=True)
+                  f"vram {j['gpu_peak_mib']} read {j['read_mib']} MiB" + (f" PATCHES FAILED {failed}" if failed else ""), flush=True)
             if r["status"] in ("server_died", "timeout"):
                 break
     finally:

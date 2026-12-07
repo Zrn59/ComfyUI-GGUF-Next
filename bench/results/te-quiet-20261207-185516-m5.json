@@ -1,0 +1,4672 @@
+{
+ "comfyui": "/home/zrn59/AI/ComfyUI",
+ "finished": "2026-12-07 19:10:36",
+ "label": "m5",
+ "machine": {
+  "cpu_governor": "powersave",
+  "gpu": {
+   "clocks.max.sm": "2100",
+   "clocks.sm": "210",
+   "driver_version": "620.70.06",
+   "memory.used": "26",
+   "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+   "power.draw": "13.62",
+   "pstate": "P5",
+   "temperature.gpu": "66.28"
+  },
+  "gpu_apps": [
+   "2833, /usr/bin/kwin_wayland, 6 MiB"
+  ],
+  "kernel": "7.3.4+tux.1.1-txos-amd64",
+  "load_avg": [
+   1.86572265625,
+   1.6904296875,
+   1.8037109375
+  ],
+  "mem_available_gib": 11.14,
+  "mem_total_gib": 15.16,
+  "on_ac": true,
+  "power_profile": "",
+  "python": "3.12.8",
+  "swap_used_gib": 6.08,
+  "time": "2026-12-07 18:55:16",
+  "torch": "2.12.1+cu132"
+ },
+ "order": [
+  [
+   "A",
+   "B"
+  ],
+  [
+   "B",
+   "A"
+  ],
+  [
+   "A",
+   "B"
+  ]
+ ],
+ "outputs": {
+  "te_gemma4_12b#1": {
+   "identical": true,
+   "per_run": [
+    null,
+    true,
+    true,
+    null,
+    null,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 3
+  },
+  "te_gemma4_12b#2": {
+   "identical": true,
+   "per_run": [
+    null,
+    true,
+    true,
+    null,
+    null,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 3
+  },
+  "te_qwen35_9b#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "te_qwen35_9b#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "te_qwen3vl_32b#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "te_qwen3vl_32b#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "te_qwen3vl_8b#1": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  },
+  "te_qwen3vl_8b#2": {
+   "identical": true,
+   "per_run": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "runs": 6,
+   "with_outputs": 6
+  }
+ },
+ "pinned_env": {
+  "TORCHINDUCTOR_DETERMINISTIC": "1",
+  "TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO": "0"
+ },
+ "rounds": 3,
+ "run_dir": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5",
+ "runs": [
+  {
+   "cool": [
+    66.28,
+    59.78,
+    15.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen35_test/Qwen3.5-9B-Q4_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b#1": {
+      "anon_end_mib": 3095.53125,
+      "anon_peak_mib": 6766.6875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Allocation on device 0 would exceed allowed memory. (out of memory)\nCurrently allocated     : 2.84 GiB\nRequested               : 735.00 MiB\nDevice limit            : 3.70 GiB\nFree (according to CUDA): 60.56 MiB\nPyTorch limit (set by user-supplied memory fraction)\n                        : 17179869184.00 GiB\nThis error means you ran out of memory on your GPU.\n\nTIPS: If the workflow worked before you might have accidentally set the batch_size to a large number.",
+         "exception_type": "torch.OutOfMemoryError",
+         "node_id": "enc",
+         "node_type": "CLIPTextEncode",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/ops.py\", line 248, in get_weight\n    weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 166, in dequantize_tensor\n    return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 197, in dequantize\n    out = fn(blocks, block_size, type_size, dtype)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 409, in dequantize_blocks_Q5_K\n    q = (ql | (qh << 4))\n         ~~~^~~~~~~~~~~\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 41.2944,
+      "first_s": null,
+      "gpu_peak_mib": 3250.0,
+      "major_faults_sys": 777868,
+      "peak_alloc_mib": 2907.9,
+      "peak_reserved_mib": 3584.0,
+      "psi_some_us": 532132,
+      "read_mib": 9231.2,
+      "rss_anon_end_mib": 3095.53125,
+      "rss_anon_peak_mib": 6766.6875,
+      "rss_file_peak_mib": 6083.9140625,
+      "sm_clock_mean": 1754.1,
+      "status": "error",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 960,
+      "swap_out_pages": 8,
+      "sys_avail_min_mib": 4306.7890625,
+      "t0": 1796651741.3169887,
+      "t1": 1796651782.8243732,
+      "temp_max": 71.41,
+      "wall_s": 41.507
+     },
+     "te_gemma4_12b#2": {
+      "anon_end_mib": 3112.8984375,
+      "anon_peak_mib": 3755.28125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Allocation on device 0 would exceed allowed memory. (out of memory)\nCurrently allocated     : 2.84 GiB\nRequested               : 735.00 MiB\nDevice limit            : 3.70 GiB\nFree (according to CUDA): 60.56 MiB\nPyTorch limit (set by user-supplied memory fraction)\n                        : 17179869184.00 GiB\nThis error means you ran out of memory on your GPU.\n\nTIPS: If the workflow worked before you might have accidentally set the batch_size to a large number.",
+         "exception_type": "torch.OutOfMemoryError",
+         "node_id": "enc",
+         "node_type": "CLIPTextEncode",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/ops.py\", line 248, in get_weight\n    weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 166, in dequantize_tensor\n    return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 197, in dequantize\n    out = fn(blocks, block_size, type_size, dtype)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r0-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 409, in dequantize_blocks_Q5_K\n    q = (ql | (qh << 4))\n         ~~~^~~~~~~~~~~\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 12.6523,
+      "first_s": null,
+      "gpu_peak_mib": 2994.0,
+      "major_faults_sys": 15665,
+      "peak_alloc_mib": 2907.9,
+      "peak_reserved_mib": 3584.0,
+      "psi_some_us": 1453291,
+      "read_mib": 5296.2,
+      "rss_anon_end_mib": 2390.66796875,
+      "rss_anon_peak_mib": 3103.140625,
+      "rss_file_peak_mib": 7943.484375,
+      "sm_clock_mean": 1804.6,
+      "status": "error",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1588,
+      "swap_out_pages": 16834,
+      "sys_avail_min_mib": 7917.640625,
+      "t0": 1796651782.8256848,
+      "t1": 1796651795.7229023,
+      "temp_max": 74.56,
+      "wall_s": 12.897
+     },
+     "te_qwen35_9b#1": {
+      "anon_end_mib": 6604.15625,
+      "anon_peak_mib": 6604.16015625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MOSSImageTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 20.8637,
+      "first_s": null,
+      "gpu_peak_mib": 632.0,
+      "major_faults_sys": 26277,
+      "peak_alloc_mib": 341.4,
+      "peak_reserved_mib": 480.0,
+      "psi_some_us": 504548,
+      "read_mib": 5080.1,
+      "rss_anon_end_mib": 5873.796875,
+      "rss_anon_peak_mib": 5873.8515625,
+      "rss_file_peak_mib": 8069.57421875,
+      "sm_clock_mean": 1599.1,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2692,
+      "swap_out_pages": 4716,
+      "sys_avail_min_mib": 5656.58203125,
+      "t0": 1796651842.709926,
+      "t1": 1796651863.751844,
+      "temp_max": 76.06,
+      "wall_s": 21.042
+     },
+     "te_qwen35_9b#2": {
+      "anon_end_mib": 6604.16015625,
+      "anon_peak_mib": 6604.16015625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 2.8405,
+      "first_s": null,
+      "gpu_peak_mib": 632.0,
+      "major_faults_sys": 3778,
+      "peak_alloc_mib": 341.4,
+      "peak_reserved_mib": 480.0,
+      "psi_some_us": 180685,
+      "read_mib": 1595.1,
+      "rss_anon_end_mib": 5873.80078125,
+      "rss_anon_peak_mib": 5873.80078125,
+      "rss_file_peak_mib": 3272.94921875,
+      "sm_clock_mean": 1952.4,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1247,
+      "swap_out_pages": 816,
+      "sys_avail_min_mib": 5636.19140625,
+      "t0": 1796651863.7528894,
+      "t1": 1796651866.7679956,
+      "temp_max": 72.59,
+      "wall_s": 3.015
+     },
+     "te_qwen3vl_32b#1": {
+      "anon_end_mib": 2767.7421875,
+      "anon_peak_mib": 3713.84375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 20.1568,
+      "first_s": null,
+      "gpu_peak_mib": 1842.0,
+      "major_faults_sys": 46726,
+      "peak_alloc_mib": 1352.2,
+      "peak_reserved_mib": 1696.0,
+      "psi_some_us": 1083005,
+      "read_mib": 9386.7,
+      "rss_anon_end_mib": 2091.51953125,
+      "rss_anon_peak_mib": 3078.359375,
+      "rss_file_peak_mib": 4555.09375,
+      "sm_clock_mean": 1765.6,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 10417,
+      "swap_out_pages": 4062,
+      "sys_avail_min_mib": 8089.91796875,
+      "t0": 1796651812.2679336,
+      "t1": 1796651832.6359036,
+      "temp_max": 72.84,
+      "wall_s": 20.368
+     },
+     "te_qwen3vl_32b#2": {
+      "anon_end_mib": 2767.74609375,
+      "anon_peak_mib": 2767.74609375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 9.8957,
+      "first_s": null,
+      "gpu_peak_mib": 1874.0,
+      "major_faults_sys": 6567,
+      "peak_alloc_mib": 1352.2,
+      "peak_reserved_mib": 1728.0,
+      "psi_some_us": 785889,
+      "read_mib": 4965.5,
+      "rss_anon_end_mib": 1976.53125,
+      "rss_anon_peak_mib": 2091.63671875,
+      "rss_file_peak_mib": 8081.40234375,
+      "sm_clock_mean": 1923.4,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1074,
+      "swap_out_pages": 3108,
+      "sys_avail_min_mib": 9139.35546875,
+      "t0": 1796651832.636551,
+      "t1": 1796651842.709404,
+      "temp_max": 75.88,
+      "wall_s": 10.073
+     },
+     "te_qwen3vl_8b#1": {
+      "anon_end_mib": 2409.28125,
+      "anon_peak_mib": 3302.2421875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "QwenImage21TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 13.5235,
+      "first_s": null,
+      "gpu_peak_mib": 720.0,
+      "major_faults_sys": 17210,
+      "peak_alloc_mib": 528.1,
+      "peak_reserved_mib": 576.0,
+      "psi_some_us": 563234,
+      "read_mib": 4625.9,
+      "rss_anon_end_mib": 1773.77734375,
+      "rss_anon_peak_mib": 2657.01171875,
+      "rss_file_peak_mib": 7945.40625,
+      "sm_clock_mean": 1691.3,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1506,
+      "swap_out_pages": 7806,
+      "sys_avail_min_mib": 8438.4140625,
+      "t0": 1796651795.7239094,
+      "t1": 1796651809.503799,
+      "temp_max": 71.56,
+      "wall_s": 13.78
+     },
+     "te_qwen3vl_8b#2": {
+      "anon_end_mib": 2409.28125,
+      "anon_peak_mib": 2409.28125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 2.5168,
+      "first_s": null,
+      "gpu_peak_mib": 720.0,
+      "major_faults_sys": 1061,
+      "peak_alloc_mib": 528.1,
+      "peak_reserved_mib": 576.0,
+      "psi_some_us": 7750,
+      "read_mib": 124.3,
+      "rss_anon_end_mib": 1773.78125,
+      "rss_anon_peak_mib": 1773.78125,
+      "rss_file_peak_mib": 4561.34375,
+      "sm_clock_mean": 1930.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 250,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9573.625,
+      "t0": 1796651809.504295,
+      "t1": 1796651812.267502,
+      "temp_max": 74.25,
+      "wall_s": 2.763
+     }
+    },
+    "ready_s": 9.5,
+    "state": "quiet"
+   },
+   "mem_available_gib": 10.8,
+   "round": 0,
+   "side": "A",
+   "started": "2026-12-07 18:55:31"
+  },
+  {
+   "cool": [
+    68.91,
+    59.91,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen35_test/Qwen3.5-9B-Q4_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b#1": {
+      "anon_end_mib": 3416.45703125,
+      "anon_peak_mib": 3416.45703125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 53.6961,
+      "first_s": null,
+      "gpu_peak_mib": 2488.0,
+      "major_faults_sys": 981544,
+      "peak_alloc_mib": 2127.0,
+      "peak_reserved_mib": 2336.0,
+      "psi_some_us": 334223,
+      "read_mib": 9605.8,
+      "rss_anon_end_mib": 3416.45703125,
+      "rss_anon_peak_mib": 3416.45703125,
+      "rss_file_peak_mib": 7925.484375,
+      "sm_clock_mean": 1739.8,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 3933,
+      "swap_out_pages": 1318,
+      "sys_avail_min_mib": 8359.69140625,
+      "t0": 1796651899.1113102,
+      "t1": 1796651953.0523098,
+      "temp_max": 69.62,
+      "wall_s": 53.941
+     },
+     "te_gemma4_12b#2": {
+      "anon_end_mib": 3430.67578125,
+      "anon_peak_mib": 3935.734375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 10.8869,
+      "first_s": null,
+      "gpu_peak_mib": 2488.0,
+      "major_faults_sys": 94931,
+      "peak_alloc_mib": 2127.0,
+      "peak_reserved_mib": 2336.0,
+      "psi_some_us": 1458088,
+      "read_mib": 3188.2,
+      "rss_anon_end_mib": 2554.41796875,
+      "rss_anon_peak_mib": 3420.94140625,
+      "rss_file_peak_mib": 9083.6796875,
+      "sm_clock_mean": 1774.8,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 8729,
+      "swap_out_pages": 80760,
+      "sys_avail_min_mib": 8332.0703125,
+      "t0": 1796651953.0529344,
+      "t1": 1796651964.4766164,
+      "temp_max": 74.28,
+      "wall_s": 11.424
+     },
+     "te_qwen35_9b#1": {
+      "anon_end_mib": 6893.77734375,
+      "anon_peak_mib": 6893.77734375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MOSSImageTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 13.0237,
+      "first_s": null,
+      "gpu_peak_mib": 446.0,
+      "major_faults_sys": 556020,
+      "peak_alloc_mib": 245.7,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 2615571,
+      "read_mib": 5163.4,
+      "rss_anon_end_mib": 5867.62109375,
+      "rss_anon_peak_mib": 5867.62109375,
+      "rss_file_peak_mib": 9075.484375,
+      "sm_clock_mean": 1673.5,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 13796,
+      "swap_out_pages": 309635,
+      "sys_avail_min_mib": 5337.1328125,
+      "t0": 1796651994.2478237,
+      "t1": 1796652008.1860983,
+      "temp_max": 72.03,
+      "wall_s": 13.938
+     },
+     "te_qwen35_9b#2": {
+      "anon_end_mib": 6893.70703125,
+      "anon_peak_mib": 6893.78125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 1.6937,
+      "first_s": null,
+      "gpu_peak_mib": 446.0,
+      "major_faults_sys": 5667,
+      "peak_alloc_mib": 245.7,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 852,
+      "read_mib": 409.3,
+      "rss_anon_end_mib": 5870.75,
+      "rss_anon_peak_mib": 5870.8046875,
+      "rss_file_peak_mib": 4110.2890625,
+      "sm_clock_mean": 1965.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 3651,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 6110.59765625,
+      "t0": 1796652008.1935685,
+      "t1": 1796652009.956885,
+      "temp_max": 70.44,
+      "wall_s": 1.763
+     },
+     "te_qwen3vl_32b#1": {
+      "anon_end_mib": 3047.00390625,
+      "anon_peak_mib": 3047.00390625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 14.7655,
+      "first_s": null,
+      "gpu_peak_mib": 792.0,
+      "major_faults_sys": 23071,
+      "peak_alloc_mib": 590.5,
+      "peak_reserved_mib": 640.0,
+      "psi_some_us": 1096264,
+      "read_mib": 9365.7,
+      "rss_anon_end_mib": 2319.51953125,
+      "rss_anon_peak_mib": 2319.51953125,
+      "rss_file_peak_mib": 9118.1953125,
+      "sm_clock_mean": 1818.6,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 4103,
+      "swap_out_pages": 21505,
+      "sys_avail_min_mib": 9216.07421875,
+      "t0": 1796651973.3996134,
+      "t1": 1796651988.455664,
+      "temp_max": 72.38,
+      "wall_s": 15.056
+     },
+     "te_qwen3vl_32b#2": {
+      "anon_end_mib": 3044.24609375,
+      "anon_peak_mib": 3044.24609375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 5.6479,
+      "first_s": null,
+      "gpu_peak_mib": 792.0,
+      "major_faults_sys": 3554,
+      "peak_alloc_mib": 590.5,
+      "peak_reserved_mib": 640.0,
+      "psi_some_us": 410221,
+      "read_mib": 5940.3,
+      "rss_anon_end_mib": 2301.0390625,
+      "rss_anon_peak_mib": 2316.75390625,
+      "rss_file_peak_mib": 8515.08984375,
+      "sm_clock_mean": 1963.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 699,
+      "swap_out_pages": 29039,
+      "sys_avail_min_mib": 9354.3046875,
+      "t0": 1796651988.466697,
+      "t1": 1796651994.2461343,
+      "temp_max": 72.34,
+      "wall_s": 5.779
+     },
+     "te_qwen3vl_8b#1": {
+      "anon_end_mib": 2708.1484375,
+      "anon_peak_mib": 3430.67578125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "QwenImage21TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 7.1175,
+      "first_s": null,
+      "gpu_peak_mib": 438.0,
+      "major_faults_sys": 43603,
+      "peak_alloc_mib": 246.8,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 458135,
+      "read_mib": 4543.8,
+      "rss_anon_end_mib": 1979.4921875,
+      "rss_anon_peak_mib": 2621.81640625,
+      "rss_file_peak_mib": 9095.078125,
+      "sm_clock_mean": 1864.4,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 19945,
+      "swap_out_pages": 2453,
+      "sys_avail_min_mib": 8978.10546875,
+      "t0": 1796651964.4779031,
+      "t1": 1796651971.636811,
+      "temp_max": 71.38,
+      "wall_s": 7.159
+     },
+     "te_qwen3vl_8b#2": {
+      "anon_end_mib": 2702.125,
+      "anon_peak_mib": 2702.125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 1.6875,
+      "first_s": null,
+      "gpu_peak_mib": 438.0,
+      "major_faults_sys": 527,
+      "peak_alloc_mib": 246.8,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 6881,
+      "read_mib": 218.0,
+      "rss_anon_end_mib": 1973.53125,
+      "rss_anon_peak_mib": 1973.53125,
+      "rss_file_peak_mib": 8896.1484375,
+      "sm_clock_mean": 1959.6,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 13,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9700.6328125,
+      "t0": 1796651971.6373835,
+      "t1": 1796651973.3992543,
+      "temp_max": 73.03,
+      "wall_s": 1.762
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 11.49,
+   "round": 0,
+   "side": "B",
+   "started": "2026-12-07 18:58:07"
+  },
+  {
+   "cool": [
+    68.19,
+    60.0,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen35_test/Qwen3.5-9B-Q4_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b#1": {
+      "anon_end_mib": 3416.35546875,
+      "anon_peak_mib": 3773.58984375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 52.9545,
+      "first_s": null,
+      "gpu_peak_mib": 2488.0,
+      "major_faults_sys": 966272,
+      "peak_alloc_mib": 2127.0,
+      "peak_reserved_mib": 2336.0,
+      "psi_some_us": 393312,
+      "read_mib": 9616.9,
+      "rss_anon_end_mib": 3416.35546875,
+      "rss_anon_peak_mib": 3773.58984375,
+      "rss_file_peak_mib": 7570.671875,
+      "sm_clock_mean": 1742.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 15947,
+      "swap_out_pages": 4989,
+      "sys_avail_min_mib": 8273.62109375,
+      "t0": 1796652042.3807616,
+      "t1": 1796652095.5782812,
+      "temp_max": 70.53,
+      "wall_s": 53.198
+     },
+     "te_gemma4_12b#2": {
+      "anon_end_mib": 3430.58203125,
+      "anon_peak_mib": 4132.55859375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 10.4827,
+      "first_s": null,
+      "gpu_peak_mib": 2488.0,
+      "major_faults_sys": 4099,
+      "peak_alloc_mib": 2127.0,
+      "peak_reserved_mib": 2336.0,
+      "psi_some_us": 250845,
+      "read_mib": 4503.5,
+      "rss_anon_end_mib": 3430.58203125,
+      "rss_anon_peak_mib": 4132.55859375,
+      "rss_file_peak_mib": 8605.35546875,
+      "sm_clock_mean": 1792.4,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2012,
+      "swap_out_pages": 4302,
+      "sys_avail_min_mib": 7935.26171875,
+      "t0": 1796652095.5888608,
+      "t1": 1796652106.3097086,
+      "temp_max": 73.78,
+      "wall_s": 10.721
+     },
+     "te_qwen35_9b#1": {
+      "anon_end_mib": 6895.7265625,
+      "anon_peak_mib": 6895.7265625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MOSSImageTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 9.4334,
+      "first_s": null,
+      "gpu_peak_mib": 446.0,
+      "major_faults_sys": 203653,
+      "peak_alloc_mib": 245.7,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 875071,
+      "read_mib": 5236.3,
+      "rss_anon_end_mib": 5949.21484375,
+      "rss_anon_peak_mib": 5949.21484375,
+      "rss_file_peak_mib": 7911.76171875,
+      "sm_clock_mean": 1732.5,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 100697,
+      "swap_out_pages": 5489,
+      "sys_avail_min_mib": 5454.890625,
+      "t0": 1796652137.4848728,
+      "t1": 1796652147.4823656,
+      "temp_max": 70.91,
+      "wall_s": 9.997
+     },
+     "te_qwen35_9b#2": {
+      "anon_end_mib": 6894.42578125,
+      "anon_peak_mib": 6894.42578125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 1.9461,
+      "first_s": null,
+      "gpu_peak_mib": 446.0,
+      "major_faults_sys": 3681,
+      "peak_alloc_mib": 245.7,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 54894,
+      "read_mib": 974.1,
+      "rss_anon_end_mib": 5947.9765625,
+      "rss_anon_peak_mib": 5947.9765625,
+      "rss_file_peak_mib": 3688.9609375,
+      "sm_clock_mean": 1965.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 780,
+      "swap_out_pages": 6215,
+      "sys_avail_min_mib": 5451.69921875,
+      "t0": 1796652147.4833248,
+      "t1": 1796652149.4958014,
+      "temp_max": 71.94,
+      "wall_s": 2.012
+     },
+     "te_qwen3vl_32b#1": {
+      "anon_end_mib": 3057.3671875,
+      "anon_peak_mib": 3057.37890625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 14.918,
+      "first_s": null,
+      "gpu_peak_mib": 792.0,
+      "major_faults_sys": 6901,
+      "peak_alloc_mib": 590.5,
+      "peak_reserved_mib": 640.0,
+      "psi_some_us": 796807,
+      "read_mib": 9525.3,
+      "rss_anon_end_mib": 3056.578125,
+      "rss_anon_peak_mib": 3057.29296875,
+      "rss_file_peak_mib": 6737.27734375,
+      "sm_clock_mean": 1812.4,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2769,
+      "swap_out_pages": 3755,
+      "sys_avail_min_mib": 8969.890625,
+      "t0": 1796652115.2090762,
+      "t1": 1796652130.4182665,
+      "temp_max": 71.84,
+      "wall_s": 15.209
+     },
+     "te_qwen3vl_32b#2": {
+      "anon_end_mib": 3054.109375,
+      "anon_peak_mib": 3054.109375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 6.7884,
+      "first_s": null,
+      "gpu_peak_mib": 792.0,
+      "major_faults_sys": 11662,
+      "peak_alloc_mib": 590.5,
+      "peak_reserved_mib": 640.0,
+      "psi_some_us": 1034237,
+      "read_mib": 8235.0,
+      "rss_anon_end_mib": 2510.984375,
+      "rss_anon_peak_mib": 3051.80859375,
+      "rss_file_peak_mib": 7329.9765625,
+      "sm_clock_mean": 1962.3,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2854,
+      "swap_out_pages": 9470,
+      "sys_avail_min_mib": 9119.26953125,
+      "t0": 1796652130.4191194,
+      "t1": 1796652137.4837427,
+      "temp_max": 72.16,
+      "wall_s": 7.065
+     },
+     "te_qwen3vl_8b#1": {
+      "anon_end_mib": 2708.05078125,
+      "anon_peak_mib": 2711.16796875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "QwenImage21TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 6.8675,
+      "first_s": null,
+      "gpu_peak_mib": 438.0,
+      "major_faults_sys": 5646,
+      "peak_alloc_mib": 246.8,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 375595,
+      "read_mib": 4445.3,
+      "rss_anon_end_mib": 2708.05078125,
+      "rss_anon_peak_mib": 2711.16796875,
+      "rss_file_peak_mib": 7595.40625,
+      "sm_clock_mean": 1863.9,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 4657,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9308.50390625,
+      "t0": 1796652106.3105254,
+      "t1": 1796652113.1962724,
+      "temp_max": 71.62,
+      "wall_s": 6.886
+     },
+     "te_qwen3vl_8b#2": {
+      "anon_end_mib": 2703.55859375,
+      "anon_peak_mib": 2703.55859375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 1.7675,
+      "first_s": null,
+      "gpu_peak_mib": 438.0,
+      "major_faults_sys": 366,
+      "peak_alloc_mib": 246.8,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 9464,
+      "read_mib": 460.5,
+      "rss_anon_end_mib": 2703.55859375,
+      "rss_anon_peak_mib": 2703.55859375,
+      "rss_file_peak_mib": 5780.75390625,
+      "sm_clock_mean": 1965.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 81,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9393.7265625,
+      "t0": 1796652113.196692,
+      "t1": 1796652115.2086687,
+      "temp_max": 73.47,
+      "wall_s": 2.012
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 11.9,
+   "round": 1,
+   "side": "B",
+   "started": "2026-12-07 19:00:30"
+  },
+  {
+   "cool": [
+    69.44,
+    59.44,
+    30.2
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen35_test/Qwen3.5-9B-Q4_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b#1": {
+      "anon_end_mib": 3095.40625,
+      "anon_peak_mib": 5928.6796875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Allocation on device 0 would exceed allowed memory. (out of memory)\nCurrently allocated     : 2.84 GiB\nRequested               : 735.00 MiB\nDevice limit            : 3.70 GiB\nFree (according to CUDA): 60.56 MiB\nPyTorch limit (set by user-supplied memory fraction)\n                        : 17179869184.00 GiB\nThis error means you ran out of memory on your GPU.\n\nTIPS: If the workflow worked before you might have accidentally set the batch_size to a large number.",
+         "exception_type": "torch.OutOfMemoryError",
+         "node_id": "enc",
+         "node_type": "CLIPTextEncode",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/ops.py\", line 248, in get_weight\n    weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 166, in dequantize_tensor\n    return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 197, in dequantize\n    out = fn(blocks, block_size, type_size, dtype)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 409, in dequantize_blocks_Q5_K\n    q = (ql | (qh << 4))\n         ~~~^~~~~~~~~~~\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 48.8419,
+      "first_s": null,
+      "gpu_peak_mib": 3250.0,
+      "major_faults_sys": 969562,
+      "peak_alloc_mib": 2907.9,
+      "peak_reserved_mib": 3584.0,
+      "psi_some_us": 439078,
+      "read_mib": 9080.7,
+      "rss_anon_end_mib": 3095.40625,
+      "rss_anon_peak_mib": 5928.6796875,
+      "rss_file_peak_mib": 7280.2578125,
+      "sm_clock_mean": 1770.4,
+      "status": "error",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2901,
+      "swap_out_pages": 23,
+      "sys_avail_min_mib": 5586.1640625,
+      "t0": 1796652192.0087717,
+      "t1": 1796652241.0333264,
+      "temp_max": 70.78,
+      "wall_s": 49.025
+     },
+     "te_gemma4_12b#2": {
+      "anon_end_mib": 3112.7734375,
+      "anon_peak_mib": 3801.26953125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Allocation on device 0 would exceed allowed memory. (out of memory)\nCurrently allocated     : 2.84 GiB\nRequested               : 735.00 MiB\nDevice limit            : 3.70 GiB\nFree (according to CUDA): 60.56 MiB\nPyTorch limit (set by user-supplied memory fraction)\n                        : 17179869184.00 GiB\nThis error means you ran out of memory on your GPU.\n\nTIPS: If the workflow worked before you might have accidentally set the batch_size to a large number.",
+         "exception_type": "torch.OutOfMemoryError",
+         "node_id": "enc",
+         "node_type": "CLIPTextEncode",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/ops.py\", line 248, in get_weight\n    weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 166, in dequantize_tensor\n    return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 197, in dequantize\n    out = fn(blocks, block_size, type_size, dtype)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r1-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 409, in dequantize_blocks_Q5_K\n    q = (ql | (qh << 4))\n         ~~~^~~~~~~~~~~\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 12.2671,
+      "first_s": null,
+      "gpu_peak_mib": 2706.0,
+      "major_faults_sys": 1447,
+      "peak_alloc_mib": 2907.9,
+      "peak_reserved_mib": 3584.0,
+      "psi_some_us": 328392,
+      "read_mib": 4405.3,
+      "rss_anon_end_mib": 3112.7734375,
+      "rss_anon_peak_mib": 3801.26953125,
+      "rss_file_peak_mib": 8415.2265625,
+      "sm_clock_mean": 1778.6,
+      "status": "error",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 267,
+      "swap_out_pages": 1702,
+      "sys_avail_min_mib": 8007.30859375,
+      "t0": 1796652241.034682,
+      "t1": 1796652253.5996063,
+      "temp_max": 73.97,
+      "wall_s": 12.565
+     },
+     "te_qwen35_9b#1": {
+      "anon_end_mib": 6600.40234375,
+      "anon_peak_mib": 6600.40234375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MOSSImageTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 20.3624,
+      "first_s": null,
+      "gpu_peak_mib": 632.0,
+      "major_faults_sys": 41303,
+      "peak_alloc_mib": 341.4,
+      "peak_reserved_mib": 480.0,
+      "psi_some_us": 472297,
+      "read_mib": 4981.8,
+      "rss_anon_end_mib": 5858.94140625,
+      "rss_anon_peak_mib": 5858.94140625,
+      "rss_file_peak_mib": 8312.19140625,
+      "sm_clock_mean": 1606.8,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 9095,
+      "swap_out_pages": 2183,
+      "sys_avail_min_mib": 5879.78125,
+      "t0": 1796652300.473446,
+      "t1": 1796652321.0806668,
+      "temp_max": 71.84,
+      "wall_s": 20.607
+     },
+     "te_qwen35_9b#2": {
+      "anon_end_mib": 6600.40234375,
+      "anon_peak_mib": 6600.40234375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 2.7532,
+      "first_s": null,
+      "gpu_peak_mib": 632.0,
+      "major_faults_sys": 573,
+      "peak_alloc_mib": 341.4,
+      "peak_reserved_mib": 480.0,
+      "psi_some_us": 47459,
+      "read_mib": 1211.8,
+      "rss_anon_end_mib": 5858.94921875,
+      "rss_anon_peak_mib": 5858.94921875,
+      "rss_file_peak_mib": 3763.7109375,
+      "sm_clock_mean": 1959.5,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 171,
+      "swap_out_pages": 127,
+      "sys_avail_min_mib": 5921.1484375,
+      "t0": 1796652321.0817723,
+      "t1": 1796652323.8533225,
+      "temp_max": 72.28,
+      "wall_s": 2.772
+     },
+     "te_qwen3vl_32b#1": {
+      "anon_end_mib": 2763.66796875,
+      "anon_peak_mib": 3937.91796875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 20.1829,
+      "first_s": null,
+      "gpu_peak_mib": 1842.0,
+      "major_faults_sys": 3467,
+      "peak_alloc_mib": 1352.2,
+      "peak_reserved_mib": 1696.0,
+      "psi_some_us": 1084011,
+      "read_mib": 9308.9,
+      "rss_anon_end_mib": 2389.44140625,
+      "rss_anon_peak_mib": 3937.91015625,
+      "rss_file_peak_mib": 4237.890625,
+      "sm_clock_mean": 1760.9,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1182,
+      "swap_out_pages": 2598,
+      "sys_avail_min_mib": 7909.12109375,
+      "t0": 1796652269.531369,
+      "t1": 1796652289.905478,
+      "temp_max": 73.66,
+      "wall_s": 20.374
+     },
+     "te_qwen3vl_32b#2": {
+      "anon_end_mib": 2762.671875,
+      "anon_peak_mib": 2762.671875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 10.2308,
+      "first_s": null,
+      "gpu_peak_mib": 1874.0,
+      "major_faults_sys": 51145,
+      "peak_alloc_mib": 1352.2,
+      "peak_reserved_mib": 1728.0,
+      "psi_some_us": 923588,
+      "read_mib": 5602.4,
+      "rss_anon_end_mib": 1868.1484375,
+      "rss_anon_peak_mib": 2388.48828125,
+      "rss_file_peak_mib": 8310.5,
+      "sm_clock_mean": 1921.6,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 4179,
+      "swap_out_pages": 511,
+      "sys_avail_min_mib": 9580.08203125,
+      "t0": 1796652289.9060051,
+      "t1": 1796652300.462089,
+      "temp_max": 75.22,
+      "wall_s": 10.556
+     },
+     "te_qwen3vl_8b#1": {
+      "anon_end_mib": 2407.40234375,
+      "anon_peak_mib": 3304.86328125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "QwenImage21TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 12.9755,
+      "first_s": null,
+      "gpu_peak_mib": 720.0,
+      "major_faults_sys": 1560,
+      "peak_alloc_mib": 528.1,
+      "peak_reserved_mib": 576.0,
+      "psi_some_us": 457047,
+      "read_mib": 4635.3,
+      "rss_anon_end_mib": 2407.39453125,
+      "rss_anon_peak_mib": 3304.86328125,
+      "rss_file_peak_mib": 8188.26953125,
+      "sm_clock_mean": 1708.2,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 533,
+      "swap_out_pages": 133,
+      "sys_avail_min_mib": 8503.66796875,
+      "t0": 1796652253.609819,
+      "t1": 1796652266.7648435,
+      "temp_max": 71.5,
+      "wall_s": 13.155
+     },
+     "te_qwen3vl_8b#2": {
+      "anon_end_mib": 2407.40625,
+      "anon_peak_mib": 2407.40625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 2.7165,
+      "first_s": null,
+      "gpu_peak_mib": 720.0,
+      "major_faults_sys": 312,
+      "peak_alloc_mib": 528.1,
+      "peak_reserved_mib": 576.0,
+      "psi_some_us": 9556,
+      "read_mib": 698.5,
+      "rss_anon_end_mib": 2407.3984375,
+      "rss_anon_peak_mib": 2407.3984375,
+      "rss_file_peak_mib": 4236.24609375,
+      "sm_clock_mean": 1942.3,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 46,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9557.2734375,
+      "t0": 1796652266.7655394,
+      "t1": 1796652269.5310318,
+      "temp_max": 73.44,
+      "wall_s": 2.765
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 11.54,
+   "round": 1,
+   "side": "A",
+   "started": "2026-12-07 19:03:00"
+  },
+  {
+   "cool": [
+    68.59,
+    59.41,
+    25.2
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen35_test/Qwen3.5-9B-Q4_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b#1": {
+      "anon_end_mib": 3095.41015625,
+      "anon_peak_mib": 6017.83984375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Allocation on device 0 would exceed allowed memory. (out of memory)\nCurrently allocated     : 2.84 GiB\nRequested               : 735.00 MiB\nDevice limit            : 3.70 GiB\nFree (according to CUDA): 60.56 MiB\nPyTorch limit (set by user-supplied memory fraction)\n                        : 17179869184.00 GiB\nThis error means you ran out of memory on your GPU.\n\nTIPS: If the workflow worked before you might have accidentally set the batch_size to a large number.",
+         "exception_type": "torch.OutOfMemoryError",
+         "node_id": "enc",
+         "node_type": "CLIPTextEncode",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/ops.py\", line 248, in get_weight\n    weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 166, in dequantize_tensor\n    return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 197, in dequantize\n    out = fn(blocks, block_size, type_size, dtype)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 409, in dequantize_blocks_Q5_K\n    q = (ql | (qh << 4))\n         ~~~^~~~~~~~~~~\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 52.199,
+      "first_s": null,
+      "gpu_peak_mib": 3730.0,
+      "major_faults_sys": 1157745,
+      "peak_alloc_mib": 2907.9,
+      "peak_reserved_mib": 3584.0,
+      "psi_some_us": 343836,
+      "read_mib": 9070.2,
+      "rss_anon_end_mib": 3095.41015625,
+      "rss_anon_peak_mib": 6017.83984375,
+      "rss_file_peak_mib": 7964.24609375,
+      "sm_clock_mean": 1766.5,
+      "status": "error",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 63208,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 5992.76171875,
+      "t0": 1796652361.434268,
+      "t1": 1796652413.8155804,
+      "temp_max": 71.69,
+      "wall_s": 52.381
+     },
+     "te_gemma4_12b#2": {
+      "anon_end_mib": 3112.7734375,
+      "anon_peak_mib": 3673.43359375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [
+       [
+        "execution_error",
+        {
+         "exception_message": "Allocation on device 0 would exceed allowed memory. (out of memory)\nCurrently allocated     : 2.84 GiB\nRequested               : 735.00 MiB\nDevice limit            : 3.70 GiB\nFree (according to CUDA): 60.56 MiB\nPyTorch limit (set by user-supplied memory fraction)\n                        : 17179869184.00 GiB\nThis error means you ran out of memory on your GPU.\n\nTIPS: If the workflow worked before you might have accidentally set the batch_size to a large number.",
+         "exception_type": "torch.OutOfMemoryError",
+         "node_id": "enc",
+         "node_type": "CLIPTextEncode",
+         "traceback": [
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/ops.py\", line 248, in get_weight\n    weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 166, in dequantize_tensor\n    return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype).to(dtype)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 197, in dequantize\n    out = fn(blocks, block_size, type_size, dtype)\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n",
+          "  File \"/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/te-quiet-20261207-185516-m5/r2-A/custom_nodes/ComfyUI-GGUF-Next/dequant.py\", line 409, in dequantize_blocks_Q5_K\n    q = (ql | (qh << 4))\n         ~~~^~~~~~~~~~~\n"
+         ]
+        }
+       ]
+      ],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 11.9694,
+      "first_s": null,
+      "gpu_peak_mib": 2994.0,
+      "major_faults_sys": 2156,
+      "peak_alloc_mib": 2907.9,
+      "peak_reserved_mib": 3584.0,
+      "psi_some_us": 255961,
+      "read_mib": 3806.0,
+      "rss_anon_end_mib": 3112.7734375,
+      "rss_anon_peak_mib": 3673.43359375,
+      "rss_file_peak_mib": 8533.015625,
+      "sm_clock_mean": 1760.8,
+      "status": "error",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 780,
+      "swap_out_pages": 426,
+      "sys_avail_min_mib": 7967.1171875,
+      "t0": 1796652413.8246036,
+      "t1": 1796652426.0177963,
+      "temp_max": 74.75,
+      "wall_s": 12.193
+     },
+     "te_qwen35_9b#1": {
+      "anon_end_mib": 6598.4140625,
+      "anon_peak_mib": 6598.4140625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MOSSImageTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 20.1565,
+      "first_s": null,
+      "gpu_peak_mib": 632.0,
+      "major_faults_sys": 45304,
+      "peak_alloc_mib": 341.4,
+      "peak_reserved_mib": 480.0,
+      "psi_some_us": 589770,
+      "read_mib": 5147.3,
+      "rss_anon_end_mib": 5875.6875,
+      "rss_anon_peak_mib": 5875.8203125,
+      "rss_file_peak_mib": 8297.6953125,
+      "sm_clock_mean": 1629.8,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 6839,
+      "swap_out_pages": 7375,
+      "sys_avail_min_mib": 5886.3515625,
+      "t0": 1796652473.3798726,
+      "t1": 1796652493.7021499,
+      "temp_max": 75.69,
+      "wall_s": 20.322
+     },
+     "te_qwen35_9b#2": {
+      "anon_end_mib": 6598.4140625,
+      "anon_peak_mib": 6598.4140625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 2.9488,
+      "first_s": null,
+      "gpu_peak_mib": 632.0,
+      "major_faults_sys": 1265,
+      "peak_alloc_mib": 341.4,
+      "peak_reserved_mib": 480.0,
+      "psi_some_us": 104969,
+      "read_mib": 1784.3,
+      "rss_anon_end_mib": 5875.8046875,
+      "rss_anon_peak_mib": 5875.8046875,
+      "rss_file_peak_mib": 3197.23046875,
+      "sm_clock_mean": 1961.8,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 346,
+      "swap_out_pages": 8201,
+      "sys_avail_min_mib": 5919.9921875,
+      "t0": 1796652493.7133048,
+      "t1": 1796652496.7323058,
+      "temp_max": 71.5,
+      "wall_s": 3.019
+     },
+     "te_qwen3vl_32b#1": {
+      "anon_end_mib": 2756.72265625,
+      "anon_peak_mib": 4539.09375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 20.5099,
+      "first_s": null,
+      "gpu_peak_mib": 1842.0,
+      "major_faults_sys": 15135,
+      "peak_alloc_mib": 1352.2,
+      "peak_reserved_mib": 1696.0,
+      "psi_some_us": 920892,
+      "read_mib": 9434.3,
+      "rss_anon_end_mib": 2659.3984375,
+      "rss_anon_peak_mib": 4539.09375,
+      "rss_file_peak_mib": 4939.98046875,
+      "sm_clock_mean": 1764.6,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1180,
+      "swap_out_pages": 1328,
+      "sys_avail_min_mib": 6922.39453125,
+      "t0": 1796652442.2728615,
+      "t1": 1796652463.0219471,
+      "temp_max": 73.91,
+      "wall_s": 20.749
+     },
+     "te_qwen3vl_32b#2": {
+      "anon_end_mib": 2755.7265625,
+      "anon_peak_mib": 2755.73046875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 10.1659,
+      "first_s": null,
+      "gpu_peak_mib": 1874.0,
+      "major_faults_sys": 11195,
+      "peak_alloc_mib": 1352.2,
+      "peak_reserved_mib": 1728.0,
+      "psi_some_us": 1064024,
+      "read_mib": 6040.7,
+      "rss_anon_end_mib": 1923.40625,
+      "rss_anon_peak_mib": 2658.80859375,
+      "rss_file_peak_mib": 8376.4609375,
+      "sm_clock_mean": 1918.6,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 2128,
+      "swap_out_pages": 562,
+      "sys_avail_min_mib": 9279.7265625,
+      "t0": 1796652463.022776,
+      "t1": 1796652473.379224,
+      "temp_max": 75.16,
+      "wall_s": 10.356
+     },
+     "te_qwen3vl_8b#1": {
+      "anon_end_mib": 2401.45703125,
+      "anon_peak_mib": 3807.515625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "QwenImage21TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 13.0121,
+      "first_s": null,
+      "gpu_peak_mib": 2482.0,
+      "major_faults_sys": 1004,
+      "peak_alloc_mib": 528.1,
+      "peak_reserved_mib": 576.0,
+      "psi_some_us": 325996,
+      "read_mib": 4614.0,
+      "rss_anon_end_mib": 2401.45703125,
+      "rss_anon_peak_mib": 3807.515625,
+      "rss_file_peak_mib": 8252.9140625,
+      "sm_clock_mean": 1706.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 355,
+      "swap_out_pages": 104,
+      "sys_avail_min_mib": 7834.93359375,
+      "t0": 1796652426.0185318,
+      "t1": 1796652439.2553282,
+      "temp_max": 72.06,
+      "wall_s": 13.237
+     },
+     "te_qwen3vl_8b#2": {
+      "anon_end_mib": 2401.4609375,
+      "anon_peak_mib": 2401.4609375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 2.952,
+      "first_s": null,
+      "gpu_peak_mib": 720.0,
+      "major_faults_sys": 386,
+      "peak_alloc_mib": 528.1,
+      "peak_reserved_mib": 576.0,
+      "psi_some_us": 71573,
+      "read_mib": 1348.1,
+      "rss_anon_end_mib": 2401.4609375,
+      "rss_anon_peak_mib": 2401.4609375,
+      "rss_file_peak_mib": 4092.36328125,
+      "sm_clock_mean": 1956.2,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 45,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9264.22265625,
+      "t0": 1796652439.2558153,
+      "t1": 1796652442.27248,
+      "temp_max": 73.41,
+      "wall_s": 3.017
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 11.81,
+   "round": 2,
+   "side": "A",
+   "started": "2026-12-07 19:05:50"
+  },
+  {
+   "cool": [
+    68.0,
+    59.5,
+    20.1
+   ],
+   "group": {
+    "evicted_left": {
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen35_test/Qwen3.5-9B-Q4_K_M.gguf": 0,
+     "/home/zrn59/AI/ComfyUI/models/text_encoders/qwen3vl_32b_obres/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL.gguf": 0
+    },
+    "jobs": {
+     "te_gemma4_12b#1": {
+      "anon_end_mib": 3416.21875,
+      "anon_peak_mib": 3512.89453125,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "LTXAVTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 53.6071,
+      "first_s": null,
+      "gpu_peak_mib": 2488.0,
+      "major_faults_sys": 982465,
+      "peak_alloc_mib": 2127.0,
+      "peak_reserved_mib": 2336.0,
+      "psi_some_us": 357286,
+      "read_mib": 9578.7,
+      "rss_anon_end_mib": 3416.21875,
+      "rss_anon_peak_mib": 3512.89453125,
+      "rss_file_peak_mib": 8139.91796875,
+      "sm_clock_mean": 1749.4,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 7849,
+      "swap_out_pages": 5134,
+      "sys_avail_min_mib": 8469.875,
+      "t0": 1796652529.143774,
+      "t1": 1796652582.9929554,
+      "temp_max": 69.91,
+      "wall_s": 53.849
+     },
+     "te_gemma4_12b#2": {
+      "anon_end_mib": 3430.546875,
+      "anon_peak_mib": 3616.53515625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10254.88",
+         "6517.99"
+        ]
+       }
+      ],
+      "exec_s": 10.4687,
+      "first_s": null,
+      "gpu_peak_mib": 2488.0,
+      "major_faults_sys": 2456,
+      "peak_alloc_mib": 2127.0,
+      "peak_reserved_mib": 2336.0,
+      "psi_some_us": 301835,
+      "read_mib": 4214.2,
+      "rss_anon_end_mib": 3430.546875,
+      "rss_anon_peak_mib": 3616.53515625,
+      "rss_file_peak_mib": 8580.97265625,
+      "sm_clock_mean": 1779.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 637,
+      "swap_out_pages": 1967,
+      "sys_avail_min_mib": 8395.95703125,
+      "t0": 1796652582.9935646,
+      "t1": 1796652593.702035,
+      "temp_max": 73.81,
+      "wall_s": 10.708
+     },
+     "te_qwen35_9b#1": {
+      "anon_end_mib": 6893.296875,
+      "anon_peak_mib": 6893.296875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MOSSImageTEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 8.6883,
+      "first_s": null,
+      "gpu_peak_mib": 446.0,
+      "major_faults_sys": 50381,
+      "peak_alloc_mib": 245.7,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 453525,
+      "read_mib": 5319.6,
+      "rss_anon_end_mib": 5907.8671875,
+      "rss_anon_peak_mib": 5907.8671875,
+      "rss_file_peak_mib": 8989.2109375,
+      "sm_clock_mean": 1737.5,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 3970,
+      "swap_out_pages": 950,
+      "sys_avail_min_mib": 5660.01171875,
+      "t0": 1796652624.2006822,
+      "t1": 1796652633.305636,
+      "temp_max": 74.38,
+      "wall_s": 9.105
+     },
+     "te_qwen35_9b#2": {
+      "anon_end_mib": 6893.24609375,
+      "anon_peak_mib": 6893.24609375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "10982.71",
+         "7897.89"
+        ]
+       }
+      ],
+      "exec_s": 1.9597,
+      "first_s": null,
+      "gpu_peak_mib": 446.0,
+      "major_faults_sys": 934,
+      "peak_alloc_mib": 245.7,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 80188,
+      "read_mib": 903.3,
+      "rss_anon_end_mib": 5908.51953125,
+      "rss_anon_peak_mib": 5908.51953125,
+      "rss_file_peak_mib": 3287.140625,
+      "sm_clock_mean": 1950.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 144,
+      "swap_out_pages": 30,
+      "sys_avail_min_mib": 5806.79296875,
+      "t0": 1796652633.3150935,
+      "t1": 1796652635.32821,
+      "temp_max": 72.78,
+      "wall_s": 2.013
+     },
+     "te_qwen3vl_32b#1": {
+      "anon_end_mib": 3057.0625,
+      "anon_peak_mib": 3057.06640625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "MiniMaxH3TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 15.0899,
+      "first_s": null,
+      "gpu_peak_mib": 792.0,
+      "major_faults_sys": 109810,
+      "peak_alloc_mib": 590.5,
+      "peak_reserved_mib": 640.0,
+      "psi_some_us": 983531,
+      "read_mib": 9338.2,
+      "rss_anon_end_mib": 2303.5078125,
+      "rss_anon_peak_mib": 2397.74609375,
+      "rss_file_peak_mib": 9731.94921875,
+      "sm_clock_mean": 1797.5,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 78663,
+      "swap_out_pages": 30626,
+      "sys_avail_min_mib": 9146.71875,
+      "t0": 1796652602.74042,
+      "t1": 1796652618.1317716,
+      "temp_max": 72.66,
+      "wall_s": 15.391
+     },
+     "te_qwen3vl_32b#2": {
+      "anon_end_mib": 3054.12890625,
+      "anon_peak_mib": 3054.12890625,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "11375.61",
+         "4584.06"
+        ]
+       }
+      ],
+      "exec_s": 5.9216,
+      "first_s": null,
+      "gpu_peak_mib": 792.0,
+      "major_faults_sys": 14122,
+      "peak_alloc_mib": 590.5,
+      "peak_reserved_mib": 640.0,
+      "psi_some_us": 910061,
+      "read_mib": 4567.3,
+      "rss_anon_end_mib": 1944.46875,
+      "rss_anon_peak_mib": 2298.5703125,
+      "rss_file_peak_mib": 8536.7890625,
+      "sm_clock_mean": 1955.9,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 1199,
+      "swap_out_pages": 2032,
+      "sys_avail_min_mib": 9228.5859375,
+      "t0": 1796652618.132492,
+      "t1": 1796652624.190563,
+      "temp_max": 74.25,
+      "wall_s": 6.058
+     },
+     "te_qwen3vl_8b#1": {
+      "anon_end_mib": 2707.87890625,
+      "anon_peak_mib": 3405.921875,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "QwenImage21TEModel_"
+        ],
+        "event": "request",
+        "info": []
+       },
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 7.1078,
+      "first_s": null,
+      "gpu_peak_mib": 438.0,
+      "major_faults_sys": 2347,
+      "peak_alloc_mib": 246.8,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 849080,
+      "read_mib": 4618.2,
+      "rss_anon_end_mib": 2050.484375,
+      "rss_anon_peak_mib": 3405.921875,
+      "rss_file_peak_mib": 9276.953125,
+      "sm_clock_mean": 1880.7,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 714,
+      "swap_out_pages": 9190,
+      "sys_avail_min_mib": 8526.79296875,
+      "t0": 1796652593.7025406,
+      "t1": 1796652600.980677,
+      "temp_max": 70.88,
+      "wall_s": 7.278
+     },
+     "te_qwen3vl_8b#2": {
+      "anon_end_mib": 2703.34375,
+      "anon_peak_mib": 2703.34375,
+      "apply_model": [],
+      "bars": [],
+      "cg_mem_peak_mib": null,
+      "errors": [],
+      "events": [
+       {
+        "decision": [
+         "0"
+        ],
+        "event": "load_partial",
+        "info": [
+         "0.00",
+         "8092.67",
+         "4889.29"
+        ]
+       }
+      ],
+      "exec_s": 1.5595,
+      "first_s": null,
+      "gpu_peak_mib": 438.0,
+      "major_faults_sys": 286,
+      "peak_alloc_mib": 246.8,
+      "peak_reserved_mib": 288.0,
+      "psi_some_us": 4096,
+      "read_mib": 16.8,
+      "rss_anon_end_mib": 2046.3125,
+      "rss_anon_peak_mib": 2046.3125,
+      "rss_file_peak_mib": 9350.4375,
+      "sm_clock_mean": 1923.0,
+      "status": "success",
+      "steady_s": null,
+      "steps": null,
+      "steps_s": null,
+      "swap_in_pages": 69,
+      "swap_out_pages": 0,
+      "sys_avail_min_mib": 9778.6171875,
+      "t0": 1796652600.9811604,
+      "t1": 1796652602.7400823,
+      "temp_max": 73.19,
+      "wall_s": 1.759
+     }
+    },
+    "ready_s": 11.0,
+    "state": "quiet"
+   },
+   "mem_available_gib": 11.77,
+   "round": 2,
+   "side": "B",
+   "started": "2026-12-07 19:08:37"
+  }
+ ],
+ "sides": [
+  {
+   "label": "0.1.3",
+   "name": "A",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/baseline/310ad73",
+   "ref": "310ad73"
+  },
+  {
+   "label": ".",
+   "name": "B",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next",
+   "ref": "1e935f0+dirty"
+  }
+ ],
+ "state": "quiet",
+ "suite": "te",
+ "summary": {
+  "te_gemma4_12b#1": {
+   "anon_end_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     3416.45703125,
+     3416.35546875,
+     3416.21875
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 3416.35546875,
+    "noise": 6.974720639570449e-05,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 6.974720639570449e-05,
+    "verdict": "n/a"
+   },
+   "anon_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     3416.45703125,
+     3773.58984375,
+     3512.89453125
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 3512.89453125,
+    "noise": 0.10166340302079059,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.10166340302079059,
+    "verdict": "n/a"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     53.6961,
+     52.9545,
+     53.6071
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": 53.6071,
+    "noise": 0.01383398840825186,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.01383398840825186,
+    "verdict": "n/a"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     2488.0,
+     2488.0,
+     2488.0
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 2488.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.0,
+    "verdict": "n/a"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     2127.0,
+     2127.0,
+     2127.0
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 2127.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.0,
+    "verdict": "n/a"
+   },
+   "read_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     9605.8,
+     9616.9,
+     9578.7
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": null,
+    "median_B": 9605.8,
+    "noise": 0.003976764038393357,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.003976764038393357,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     53.941,
+     53.198,
+     53.849
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": 53.849,
+    "noise": 0.013797842114059725,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.013797842114059725,
+    "verdict": "n/a"
+   }
+  },
+  "te_gemma4_12b#2": {
+   "anon_end_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     3430.67578125,
+     3430.58203125,
+     3430.546875
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 3430.58203125,
+    "noise": 3.7575620937135983e-05,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 3.7575620937135983e-05,
+    "verdict": "n/a"
+   },
+   "anon_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     3935.734375,
+     4132.55859375,
+     3616.53515625
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 3935.734375,
+    "noise": 0.13111236387745298,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.13111236387745298,
+    "verdict": "n/a"
+   },
+   "decisions_identical": false,
+   "exec_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     10.8869,
+     10.4827,
+     10.4687
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": 10.4827,
+    "noise": 0.03989430204050489,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.03989430204050489,
+    "verdict": "n/a"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     2488.0,
+     2488.0,
+     2488.0
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 2488.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.0,
+    "verdict": "n/a"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     2127.0,
+     2127.0,
+     2127.0
+    ],
+    "floor": 0.02,
+    "gate": null,
+    "median_A": null,
+    "median_B": 2127.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.0,
+    "verdict": "n/a"
+   },
+   "read_mib": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     3188.2,
+     4503.5,
+     4214.2
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": null,
+    "median_B": 4214.2,
+    "noise": 0.31211143277490394,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.31211143277490394,
+    "verdict": "n/a"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     11.424,
+     10.721,
+     10.708
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": 10.721,
+    "noise": 0.066784814849361,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": 0.066784814849361,
+    "verdict": "n/a"
+   }
+  },
+  "te_qwen35_9b#1": {
+   "anon_end_mib": {
+    "A": [
+     6604.15625,
+     6600.40234375,
+     6598.4140625
+    ],
+    "B": [
+     6893.77734375,
+     6895.7265625,
+     6893.296875
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 6600.40234375,
+    "median_B": 6893.77734375,
+    "noise": 0.0008699753743705255,
+    "ratio": {
+     "hi": 1.04474,
+     "lo": 1.04385,
+     "n": 3,
+     "per_round": [
+      1.0439,
+      1.0447,
+      1.0447
+     ],
+     "ratio": 1.04443
+    },
+    "spread_A": 0.0008699753743705255,
+    "spread_B": 0.0003524464714838506,
+    "verdict": "worse"
+   },
+   "anon_peak_mib": {
+    "A": [
+     6604.16015625,
+     6600.40234375,
+     6598.4140625
+    ],
+    "B": [
+     6893.77734375,
+     6895.7265625,
+     6893.296875
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 6600.40234375,
+    "median_B": 6893.77734375,
+    "noise": 0.0008705671943530904,
+    "ratio": {
+     "hi": 1.04474,
+     "lo": 1.04385,
+     "n": 3,
+     "per_round": [
+      1.0439,
+      1.0447,
+      1.0447
+     ],
+     "ratio": 1.04443
+    },
+    "spread_A": 0.0008705671943530904,
+    "spread_B": 0.0003524464714838506,
+    "verdict": "worse"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     20.8637,
+     20.3624,
+     20.1565
+    ],
+    "B": [
+     13.0237,
+     9.4334,
+     8.6883
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 20.3624,
+    "median_B": 9.4334,
+    "noise": 0.4595797909555409,
+    "ratio": {
+     "hi": 0.62423,
+     "lo": 0.43104,
+     "n": 3,
+     "per_round": [
+      0.6242,
+      0.4633,
+      0.431
+     ],
+     "ratio": 0.49954
+    },
+    "spread_A": 0.03473068007700469,
+    "spread_B": 0.4595797909555409,
+    "verdict": "better"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     632.0,
+     632.0,
+     632.0
+    ],
+    "B": [
+     446.0,
+     446.0,
+     446.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 632.0,
+    "median_B": 446.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.7057,
+     "lo": 0.7057,
+     "n": 3,
+     "per_round": [
+      0.7057,
+      0.7057,
+      0.7057
+     ],
+     "ratio": 0.7057
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     341.4,
+     341.4,
+     341.4
+    ],
+    "B": [
+     245.7,
+     245.7,
+     245.7
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 341.4,
+    "median_B": 245.7,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.71968,
+     "lo": 0.71968,
+     "n": 3,
+     "per_round": [
+      0.7197,
+      0.7197,
+      0.7197
+     ],
+     "ratio": 0.71968
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "read_mib": {
+    "A": [
+     5080.1,
+     4981.8,
+     5147.3
+    ],
+    "B": [
+     5163.4,
+     5236.3,
+     5319.6
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 5080.1,
+    "median_B": 5236.3,
+    "noise": 0.03257809885632172,
+    "ratio": {
+     "hi": 1.05109,
+     "lo": 1.0164,
+     "n": 3,
+     "per_round": [
+      1.0164,
+      1.0511,
+      1.0335
+     ],
+     "ratio": 1.03356
+    },
+    "spread_A": 0.03257809885632172,
+    "spread_B": 0.0298302236311901,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     21.042,
+     20.607,
+     20.322
+    ],
+    "B": [
+     13.938,
+     9.997,
+     9.105
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 20.607,
+    "median_B": 9.997,
+    "noise": 0.483445033510053,
+    "ratio": {
+     "hi": 0.66239,
+     "lo": 0.44804,
+     "n": 3,
+     "per_round": [
+      0.6624,
+      0.4851,
+      0.448
+     ],
+     "ratio": 0.52412
+    },
+    "spread_A": 0.03493958363662845,
+    "spread_B": 0.483445033510053,
+    "verdict": "same"
+   }
+  },
+  "te_qwen35_9b#2": {
+   "anon_end_mib": {
+    "A": [
+     6604.16015625,
+     6600.40234375,
+     6598.4140625
+    ],
+    "B": [
+     6893.70703125,
+     6894.42578125,
+     6893.24609375
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 6600.40234375,
+    "median_B": 6893.70703125,
+    "noise": 0.0008705671943530904,
+    "ratio": {
+     "hi": 1.04468,
+     "lo": 1.04384,
+     "n": 3,
+     "per_round": [
+      1.0438,
+      1.0445,
+      1.0447
+     ],
+     "ratio": 1.04436
+    },
+    "spread_A": 0.0008705671943530904,
+    "spread_B": 0.00017112527333295935,
+    "verdict": "worse"
+   },
+   "anon_peak_mib": {
+    "A": [
+     6604.16015625,
+     6600.40234375,
+     6598.4140625
+    ],
+    "B": [
+     6893.78125,
+     6894.42578125,
+     6893.24609375
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 6600.40234375,
+    "median_B": 6893.78125,
+    "noise": 0.0008705671943530904,
+    "ratio": {
+     "hi": 1.04468,
+     "lo": 1.04385,
+     "n": 3,
+     "per_round": [
+      1.0439,
+      1.0445,
+      1.0447
+     ],
+     "ratio": 1.04436
+    },
+    "spread_A": 0.0008705671943530904,
+    "spread_B": 0.00017112343099079334,
+    "verdict": "worse"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     2.8405,
+     2.7532,
+     2.9488
+    ],
+    "B": [
+     1.6937,
+     1.9461,
+     1.9597
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 2.8405,
+    "median_B": 1.9461,
+    "noise": 0.13668362365757156,
+    "ratio": {
+     "hi": 0.70685,
+     "lo": 0.59627,
+     "n": 3,
+     "per_round": [
+      0.5963,
+      0.7069,
+      0.6646
+     ],
+     "ratio": 0.65429
+    },
+    "spread_A": 0.06886111600070402,
+    "spread_B": 0.13668362365757156,
+    "verdict": "better"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     632.0,
+     632.0,
+     632.0
+    ],
+    "B": [
+     446.0,
+     446.0,
+     446.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 632.0,
+    "median_B": 446.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.7057,
+     "lo": 0.7057,
+     "n": 3,
+     "per_round": [
+      0.7057,
+      0.7057,
+      0.7057
+     ],
+     "ratio": 0.7057
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     341.4,
+     341.4,
+     341.4
+    ],
+    "B": [
+     245.7,
+     245.7,
+     245.7
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 341.4,
+    "median_B": 245.7,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.71968,
+     "lo": 0.71968,
+     "n": 3,
+     "per_round": [
+      0.7197,
+      0.7197,
+      0.7197
+     ],
+     "ratio": 0.71968
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "read_mib": {
+    "A": [
+     1595.1,
+     1211.8,
+     1784.3
+    ],
+    "B": [
+     409.3,
+     974.1,
+     903.3
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 1595.1,
+    "median_B": 903.3,
+    "noise": 0.6252629248311745,
+    "ratio": {
+     "hi": 0.80385,
+     "lo": 0.2566,
+     "n": 3,
+     "per_round": [
+      0.2566,
+      0.8038,
+      0.5062
+     ],
+     "ratio": 0.4709
+    },
+    "spread_A": 0.35891166698012666,
+    "spread_B": 0.6252629248311745,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     3.015,
+     2.772,
+     3.019
+    ],
+    "B": [
+     1.763,
+     2.012,
+     2.013
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 3.015,
+    "median_B": 2.012,
+    "noise": 0.1242544731610338,
+    "ratio": {
+     "hi": 0.72583,
+     "lo": 0.58474,
+     "n": 3,
+     "per_round": [
+      0.5847,
+      0.7258,
+      0.6668
+     ],
+     "ratio": 0.65654
+    },
+    "spread_A": 0.08192371475953576,
+    "spread_B": 0.1242544731610338,
+    "verdict": "better"
+   }
+  },
+  "te_qwen3vl_32b#1": {
+   "anon_end_mib": {
+    "A": [
+     2767.7421875,
+     2763.66796875,
+     2756.72265625
+    ],
+    "B": [
+     3047.00390625,
+     3057.3671875,
+     3057.0625
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 2763.66796875,
+    "median_B": 3057.0625,
+    "noise": 0.003987284787681678,
+    "ratio": {
+     "hi": 1.10895,
+     "lo": 1.1009,
+     "n": 3,
+     "per_round": [
+      1.1009,
+      1.1063,
+      1.1089
+     ],
+     "ratio": 1.10537
+    },
+    "spread_A": 0.003987284787681678,
+    "spread_B": 0.0033899474577310735,
+    "verdict": "worse"
+   },
+   "anon_peak_mib": {
+    "A": [
+     3713.84375,
+     3937.91796875,
+     4539.09375
+    ],
+    "B": [
+     3047.00390625,
+     3057.37890625,
+     3057.06640625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3937.91796875,
+    "median_B": 3057.06640625,
+    "noise": 0.20956505609027612,
+    "ratio": {
+     "hi": 0.82044,
+     "lo": 0.6735,
+     "n": 3,
+     "per_round": [
+      0.8204,
+      0.7764,
+      0.6735
+     ],
+     "ratio": 0.7542
+    },
+    "spread_A": 0.20956505609027612,
+    "spread_B": 0.003393776457975822,
+    "verdict": "better"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     20.1568,
+     20.1829,
+     20.5099
+    ],
+    "B": [
+     14.7655,
+     14.918,
+     15.0899
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 20.1829,
+    "median_B": 14.918,
+    "noise": 0.021745542297895208,
+    "ratio": {
+     "hi": 0.73914,
+     "lo": 0.73253,
+     "n": 3,
+     "per_round": [
+      0.7325,
+      0.7391,
+      0.7357
+     ],
+     "ratio": 0.7358
+    },
+    "spread_A": 0.017495008150463894,
+    "spread_B": 0.021745542297895208,
+    "verdict": "better"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     1842.0,
+     1842.0,
+     1842.0
+    ],
+    "B": [
+     792.0,
+     792.0,
+     792.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1842.0,
+    "median_B": 792.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.42997,
+     "lo": 0.42997,
+     "n": 3,
+     "per_round": [
+      0.43,
+      0.43,
+      0.43
+     ],
+     "ratio": 0.42997
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1352.2,
+     1352.2,
+     1352.2
+    ],
+    "B": [
+     590.5,
+     590.5,
+     590.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1352.2,
+    "median_B": 590.5,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.4367,
+     "lo": 0.4367,
+     "n": 3,
+     "per_round": [
+      0.4367,
+      0.4367,
+      0.4367
+     ],
+     "ratio": 0.4367
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "read_mib": {
+    "A": [
+     9386.7,
+     9308.9,
+     9434.3
+    ],
+    "B": [
+     9365.7,
+     9525.3,
+     9338.2
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 9386.7,
+    "median_B": 9365.7,
+    "noise": 0.019977150666794636,
+    "ratio": {
+     "hi": 1.02325,
+     "lo": 0.98981,
+     "n": 3,
+     "per_round": [
+      0.9978,
+      1.0232,
+      0.9898
+     ],
+     "ratio": 1.00351
+    },
+    "spread_A": 0.013359327559206071,
+    "spread_B": 0.019977150666794636,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     20.368,
+     20.374,
+     20.749
+    ],
+    "B": [
+     15.056,
+     15.209,
+     15.391
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 20.374,
+    "median_B": 15.209,
+    "noise": 0.02202643171806173,
+    "ratio": {
+     "hi": 0.74649,
+     "lo": 0.7392,
+     "n": 3,
+     "per_round": [
+      0.7392,
+      0.7465,
+      0.7418
+     ],
+     "ratio": 0.74248
+    },
+    "spread_A": 0.01870030430941397,
+    "spread_B": 0.02202643171806173,
+    "verdict": "better"
+   }
+  },
+  "te_qwen3vl_32b#2": {
+   "anon_end_mib": {
+    "A": [
+     2767.74609375,
+     2762.671875,
+     2755.7265625
+    ],
+    "B": [
+     3044.24609375,
+     3054.109375,
+     3054.12890625
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 2762.671875,
+    "median_B": 3054.109375,
+    "noise": 0.004350690850682367,
+    "ratio": {
+     "hi": 1.10828,
+     "lo": 1.0999,
+     "n": 3,
+     "per_round": [
+      1.0999,
+      1.1055,
+      1.1083
+     ],
+     "ratio": 1.10455
+    },
+    "spread_A": 0.004350690850682367,
+    "spread_B": 0.003235906539856648,
+    "verdict": "worse"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2767.74609375,
+     2762.671875,
+     2755.73046875
+    ],
+    "B": [
+     3044.24609375,
+     3054.109375,
+     3054.12890625
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 2762.671875,
+    "median_B": 3054.109375,
+    "noise": 0.004349276911504375,
+    "ratio": {
+     "hi": 1.10828,
+     "lo": 1.0999,
+     "n": 3,
+     "per_round": [
+      1.0999,
+      1.1055,
+      1.1083
+     ],
+     "ratio": 1.10455
+    },
+    "spread_A": 0.004349276911504375,
+    "spread_B": 0.003235906539856648,
+    "verdict": "worse"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     9.8957,
+     10.2308,
+     10.1659
+    ],
+    "B": [
+     5.6479,
+     6.7884,
+     5.9216
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 10.1659,
+    "median_B": 5.9216,
+    "noise": 0.19259997298027565,
+    "ratio": {
+     "hi": 0.66353,
+     "lo": 0.57074,
+     "n": 3,
+     "per_round": [
+      0.5707,
+      0.6635,
+      0.5825
+     ],
+     "ratio": 0.60422
+    },
+    "spread_A": 0.0329631414828004,
+    "spread_B": 0.19259997298027565,
+    "verdict": "better"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     1874.0,
+     1874.0,
+     1874.0
+    ],
+    "B": [
+     792.0,
+     792.0,
+     792.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1874.0,
+    "median_B": 792.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.42263,
+     "lo": 0.42263,
+     "n": 3,
+     "per_round": [
+      0.4226,
+      0.4226,
+      0.4226
+     ],
+     "ratio": 0.42263
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     1352.2,
+     1352.2,
+     1352.2
+    ],
+    "B": [
+     590.5,
+     590.5,
+     590.5
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1352.2,
+    "median_B": 590.5,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.4367,
+     "lo": 0.4367,
+     "n": 3,
+     "per_round": [
+      0.4367,
+      0.4367,
+      0.4367
+     ],
+     "ratio": 0.4367
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "read_mib": {
+    "A": [
+     4965.5,
+     5602.4,
+     6040.7
+    ],
+    "B": [
+     5940.3,
+     8235.0,
+     4567.3
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 5602.4,
+    "median_B": 5940.3,
+    "noise": 0.6174267292897665,
+    "ratio": {
+     "hi": 1.46991,
+     "lo": 0.75609,
+     "n": 3,
+     "per_round": [
+      1.1963,
+      1.4699,
+      0.7561
+     ],
+     "ratio": 1.0996
+    },
+    "spread_A": 0.19191774953591317,
+    "spread_B": 0.6174267292897665,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     10.073,
+     10.556,
+     10.356
+    ],
+    "B": [
+     5.779,
+     7.065,
+     6.058
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 10.356,
+    "median_B": 6.058,
+    "noise": 0.21228128095080892,
+    "ratio": {
+     "hi": 0.66929,
+     "lo": 0.57371,
+     "n": 3,
+     "per_round": [
+      0.5737,
+      0.6693,
+      0.585
+     ],
+     "ratio": 0.60788
+    },
+    "spread_A": 0.046639629200463384,
+    "spread_B": 0.21228128095080892,
+    "verdict": "better"
+   }
+  },
+  "te_qwen3vl_8b#1": {
+   "anon_end_mib": {
+    "A": [
+     2409.28125,
+     2407.40234375,
+     2401.45703125
+    ],
+    "B": [
+     2708.1484375,
+     2708.05078125,
+     2707.87890625
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 2407.40234375,
+    "median_B": 2708.05078125,
+    "noise": 0.003250066932232129,
+    "ratio": {
+     "hi": 1.1276,
+     "lo": 1.12405,
+     "n": 3,
+     "per_round": [
+      1.124,
+      1.1249,
+      1.1276
+     ],
+     "ratio": 1.12551
+    },
+    "spread_A": 0.003250066932232129,
+    "spread_B": 9.952961438765486e-05,
+    "verdict": "worse"
+   },
+   "anon_peak_mib": {
+    "A": [
+     3302.2421875,
+     3304.86328125,
+     3807.515625
+    ],
+    "B": [
+     3430.67578125,
+     2711.16796875,
+     3405.921875
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3304.86328125,
+    "median_B": 3405.921875,
+    "noise": 0.21125200133957858,
+    "ratio": {
+     "hi": 1.03889,
+     "lo": 0.82036,
+     "n": 3,
+     "per_round": [
+      1.0389,
+      0.8204,
+      0.8945
+     ],
+     "ratio": 0.91353
+    },
+    "spread_A": 0.15288784875508987,
+    "spread_B": 0.21125200133957858,
+    "verdict": "same"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     13.5235,
+     12.9755,
+     13.0121
+    ],
+    "B": [
+     7.1175,
+     6.8675,
+     7.1078
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 13.0121,
+    "median_B": 7.1078,
+    "noise": 0.04211464713612714,
+    "ratio": {
+     "hi": 0.54625,
+     "lo": 0.52631,
+     "n": 3,
+     "per_round": [
+      0.5263,
+      0.5293,
+      0.5462
+     ],
+     "ratio": 0.53387
+    },
+    "spread_A": 0.04211464713612714,
+    "spread_B": 0.03517262725456541,
+    "verdict": "better"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     720.0,
+     720.0,
+     2482.0
+    ],
+    "B": [
+     438.0,
+     438.0,
+     438.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 720.0,
+    "median_B": 438.0,
+    "noise": 2.4472222222222224,
+    "ratio": {
+     "hi": 0.60833,
+     "lo": 0.17647,
+     "n": 3,
+     "per_round": [
+      0.6083,
+      0.6083,
+      0.1765
+     ],
+     "ratio": 0.4027
+    },
+    "spread_A": 2.4472222222222224,
+    "spread_B": 0.0,
+    "verdict": "same"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     528.1,
+     528.1,
+     528.1
+    ],
+    "B": [
+     246.8,
+     246.8,
+     246.8
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 528.1,
+    "median_B": 246.8,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.46734,
+     "lo": 0.46734,
+     "n": 3,
+     "per_round": [
+      0.4673,
+      0.4673,
+      0.4673
+     ],
+     "ratio": 0.46734
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "read_mib": {
+    "A": [
+     4625.9,
+     4635.3,
+     4614.0
+    ],
+    "B": [
+     4543.8,
+     4445.3,
+     4618.2
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 4625.9,
+    "median_B": 4543.8,
+    "noise": 0.03805185087371795,
+    "ratio": {
+     "hi": 1.00091,
+     "lo": 0.95901,
+     "n": 3,
+     "per_round": [
+      0.9823,
+      0.959,
+      1.0009
+     ],
+     "ratio": 0.98057
+    },
+    "spread_A": 0.004604509392766853,
+    "spread_B": 0.03805185087371795,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     13.78,
+     13.155,
+     13.237
+    ],
+    "B": [
+     7.159,
+     6.886,
+     7.278
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 13.237,
+    "median_B": 7.159,
+    "noise": 0.054756250873026886,
+    "ratio": {
+     "hi": 0.54982,
+     "lo": 0.51952,
+     "n": 3,
+     "per_round": [
+      0.5195,
+      0.5235,
+      0.5498
+     ],
+     "ratio": 0.53076
+    },
+    "spread_A": 0.047216136586839916,
+    "spread_B": 0.054756250873026886,
+    "verdict": "better"
+   }
+  },
+  "te_qwen3vl_8b#2": {
+   "anon_end_mib": {
+    "A": [
+     2409.28125,
+     2407.40625,
+     2401.4609375
+    ],
+    "B": [
+     2702.125,
+     2703.55859375,
+     2703.34375
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 2407.40625,
+    "median_B": 2703.34375,
+    "noise": 0.0032484390617495487,
+    "ratio": {
+     "hi": 1.12571,
+     "lo": 1.12155,
+     "n": 3,
+     "per_round": [
+      1.1215,
+      1.123,
+      1.1257
+     ],
+     "ratio": 1.12342
+    },
+    "spread_A": 0.0032484390617495487,
+    "spread_B": 0.0005303039060422856,
+    "verdict": "worse"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2409.28125,
+     2407.40625,
+     2401.4609375
+    ],
+    "B": [
+     2702.125,
+     2703.55859375,
+     2703.34375
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 2407.40625,
+    "median_B": 2703.34375,
+    "noise": 0.0032484390617495487,
+    "ratio": {
+     "hi": 1.12571,
+     "lo": 1.12155,
+     "n": 3,
+     "per_round": [
+      1.1215,
+      1.123,
+      1.1257
+     ],
+     "ratio": 1.12342
+    },
+    "spread_A": 0.0032484390617495487,
+    "spread_B": 0.0005303039060422856,
+    "verdict": "worse"
+   },
+   "decisions_identical": true,
+   "exec_s": {
+    "A": [
+     2.5168,
+     2.7165,
+     2.952
+    ],
+    "B": [
+     1.6875,
+     1.7675,
+     1.5595
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 2.7165,
+    "median_B": 1.6875,
+    "noise": 0.16020614761641822,
+    "ratio": {
+     "hi": 0.67049,
+     "lo": 0.52829,
+     "n": 3,
+     "per_round": [
+      0.6705,
+      0.6507,
+      0.5283
+     ],
+     "ratio": 0.61311
+    },
+    "spread_A": 0.16020614761641822,
+    "spread_B": 0.12325925925925924,
+    "verdict": "better"
+   },
+   "first_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "gpu_peak_mib": {
+    "A": [
+     720.0,
+     720.0,
+     720.0
+    ],
+    "B": [
+     438.0,
+     438.0,
+     438.0
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 720.0,
+    "median_B": 438.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.60833,
+     "lo": 0.60833,
+     "n": 3,
+     "per_round": [
+      0.6083,
+      0.6083,
+      0.6083
+     ],
+     "ratio": 0.60833
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "peak_alloc_mib": {
+    "A": [
+     528.1,
+     528.1,
+     528.1
+    ],
+    "B": [
+     246.8,
+     246.8,
+     246.8
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 528.1,
+    "median_B": 246.8,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 0.46734,
+     "lo": 0.46734,
+     "n": 3,
+     "per_round": [
+      0.4673,
+      0.4673,
+      0.4673
+     ],
+     "ratio": 0.46734
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "better"
+   },
+   "read_mib": {
+    "A": [
+     124.3,
+     698.5,
+     1348.1
+    ],
+    "B": [
+     218.0,
+     460.5,
+     16.8
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 698.5,
+    "median_B": 218.0,
+    "noise": 2.035321100917431,
+    "ratio": {
+     "hi": 1.75382,
+     "lo": 0.01246,
+     "n": 3,
+     "per_round": [
+      1.7538,
+      0.6593,
+      0.0125
+     ],
+     "ratio": 0.24334
+    },
+    "spread_A": 1.7520400858983536,
+    "spread_B": 2.035321100917431,
+    "verdict": "same"
+   },
+   "steady_s": {
+    "A": [
+     null,
+     null,
+     null
+    ],
+    "B": [
+     null,
+     null,
+     null
+    ],
+    "floor": 0.01,
+    "gate": null,
+    "median_A": null,
+    "median_B": null,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   },
+   "wall_s": {
+    "A": [
+     2.763,
+     2.765,
+     3.017
+    ],
+    "B": [
+     1.762,
+     2.012,
+     1.759
+    ],
+    "floor": 0.01,
+    "gate": true,
+    "median_A": 2.765,
+    "median_B": 1.762,
+    "noise": 0.14358683314415444,
+    "ratio": {
+     "hi": 0.72767,
+     "lo": 0.58303,
+     "n": 3,
+     "per_round": [
+      0.6377,
+      0.7277,
+      0.583
+     ],
+     "ratio": 0.64677
+    },
+    "spread_A": 0.0918625678119349,
+    "spread_B": 0.14358683314415444,
+    "verdict": "better"
+   }
+  }
+ }
+}

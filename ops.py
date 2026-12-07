@@ -1,5 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
-# Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load
+# Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load,
+# read-ahead for memory-mapped models, large embedding tables not allocated before load
 import torch
 import logging
 import threading
@@ -11,6 +12,7 @@ import comfy.model_management
 from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
 from .gguf_next.format import qtypes
 from .gguf_next.kernels import lora as lora_kernels
+from .gguf_next.kernels.dispatch import is_compiling
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -210,6 +212,12 @@ class GGMLLayer(torch.nn.Module):
             self.weight = torch.nn.Parameter(v, requires_grad=False)
             missing_keys.append(prefix+"weight")
 
+        # A large embedding table the file doesn't have, never allocated (GGMLOps.Embedding): allocate it now,
+        # uninitialized, as 0.1.3 did when the layer was built
+        if isinstance(self, torch.nn.Embedding) and is_unallocated(self.weight):
+            w = self.weight
+            self.weight = torch.nn.Parameter(torch.empty(tuple(w.shape), dtype=w.dtype, device=w.device))
+
         # for vram estimation (TODO: less fragile logic?)
         if getattr(self.weight, "is_largest_weight", False):
             self.largest_layer = True
@@ -264,6 +272,10 @@ class GGMLLayer(torch.nn.Module):
 
     @torch_compiler_disable()
     def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None):
+        if not is_compiling():
+            ra = s.__dict__.get("_gguf_readahead")
+            if ra is not None: # a model kept memory-mapped: read its next layers ahead (gguf_next/classic/offload.py)
+                ra[0].touch(ra[1])
         if input is not None:
             if dtype is None:
                 dtype = getattr(input, "dtype", torch.float32)
@@ -306,12 +318,18 @@ _COMFY_CAST_BIAS_WEIGHT = comfy.ops.cast_bias_weight
 def _plain(t):
     return t.as_subclass(torch.Tensor) if isinstance(t, GGMLTensor) else t
 
-def ggml_aware_cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, offloadable=False, *args, **kwargs):
-    # same leading parameters as comfy.ops.cast_bias_weight; anything after them is passed through
+_CAST_PARAMS = ("input", "dtype", "device", "bias_dtype", "offloadable")
+
+def ggml_aware_cast_bias_weight(s, *args, **kwargs):
+    # comfy.ops.cast_bias_weight's parameters after `s` differ between ComfyUI versions (offloadable, compute_dtype,
+    # want_requant came later), so the call is passed on exactly as made: 0.1.3 always passed offloadable, which
+    # ComfyUI before v0.3.68 doesn't take
     if isinstance(s, GGMLLayer) and s.is_ggml_quantized():
-        weight, bias = s.cast_bias_weight(input, dtype=dtype, device=device, bias_dtype=bias_dtype)
-        return (weight, bias, None) if offloadable else (weight, bias)
-    out = _COMFY_CAST_BIAS_WEIGHT(s, input, dtype, device, bias_dtype, offloadable, *args, **kwargs)
+        a = dict(zip(_CAST_PARAMS, args))
+        a.update((k, kwargs[k]) for k in _CAST_PARAMS if k in kwargs)
+        weight, bias = s.cast_bias_weight(a.get("input"), dtype=a.get("dtype"), device=a.get("device"), bias_dtype=a.get("bias_dtype"))
+        return (weight, bias, None) if a.get("offloadable", False) else (weight, bias)
+    out = _COMFY_CAST_BIAS_WEIGHT(s, *args, **kwargs)
     if isinstance(s, GGMLLayer): # unquantized GGUF weights (F32/F16 norms) are still GGMLTensors: hand out plain
         out = (_plain(out[0]), _plain(out[1])) + tuple(out[2:]) # tensors, fused kernels under torch.compile reject the subclass
     return out
@@ -372,6 +390,18 @@ class GGMLOps(comfy.ops.manual_cast):
                 input, weight, bias, self.stride, self.padding, output_padding, self.groups, self.dilation)
 
     class Embedding(GGMLLayer, comfy.ops.manual_cast.Embedding):
+        def __init__(self, num_embeddings, embedding_dim, *args, **kwargs):
+            # A table of 64k rows or more always gets the file's tensor at load (GGMLLayer._load_from_state_dict), so
+            # it isn't allocated first, as Linear isn't: a zero-stride placeholder of the same shape and dtype
+            # (Gemma 4's 262k x 3840 table: 2 GB of commit charge on Windows, which doesn't overcommit)
+            if num_embeddings >= 64 * 1024 and len(args) < 6 and kwargs.get("_weight") is None:
+                dtype = kwargs.get("dtype") or torch.get_default_dtype()
+                kwargs["_weight"] = torch.zeros((), dtype=dtype, device=kwargs.get("device")).expand(num_embeddings, embedding_dim)
+                super().__init__(num_embeddings, embedding_dim, *args, **kwargs)
+                self.bias = None # set by reset_parameters, which doesn't run with _weight
+            else:
+                super().__init__(num_embeddings, embedding_dim, *args, **kwargs)
+
         def _can_gather_rows(self):
             # row-major quantized table without LoRA patches: dequantize only the rows we need
             w = self.weight
@@ -455,6 +485,10 @@ class GGMLOps(comfy.ops.manual_cast):
         def forward_ggml_cast_weights(self, input):
             weight, bias = self.cast_bias_weight(input)
             return torch.nn.functional.group_norm(input, self.num_groups, weight, bias, self.eps)
+
+def is_unallocated(t):
+    """The placeholder of a large embedding table that hasn't been loaded (GGMLOps.Embedding)."""
+    return t is not None and t.dim() == 2 and t.numel() > 1 and t.stride() == (0, 0)
 
 def move_patch_to_device(item, device):
     if isinstance(item, torch.Tensor):

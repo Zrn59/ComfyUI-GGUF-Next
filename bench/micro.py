@@ -11,6 +11,9 @@ perf_counter); bench/run.py runs the sides in ABBA order over several rounds and
 - load: GGUF file to state dict (loader.gguf_clip_loader / gguf_sd_loader) for the files of the "load" suite,
   cold (file and its mmproj evicted from the page cache) then warm: wall time, the process's anonymous memory
   (RssAnon + VmSwap, sampled every 5 ms) at its peak and with the state dict still alive, bytes read from disk.
+- unload: a diffusion model kept memory-mapped (Unet Loader (GGUF/Advanced), mmap_policy "keep mmap"), loaded by
+  ComfyUI's load_models_gpu (partly, on a small GPU), unloaded (unload_all_models), loaded and unloaded again:
+  time of each step and the anonymous memory it leaves (M5, restore on unload).
 
     python bench/micro.py --pack . --comfy ~/ComfyUI --suite micro --device cuda --out micro.json
 """
@@ -232,11 +235,50 @@ def load(ctx, args):
     return out
 
 
+def unload(ctx, args):
+    import gc
+    import comfy.model_management as mm
+    import suites
+    torch = ctx.torch
+    try:
+        import ctypes
+        trim = ctypes.CDLL("libc.so.6").malloc_trim
+    except (OSError, AttributeError):
+        trim = None
+    out = {}
+    for _folder, name in suites.SUITES["unload"]["files"]:
+        label = f"unload/{os.path.basename(name)[:-5]}"
+        model = ctx.side.nodes.UnetLoaderGGUFAdvanced().load_unet(name, dequant_dtype="default", patch_dtype="default",
+                                                                 patch_on_device=False, mmap_policy="keep mmap")[0]
+        gc.collect()
+        if trim is not None:
+            trim(0)
+        base = _anon_mib()
+        for step in ("load", "unload", "reload", "unload_again"):
+            anon0 = _anon_mib()
+            sampler = _PeakAnon(anon0)
+            t0 = time.perf_counter()
+            if step in ("load", "reload"):
+                mm.load_models_gpu([model])
+            else:
+                mm.unload_all_models()
+            torch.cuda.synchronize()
+            dt = time.perf_counter() - t0
+            peak = sampler.stop()
+            anon1 = _anon_mib()
+            out[f"{label}/{step}"] = {"ms": dt * 1000, "anon_peak_mib": max(peak, anon1) - anon0,
+                                      "anon_end_mib": anon1 - base, "loaded_mib": model.loaded_size() / 2**20}
+            print(f"{label}/{step}: {dt:.2f} s, anonymous memory {anon1 - base:+.0f} MiB", flush=True)
+        del model
+        gc.collect()
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pack", required=True)
     ap.add_argument("--comfy", default=os.environ.get("COMFYUI_PATH"))
-    ap.add_argument("--suite", choices=("micro", "layer", "load"), required=True)
+    ap.add_argument("--suite", choices=("micro", "layer", "load", "unload"), required=True)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0, help="case order (bench/run.py passes the round)")
@@ -251,7 +293,7 @@ def main():
     else:  # one thread per physical core, the same in every process
         torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
     t0 = time.time()
-    results = {"micro": micro, "layer": layer, "load": load}[args.suite](ctx, args)
+    results = {"micro": micro, "layer": layer, "load": load, "unload": unload}[args.suite](ctx, args)
     env = {"torch": torch.__version__, "device": args.device, "seconds": round(time.time() - t0, 1),
            "gpu": torch.cuda.get_device_name(0) if args.device == "cuda" else None,
            "tf32_matmul": torch.backends.cuda.matmul.allow_tf32, "matmul_precision": torch.get_float32_matmul_precision(),

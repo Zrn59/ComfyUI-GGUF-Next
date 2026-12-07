@@ -78,3 +78,27 @@ def test_e2e_job_verdict():
     reshaped = _cmp(equal=False, structure=False)
     assert classify(flaky, reshaped, reshaped)[1]
     assert classify(flaky, _cmp(equal=False, decisions=False), _cmp(equal=False, decisions=False))[1]
+
+
+def test_intended_differences_are_listed_not_failed():
+    """compare.py's INTENDED: only the declared tensors and result paths (and what lies under them) move."""
+    compare = _bench_module("compare")
+    r = {"tensor_diffs": {"save/lin1.weight": "only in candidate", "hooks/none/lin": "max |diff| 1"},
+         "meta_diffs": ["/facts/save: \"RuntimeError: x\" -> \"ok\"", "/merge_plain_values/lin1.weight/raw: a -> b",
+                        "/merge_plain_values/lin3.weight/raw: a -> b", "/facts/saved: a -> b"]}
+    out = compare.split_intended("interop", r)
+    assert list(out["tensor_diffs"]) == ["hooks/none/lin"]
+    assert out["meta_diffs"] == ["/merge_plain_values/lin3.weight/raw: a -> b", "/facts/saved: a -> b"]
+    assert len(out["intended"]) == 3
+    assert compare.split_intended("layers", {"tensor_diffs": {"save/x": "d"}, "meta_diffs": []})["tensor_diffs"] == {"save/x": "d"}
+
+
+def test_failed_patches_are_decisions():
+    """A LoRA that ComfyUI could not apply (it logs the error and leaves the weight unpatched) is recorded as an event
+    and compared, like a load decision: the image changes with it."""
+    e2e = _bench_module("e2e")
+    log = ("\x1b[31m[ERROR]\x1b[0m ERROR lora diffusion_model.blocks.3.mlp.weight Allocation on device 0 would exceed "
+           "allowed memory. (out of memory)\n[INFO] Requested to load QwenImage21\n")
+    events = e2e._parse_events(log)
+    assert [e["event"] for e in events] == ["patch_failed", "request"]
+    assert e2e.decisions({"apply_model": [], "events": events})["events"][0] == ["patch_failed", "lora", "diffusion_model.blocks.3.mlp.weight"]

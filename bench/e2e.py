@@ -128,6 +128,9 @@ EVENTS = [
     (re.compile(r"Model (\S+) prepared for dynamic VRAM loading\. (\d+)MB Staged\. (\d+) patches attached"), "dynamic", (1, 2, 3), ()),
     (re.compile(r"Unloaded partially: ([\d.]+) MB freed"), "unload_partial", (), (1,)),
     (re.compile(r"([1-9]\d*) models unloaded"), "unloaded", (1,), ()),  # "0 models unloaded" decides nothing
+    # a weight adapter that failed (ComfyUI logs "ERROR <adapter> <key> <error>" and leaves the weight unpatched: an
+    # out-of-memory error in a LoRA's matmul silently drops it from that layer, and the image changes)
+    (re.compile(r"ERROR (lora|loha|lokr|glora|oft|boft|diff|set) (\S+) (.+)"), "patch_failed", (1, 2), (3,)),
 ]
 STARTUP = re.compile(r"Using \S+ attention|Set vram state|DynamicVRAM|cuda malloc|Device:|pytorch version|ComfyUI version")
 

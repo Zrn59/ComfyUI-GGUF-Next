@@ -161,6 +161,8 @@ SUITES = {
     "load": {"kind": "process", "devices": ("cpu",), "rounds": 3, "floor": 0.05, "files": [
         ("clip", LTX_TE), ("clip", QWEN21_TE), ("clip", MINIMAX_TE), ("clip", QWEN35_9B), ("clip", GEMMA4_E2B),
         ("clip", QWEN25VL), ("unet", LTX), ("unet", ANIMA)]},
+    # a model kept memory-mapped, partly on the GPU, unloaded and loaded again (M5: restore on unload)
+    "unload": {"kind": "process", "devices": ("cuda",), "rounds": 3, "floor": 0.05, "files": [QWEN21]},
     # Anima Q4_K_M, 8 steps: 512² and 1024², the turbo LoRA (patched at load, applied on every forward), cfg 4 (batched)
     "e2e-quick": {"kind": "server", "rounds": 3, "minutes": 2, "models": [ANIMA, ANIMA_TE, ANIMA_LORA], "jobs": [
         job("anima_512", 1, anima(512), 0.02),  # cold: text encoder and model load

@@ -13,7 +13,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | Embedding RAM fix (from M5) | **done** | see below |
 | M8 Kernel infra + exact LoRA | **done** | see below |
 | M9 Dequant tiers (CUDA compat tier) | **done** | see below |
-| M5–M7, M10–M13 | pending | order since D9: M5, M6, M7, M10–M13 |
+| M5 Classic backend, surgical | **done** | see below |
+| M6, M7, M10–M13 | pending | order since D9: M6, M7, M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -727,6 +728,129 @@ What could still be better:
 - Exactness rests on inductor's `emulate_precision_casts`. The gate checks every combination at run time, and CI
   runs against torch releases.
 - The precise tier for `compile_dequant` (E5) moves to M6 with D9.
+
+### M5 — classic backend, surgical (done 2026-12-07)
+
+What was built:
+- Model saving and merging (`GGUFModelPatcher` in `nodes.py`; both failed in 0.1.3, M2):
+  - `patch_weight_to_device` takes ComfyUI's `return_weight` / `force_cast`. With `return_weight=True`, ComfyUI's way
+    of saving a model, a quantized weight goes through its layer's own `get_weight`: dequantized to the model's compute
+    dtype (`manual_cast_dtype`, else `get_dtype()`, else a text encoder's single dtype, else float32), with the loader's
+    `dequant_dtype` and the patches applied after dequantization, as in a forward pass. Unquantized weights get their
+    patches as the patcher bakes them, or come as they are when baked already.
+  - `model_state_dict_for_saving`: every GGML layer's weight and bias becomes ComfyUI's `LazyCastingParam` over a meta
+    tensor of the saved dtype and logical shape. safetensors writes the header from it and asks for the data one
+    tensor at a time. ComfyUI's own version wrapped raw blocks in a float parameter (0.1.3's RuntimeError) and kept
+    the fake meta tensors of a fully loaded GGUF layer's state dict.
+  - `model_state_dict` drops the VRAM estimate's fake `<layer>.temp.weight` entry (ModelMerge, hooks and
+    `add_patches` read it).
+  - `get_key_patches` gives quantized weights a convert function that dequantizes them. ComfyUI casts the raw blocks
+    to its float intermediate dtype before converting; byte values survive that cast exactly (integers up to 255 in
+    fp16, bf16 and fp32), so they are cast back and dequantized in that dtype.
+- RAM (`gguf_next/classic/offload.py`, no ComfyUI imports):
+  - Heap trim (`malloc_trim`, glibc) after every load and unload. Found by recording glibc's heap at the end of each
+    prompt (`bench/perf_nodes`, mallinfo2): switching between Anima and Qwen-Image 2.1 left 2.5 GB of freed weight
+    buffers inside the heaps (M9 code, `bench/results/switch-quiet-20261207-133512-m9-mallinfo.json`). Once one freed
+    chunk has raised glibc's mmap threshold, every buffer up to 32 MB comes from the heaps. The trim returned 3.2 GB in
+    0.2 s in a test, and takes under 1 ms when there is nothing to return.
+  - The mmap release copies on the host (`module._apply(lambda t: t.to(offload_device, copy=True))`): the bytes and
+    placement of 0.1.3's round trip through the GPU, without VRAM; a no-op where the round trip was one.
+  - Restore on unload, for models the patcher kept memory-mapped. The loader registers every GGUF file mapping by
+    address; before the model first goes to the GPU, the patcher records the parameters whose data lies in one
+    (`FileBacking`, on the model, so clones share it). Unloading to the CPU re-points every recorded parameter that is
+    off the CPU to its file data, and ComfyUI's `.to(cpu)` has nothing left to copy. `partially_unload` moves modules
+    one at a time: for the duration of that call a module's own `.to(cpu)` re-points first. Keys with a live backup
+    (patched or hooked unquantized weights) are left to ComfyUI's restore. The copy-to-RAM policy keeps its copies.
+  - Read-ahead for models kept memory-mapped: every GGML layer whose weight stayed on the CPU gets a handle, touched
+    on each call. It learns the order in which layers run (each layer remembers which one ran after it) and asks the
+    kernel to read the next 512 MiB of file-backed weights (`madvise(MADV_WILLNEED)` from a helper thread, Linux), in
+    2 MiB pieces. The page cache then holds them before the copy faults them in, whatever the kernel's mmap miss
+    counter says. Not under torch.compile.
+  - Found after the benchmarks: the kernel reads at most one read-ahead window per `MADV_WILLNEED` call
+    (`force_page_cache_ra` caps it at max(io_pages, ra_pages), 4 MiB on this btrfs). The first version advised each
+    tensor in one call and so read only its first 4 MiB: `mincore` showed 4 of 64 MiB resident after one call over
+    64 MiB, all 64 after 2 MiB pieces. The 3-round `te`, `minimax` and `ltx` runs below used that first version.
+- Smaller:
+  - `GGMLOps.Embedding`: a table of 64k+ rows, which always takes the file's tensor at load, starts as a zero-stride
+    placeholder instead of an allocated table (Windows commits the memory: 2 GB for Gemma 4 12B's table). A table the
+    file lacks is allocated at load, uninitialized, as 0.1.3 had it.
+  - `ggml_aware_cast_bias_weight` passes every call on as made; 0.1.3 always added `offloadable`.
+  - `pin_weight_to_device` never pins a GGMLTensor (explicit; ComfyUI's pin gate refused the class already).
+  - The duplicate-install warning looks for a registration of the `UnetLoaderGGUF` node id in another pack's
+    `nodes.py` or `__init__.py`; ComfyUI-MultiGPU defines a class of that name without registering it.
+- Harness:
+  - `INTENDED` in `bench/compare.py`: differences made on purpose, by tensor name or result path with the reason,
+    reported and not failed. Only where 0.1.3 raised an error or under a documented exception: here saving and merging
+    in `interop`.
+  - A weight adapter that fails is a recorded event (`patch_failed`, from ComfyUI's "ERROR lora <key> <error>" log
+    line) and part of the compared decisions; run.py prints the count per job.
+  - `bench/micro.py --suite unload`: a model kept memory-mapped, loaded partly onto the GPU, unloaded, loaded and
+    unloaded again, one process per side and round.
+  - glibc heap statistics in every prompt record (`bench/perf_nodes`).
+- Tests: `tests/test_classic.py` (17), the contract test for every new override, the comparator's intended
+  differences and failed-patch events.
+
+Tried and dropped: copying a quantized layer's weights on ComfyUI's offload stream, as ComfyUI's own layers do with
+`--async-offload` (the NVIDIA default). Same bits, and Qwen-Image 2.1 at 512² went from 1.58 to 1.27 s/step, but on
+4 GB it ran out of VRAM:
+- The first version kept each raw copy alive with `record_stream`. With the CPU no longer blocked by the copies, they
+  piled up: 3746 instead of 2914 MiB, and a dequantization ran out of memory.
+- With ComfyUI's protocol (the offload stream waits for the compute stream after the dequantization, so freed copies
+  are reused in stream order), memory stayed bounded in a test where the GPU is slower than the copies. In
+  `e2e-qwen`, though, the viggle LoRA jobs ran out of VRAM in the LoRA's matmul on 60–112 layers per server
+  (0.1.3: 8–12; M9's single run: 0). ComfyUI's LoRA code logs that error and leaves the layer without the LoRA, so
+  the jobs "succeeded" with a different image. After such errors the server twice aborted in cudaMallocAsync's
+  free (`CUDA error: invalid argument`).
+- The runs are kept as `bench/results/switch-quiet-20261207-170651-m5-offload-stream.json` and
+  `...-160232-m5-offload-stream-smoke.json`; the e2e-qwen run has no results file (the server died in its last job).
+- It needs a VRAM budget that covers the copies in flight next to the LoRA's temporaries, and its own decision
+  record; later, with M7's file streaming or M11's resident LoRA factors.
+
+Found in 0.1.3: on this 4 GB GPU the viggle LoRA jobs of `e2e-qwen` lose the LoRA on 4–7 layers per job, in every
+run, a different set each time (blocks 4–7 in one run, 5–7 in another, 4, 5 and 10–12 in a third). ComfyUI's
+`LoRAAdapter.calculate_weight` catches the out-of-memory error of its matmul and returns the weight unpatched, with
+one log line, and the job reports success. That is M3's "non-reproducible job after an out-of-memory error". With
+M9's smaller dequantization temporaries it happened in 1 of 6 viggle jobs of M5's run (4 layers); the other five
+are bit-identical across rounds. The harness now records each failed patch as a decision (`patch_failed`) and
+prints the count per job.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 281 passed (0.1.3's expected failure is fixed) | 10 min |
+| `bench/compare.py`, CPU and CUDA, every scenario | identical, plus the 25 intended differences of model saving and merging in `interop` | 8 min |
+| `bench/e2e.py`, 13 jobs in 3 configurations | identical, outputs and decisions | 6 min |
+| `unload`, 3 rounds against 0.1.3 | Qwen-Image 2.1 kept memory-mapped with 2.3 GB on the GPU: an unload left 2168 MiB of new anonymous RAM and took 824 ms, now 0.1 MiB and 67 ms; loading it again 500 → 417 ms; the first load the same. Two "worse" rows are 0.5 against 0.6 MiB | 2 min |
+| `switch`, 3 rounds against 0.1.3 | every latent identical in 6 of 6 runs, memory decisions identical. Anonymous RAM after the Anima jobs that follow a switch: 0.1.3 4.0–5.6 GiB (it varies by session), now 2.87–2.90 GiB in every round; after the Qwen-Image jobs 5.6 → 4.7 GiB. Steady s/step (M9's kernels): Anima 0.62 → 0.39, Qwen-Image 2.1 at 512² 2.35 → 1.58; Qwen-Image's VRAM peak 3650 → 2914 MiB. The first Anima job: +70 MiB and a 4.4 s longer first step, M9's compiled kernels (as in M9's `e2e-quick`) | 20 min |
+| `e2e-qwen`, 3 rounds against 0.1.3 | 0.1.3: the warm job runs out of VRAM in every run, so does the first viggle job, and the second viggle job loses the LoRA on 6–7 layers, a different set each run. Now every job runs; the warm and the second viggle job are bit-identical in 3 of 3 runs, the first viggle job lost the LoRA on 4 layers in 1 of 3 (see above). The cold job identical in 6 of 6: 6.01 → 5.22 s/step, VRAM peak 3610 → 2954 MiB (M9) | 22 min |
+| `te`, 3 rounds against 0.1.3 | every conditioning identical to 0.1.3. Gemma 4 12B on the GPU: 0.1.3 runs out of VRAM every time; now load + encode 53.8 s, a second encode 10.7 s (the 10 GiB encoder kept memory-mapped with every weight offloaded; M9's single run: 104 s and 82 s, a gap the read-ahead does not explain, below). Load + encode: Qwen3-VL-8B 13.2 → 7.2 s, Qwen3-VL-32B 20.4 → 15.2 s, Qwen3.5-9B 20.6 → 10.0 s ("same" by the spread rule); second encodes 2.77 → 1.76 s, 10.4 → 6.1 s, 3.0 → 2.0 s. VRAM peaks lower. Anonymous RAM after encoding +0.3 GiB: the same in M9's single run, its compiled-kernel machinery | 18 min |
+| `minimax`, 3 rounds against 0.1.3 | latents identical in 6 of 6 runs. MiniMax H3 (10.9 GiB, kept memory-mapped, read-ahead on): 9.31 → 7.24 s/step in a server's first job, 8.90 → 6.83 s/step in the second (M9's kernels and the first read-ahead version together); torch VRAM peak 2387 → 1936 MiB; disk reads the same. First job's first step +1.2 s (M9's compiles) | 18 min |
+| `ltx`, 3 rounds against 0.1.3 | latents identical in 6 of 6 runs (LTX bit for bit across fresh servers, open since M3). The first read-ahead version missed its target, the 8 GiB cgroup's 17 s/step for a server's second job: 68.0 → 62.5 s/step there ("same"; wall time 590 → 547 s, "better"). First jobs 15–40 s/step on both sides (spread 104%). VRAM peak 3556 → 3006 MiB (M9) | 81 min |
+| First read-ahead version on/off, Gemma 4 12B on the GPU in a bare process, the file dropped from the page cache first | load + first encode 24.8 → 15.2 s, a second encode 11.5 → 11.6 s. So M9's single `te` run (second encode 82 s) was slow for another reason, not reproduced | 3 min |
+| `MADV_POPULATE_READ` after the read-ahead (first version), to map the pages so they count as in use: `ltx`, this code only, 1 round | second job 69.3 s/step: no gain; dropped | 12 min |
+| Final read-ahead (2 MiB pieces): `ltx`, this code only, 1 round | first job 12.9 s/step; second job 40.5 s/step, its first step 14.8 s and wall time 299 s (3-round run above: 62.5–63.8 s/step with the first version, 64–70 with 0.1.3; first steps 100–121 s). One run: LTX varies 2–3× between servers | 8 min |
+| Final read-ahead on/off, Gemma 4 12B in a bare process as above | load + first encode 19.4 → 15.3 s, a second encode 12.3 → 11.7 s | 3 min |
+| `e2e-quick`, 3 rounds against 0.1.3 (regression check) | every latent identical in 6 of 6 runs. Steady s/step as with M9 (512² 0.612 → 0.383, 1024² 1.688 → 1.450, turbo LoRA at 1024² 1.991 → 1.655): the new per-call hook costs nothing measurable. Anonymous RAM after the LoRA and cfg 4 jobs 3.9 → 2.8 GiB (M9: 4.06 GiB; the heap trim). First jobs +70 MiB (M9) | 15 min |
+
+What M9 already fixed among M3's out-of-VRAM cases (single runs of M9's code,
+`bench/results/*-m9-oomcheck.json`): Qwen-Image 2.1 at 1024² runs its warm second job (5.23 s/step, torch peak 2430
+MiB) and the viggle jobs (6.85 s/step); Gemma 4 12B encodes on the 4 GB GPU (load + encode 104 s, a second encode
+82 s, torch peak 2127 MiB).
+
+What could still be better:
+- Restore on unload covers models kept memory-mapped. A model copied to RAM copies its GPU part back on unload, as in
+  0.1.3: that is what the copy policy is for.
+- The trim makes free RAM visible again, so the automatic policy copies a model into RAM where it kept it
+  memory-mapped before (switch suite: Qwen3-VL-8B, 7.9 GiB, after three switches). Same bits and GPU decisions;
+  more RAM in use.
+- LTX-2.5's second job in a session: 40 s/step in one run with the final read-ahead, against the 8 GiB cgroup's
+  17 s/step. A 3-round `ltx`, `minimax` and `te` run with the final read-ahead is still to do.
+- Read-ahead and the heap trim are Linux-only; Windows has PrefetchVirtualMemory and no glibc heap (untested).
+- Copies of offloaded quantized weights still block the GPU's queue (tried and dropped above).
+- LoRA extraction (LoraExtract) from a GGUF model still sees the meta placeholders of a GGUF layer's state dict.
+  Hook LoRAs on quantized weights (E3) are M6.
+- A LoRA that runs out of VRAM is silently dropped from its layer by ComfyUI itself. The pack could reserve the LoRA
+  math's VRAM next to the dequantization reserve, but that moves memory decisions (R2): for M6 with the Legacy node.
 
 ## Context
 

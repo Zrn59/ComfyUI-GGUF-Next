@@ -1,6 +1,8 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
-# Modified by ComfyUI-GGUF-Next: compile_dequant option, load-time dequant hook, duplicate install warning
+# Modified by ComfyUI-GGUF-Next: compile_dequant option, load-time dequant hook, duplicate install warning,
+# model saving and merging, RAM handling on load and unload (gguf_next/classic/offload.py)
 import os
+import re
 import torch
 import logging
 import inspect
@@ -15,14 +17,20 @@ import comfy.model_patcher
 import comfy.model_management
 import folder_paths
 
-from .ops import GGMLOps, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
+from .ops import GGMLOps, GGMLLayer, GGMLTensor, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
+from .ops import _copy_convrot_attrs, _plain
 from .loader import gguf_sd_loader, gguf_clip_loader
-from .dequant import is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
+from .dequant import dequantize_tensor, is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
 from .memory import MMAP_POLICIES, annotate_file_path, dequant_reserve_bytes, release_mmap_policy, reserve_dequant_memory
 from . import dynamic
 from .gguf_next.kernels import lora as lora_kernels
+from .gguf_next.classic import offload
 
 logging.info(f"ComfyUI-GGUF-Next: native dequant for {', '.join(supported_qtypes())}")
+
+# a pack registering the "UnetLoaderGGUF" node ID (city96's and its forks); comfyui-multigpu defines a class of
+# that name for its own nodes without registering it, and was reported by the old test ("class UnetLoaderGGUF")
+_REGISTERS_GGUF_NODES = re.compile(r"""["']UnetLoaderGGUF["']\s*:""")
 
 def warn_on_duplicate_install():
     """Both packs register the same node IDs - whichever loads last silently wins."""
@@ -34,11 +42,13 @@ def warn_on_duplicate_install():
             path = os.path.join(root, name)
             if path == here or name.endswith(".disabled") or not os.path.isdir(path):
                 continue
-            node_file = os.path.join(path, "nodes.py")
-            if os.path.isfile(node_file):
-                with open(node_file, "r", encoding="utf-8", errors="ignore") as f:
-                    if "class UnetLoaderGGUF" in f.read():
-                        dupes.append(name)
+            for file_name in ("nodes.py", "__init__.py"):
+                node_file = os.path.join(path, file_name)
+                if os.path.isfile(node_file):
+                    with open(node_file, "r", encoding="utf-8", errors="ignore") as f:
+                        if _REGISTERS_GGUF_NODES.search(f.read()):
+                            dupes.append(name)
+                            break
     except OSError:
         return
     if dupes:
@@ -67,8 +77,14 @@ update_folder_names_and_paths("clip_gguf", ["text_encoders", "clip"])
 class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     patch_on_device = False
     mmap_policy = "auto"
+    mmap_kept = False # this patcher's load kept the model memory-mapped: restore on unload, read-ahead
 
-    def patch_weight_to_device(self, key, device_to=None, inplace_update=False):
+    def patch_weight_to_device(self, key, device_to=None, inplace_update=False, return_weight=False, force_cast=False):
+        # return_weight / force_cast: ComfyUI's current signature. return_weight=True is how ComfyUI saves a model
+        # (ModelSave, CheckpointSave, CLIPSave, which failed in 0.1.3). force_cast comes from ComfyUI's dynamic
+        # patcher only and changes nothing here.
+        if return_weight:
+            return weight_for_saving(self, key, device_to)
         if key not in self.patches:
             return
         weight = comfy.utils.get_attr(self.model, key)
@@ -107,16 +123,44 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
                 patches = getattr(p, "patches", [])
                 if len(patches) > 0:
                     p.patches = []
+            backing = self._restore_on_unload(device_to)
+            if backing is not None: # ComfyUI's .to() below then has nothing to copy for these weights
+                backing.repoint_all(self.model, self._patched_keys())
         # TODO: Find another way to not unload after patches
-        return super().unpatch_model(device_to=device_to, unpatch_weights=unpatch_weights)
+        out = super().unpatch_model(device_to=device_to, unpatch_weights=unpatch_weights)
+        if unpatch_weights:
+            offload.trim_heap()
+        return out
 
+    def partially_unload(self, device_to, *args, **kwargs):
+        backing = self._restore_on_unload(device_to)
+        if backing is None:
+            return super().partially_unload(device_to, *args, **kwargs)
+        with backing.on_module_moves(self.model, self._patched_keys):
+            freed = super().partially_unload(device_to, *args, **kwargs)
+        offload.trim_heap()
+        return freed
+
+    def _restore_on_unload(self, device_to):
+        """The model's file backing (gguf_next/classic/offload.py), when unloading it to the CPU re-points weights
+        to their file mapping: for models this patcher kept memory-mapped."""
+        if not self.mmap_kept or device_to is None or torch.device(device_to).type != "cpu":
+            return None
+        return getattr(self.model, "_gguf_file_backing", None)
+
+    def _patched_keys(self):
+        """Weights ComfyUI restores from its own backups (patched or hooked unquantized weights)."""
+        return set(self.backup) | set(getattr(self, "hook_backup", {}))
 
     def pin_weight_to_device(self, key):
         op_key = key.rsplit('.', 1)[0]
         if not self.mmap_released and op_key in self.named_modules_to_munmap:
-            # TODO: possible to OOM, find better way to detach
-            self.named_modules_to_munmap[op_key].to(self.load_device).to(self.offload_device)
+            offload.release_to_ram(self.named_modules_to_munmap[op_key], self.load_device, self.offload_device)
             del self.named_modules_to_munmap[op_key]
+        # GGUF weights are never pinned: ComfyUI's pin gate refuses the GGMLTensor class anyway, and this keeps a
+        # memory-mapped model out of pinned RAM should that gate ever change
+        if isinstance(comfy.utils.get_attr(self.model, key), GGMLTensor):
+            return
         super().pin_weight_to_device(key)
 
     mmap_released = False
@@ -127,6 +171,9 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
             reason = "mmap_policy is 'keep mmap'" if self.mmap_policy == "keep mmap" else "it is larger than free RAM"
             logging.info(f"ComfyUI-GGUF: keeping the model ({self.model_size() / 2**30:.1f} GiB) memory-mapped instead of copying it to RAM: {reason}")
             self.mmap_released = True # nothing to release, weights stay file-backed
+            self.mmap_kept = True
+            if getattr(self.model, "_gguf_file_backing", None) is None: # before anything goes to the GPU
+                self.model._gguf_file_backing = offload.FileBacking(self.model)
         if not self.mmap_released:
             self.named_modules_to_munmap = dict(self.model.named_modules())
 
@@ -151,10 +198,11 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
             if linked and self.load_device != self.offload_device:
                 logging.info(f"Attempting to release mmap ({len(linked)})")
                 for _, m in linked:
-                    # TODO: possible to OOM, find better way to detach
-                    m.to(self.load_device).to(self.offload_device)
+                    offload.release_to_ram(m, self.load_device, self.offload_device)
             self.mmap_released = True
             self.named_modules_to_munmap = {}
+        offload.attach_readahead(self.model, GGMLLayer, enabled=self.mmap_kept)
+        offload.trim_heap() # weights that went to the GPU left their RAM copies in the heap
 
     def clone(self, *args, **kwargs):
         src_cls = self.__class__
@@ -165,11 +213,145 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         # GGUF specific clone values below
         n.patch_on_device = getattr(self, "patch_on_device", False)
         n.mmap_released = getattr(self, "mmap_released", False)
+        n.mmap_kept = getattr(self, "mmap_kept", False)
         n.gguf_path = getattr(self, "gguf_path", None)
         n.mmap_policy = getattr(self, "mmap_policy", "auto")
         if src_cls != GGUFModelPatcher:
             n.size = 0 # force recalc
         return n
+
+    # ModelSave / CheckpointSave / CLIPSave and the ModelMerge nodes (all failed in 0.1.3)
+    def model_state_dict(self, filter_prefix=None):
+        sd = super().model_state_dict(filter_prefix)
+        for k in [k for k in sd if is_reserve_key(self.model, k)]:
+            sd.pop(k)
+        return sd
+
+    def get_key_patches(self, filter_prefix=None):
+        p = super().get_key_patches(filter_prefix)
+        for k, v in p.items():
+            weight, convert = v[0]
+            if isinstance(weight, GGMLTensor) and is_quantized(weight):
+                p[k] = [(weight, DequantizeOnConvert(weight, convert))] + list(v[1:])
+        return p
+
+    def model_state_dict_for_saving(self, model=None, prefix=""):
+        return state_dict_for_saving(self, self.model if model is None else model, prefix)
+
+def is_reserve_key(model, key):
+    """The VRAM-estimate entry ops.GGMLLayer puts in the state dict of the largest quantized layer,
+    "<layer>.temp.weight": a meta tensor with no parameter behind it."""
+    if not key.endswith("temp.weight"):
+        return False
+    layer_key = key[:-len("temp.weight")].rstrip(".")
+    try:
+        layer = comfy.utils.get_attr(model, layer_key) if layer_key else model
+    except AttributeError:
+        return False
+    return isinstance(layer, GGMLLayer) and layer.largest_layer and "temp" not in layer._modules
+
+def save_dtype(patcher):
+    """The dtype quantized weights are saved in: the model's compute dtype, which its layers dequantize to."""
+    m = patcher.model
+    dtype = getattr(m, "manual_cast_dtype", None)
+    if dtype is None and hasattr(m, "get_dtype"):
+        try:
+            dtype = m.get_dtype()
+        except Exception:
+            dtype = None
+    if dtype is None:
+        dtypes = getattr(m, "dtypes", None) # text encoders
+        if isinstance(dtypes, (set, frozenset, list, tuple)) and len(dtypes) == 1:
+            dtype = next(iter(dtypes))
+    return dtype if isinstance(dtype, torch.dtype) and dtype.is_floating_point else torch.float32
+
+def weight_for_saving(patcher, key, device_to=None):
+    """patch_weight_to_device(key, return_weight=True): the weight as the model computes with it. A quantized weight
+    goes through its layer's own get_weight (dequantized to the compute dtype with the layer's dequant_dtype, its
+    patches applied after dequantization, as in a forward pass); an unquantized one gets its patches as
+    patch_weight_to_device bakes them, unless they are baked in already."""
+    weight = comfy.utils.get_attr(patcher.model, key)
+    patches = patcher.patches.get(key)
+    if isinstance(weight, GGMLTensor) and is_quantized(weight):
+        op_key = key.rpartition(".")[0]
+        layer = comfy.utils.get_attr(patcher.model, op_key) if op_key else None
+        w = GGMLTensor(_plain(weight), tensor_type=weight.tensor_type, tensor_shape=weight.tensor_shape)
+        _copy_convrot_attrs(weight, w)
+        if device_to is not None:
+            w = w.to(device_to)
+        if patches:
+            w.patches = [(patches, key)]
+        dtype = save_dtype(patcher)
+        out = layer.get_weight(w, dtype) if isinstance(layer, GGMLLayer) else dequantize_tensor(w, dtype)
+        return _plain(out).to(dtype)
+    if patches and key not in patcher.backup:
+        if device_to is not None:
+            temp_weight = comfy.model_management.cast_to_device(weight, device_to, torch.float32, copy=True)
+        else:
+            temp_weight = weight.to(torch.float32, copy=True)
+        out_weight = comfy.lora.calculate_weight(patches, temp_weight, key)
+        weight = comfy.float.stochastic_rounding(out_weight, weight.dtype)
+    return _plain(weight)
+
+def state_dict_for_saving(patcher, model, prefix):
+    """ModelPatcher.model_state_dict_for_saving for a GGUF model. ComfyUI's version wraps raw quantized blocks in a
+    float parameter (a RuntimeError) and keeps the fake meta tensors a GGUF layer's state dict holds. Here every GGML
+    layer's weight and bias is a lazy parameter (ComfyUI's LazyCastingParam) over a meta tensor of the saved dtype
+    and shape: safetensors writes that header and asks for the data, which weight_for_saving computes one tensor at
+    a time. Other entries as in ComfyUI."""
+    lazy = getattr(comfy.model_patcher, "LazyCastingParam", None)
+    dtype = None
+    out = {}
+    for k, v in model.state_dict().items():
+        if is_reserve_key(model, k):
+            continue
+        op_key, _, name = k.rpartition(".")
+        try:
+            op = comfy.utils.get_attr(model, op_key) if op_key else model
+        except AttributeError:
+            op = None
+        if name not in ("weight", "bias") or op is None:
+            out[k] = v
+            continue
+        if isinstance(op, GGMLLayer):
+            w = getattr(op, name, None)
+            if w is None:
+                out[k] = v
+                continue
+            if is_quantized(w):
+                dtype = dtype or save_dtype(patcher)
+                carrier = torch.empty(tuple(w.tensor_shape), dtype=dtype, device="meta")
+            else:
+                carrier = torch.empty(tuple(w.size()), dtype=w.dtype, device="meta")
+        elif not hasattr(op, "comfy_cast_weights") or getattr(op, "comfy_patched_weights", False) is True:
+            out[k] = v
+            continue
+        else:
+            carrier = comfy.utils.get_attr(patcher.model, prefix + k)
+        if lazy is None: # a ComfyUI without lazy saving (it doesn't call this either): the weight itself
+            out[k] = weight_for_saving(patcher, prefix + k, patcher.load_device).to("cpu")
+        else:
+            out[k] = lazy(patcher, prefix + k, carrier)
+    return out
+
+class DequantizeOnConvert:
+    """get_key_patches' convert function for a quantized GGUF weight (ModelMergeSimple and the other merge nodes,
+    original weights for hook patches). ComfyUI casts the weight to its float intermediate dtype before converting
+    it (comfy.lora.calculate_weight): the raw block bytes come through that cast exactly (integers up to 255 are
+    exact in fp16, bf16 and fp32), so they are cast back and dequantized to that dtype. On the raw tensor itself it
+    dequantizes to float32."""
+    def __init__(self, weight, convert):
+        self.weight = weight
+        self.convert = convert
+
+    def __call__(self, t, inplace=False, **kwargs):
+        w = self.weight
+        dtype = t.dtype if t.dtype.is_floating_point else torch.float32
+        raw = t if t.dtype == w.dtype else t.to(w.dtype)
+        q = GGMLTensor(_plain(raw), tensor_type=w.tensor_type, tensor_shape=w.tensor_shape)
+        _copy_convrot_attrs(w, q)
+        out = _plain(dequantize_tensor(q, dtype))
+        return self.convert(out, inplace=inplace, **kwargs) if self.convert is not None else out
 
 class GGUFLoraPatch:
     """A LoRA patch on a dequantized GGUF weight, computed like the regular path (GGMLLayer.get_weight):

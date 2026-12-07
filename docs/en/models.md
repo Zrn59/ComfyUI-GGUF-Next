@@ -57,6 +57,17 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 - The pack knows the tensor types itself. A file with a type the installed gguf-py doesn't know (MXFP4, NVFP4 or Q1_0 with gguf-py 0.13) loads anyway.
 - Big-endian files, GGUF version 1 and damaged files are refused with an error that says why. Tensors with more than 4 dimensions (some older Wan and HunyuanVideo conversions) load.
 
+## Saving, merging and memory (0.2)
+
+- **Saving.** ModelSave, CheckpointSave and CLIPSave work with GGUF models; in 0.1.3 they failed. Each GGUF weight is saved as the model computes with it: dequantized to the model's compute dtype (bf16 or fp16 for most diffusion models), with its LoRA applied. The result is an ordinary safetensors checkpoint, not a GGUF file. Unquantized weights keep their dtype.
+- **Merging.** ModelMergeSimple, ModelAdd, ModelSubtract and the CLIP merge nodes work with a GGUF model as the second model: it hands over its weights dequantized. In 0.1.3 they failed. With a GGUF model as the first model, the merge is applied after dequantization on every step, like a LoRA.
+- **RAM over a session.** Loading and unloading models frees thousands of weight-sized buffers, which glibc used to keep inside the process. They now go back to the system after every load and unload (Linux). Switching between Anima and Qwen-Image 2.1, four times each (`switch` suite, 3 rounds): after every Anima job but the first the process holds 2.9 GiB of RAM; with 0.1.3, 4.0–5.6 GiB. Because free RAM is now measured right, the automatic `mmap_policy` copies a model into RAM a little more often than before.
+- **Models kept memory-mapped** (bigger than free RAM, or `mmap_policy` = `keep mmap`):
+  - Unloading no longer copies the weights that were on the GPU into RAM; they point back to the file. Qwen-Image 2.1 Q4_K_M with 2.3 GB on the GPU: an unload used to add 2.1 GiB of RAM and take 0.82 s; now it adds nothing and takes 0.07 s.
+  - The next layers' weights are read into the page cache ahead of their use (Linux). In a first run, LTX-2.5 (14.7 GiB on a 15 GiB machine) ran a session's second job at 40 s/step instead of 64–70 s/step with 0.1.3.
+- **Loading.** The first load of a model copied into RAM copies its offloaded layers on the CPU, with no round trip through the GPU.
+- Images and memory decisions are the same as 0.1.3's, bit for bit, in all of the above.
+
 ## Limitations
 
 - GPT-OSS (the Lens text encoder) and Ming-Image text encoders (MoE) do not load from any GGUF, in either tensor layout: ComfyUI builds their experts with `ops.MoEExperts`, which only its own quantized formats provide, not the GGUF layers. Planned for 0.2. Qwen3.5 (hybrid linear attention) and Gemma 4 in llama.cpp layout are converted (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs; the vision towers of these two are not mapped yet).

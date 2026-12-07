@@ -84,6 +84,24 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - The first steps of a session compile and check the kernels of the model's types. For Anima Q4_K_M that's 5 s with an empty inductor cache (its first job: 10.8 s instead of 8.4) and about 2 s in later sessions, which start from inductor's disk cache. At 512² each step is then 0.23 s faster. The compiles run in ComfyUI's own process with inductor's autotuning off. Its default pool of compile workers held about 5.7 GB of RAM in 13 processes, and its autotuning picked kernels up to 4× slower in some processes.
 - Not used under TorchCompileModel (the model is compiled from the regular kernels, as before), with `compile_dequant` (unchanged) and on the CPU, where inductor's C++ code rounds half-precision math differently.
 
+### M5: classic backend
+- Saving a GGUF model works. ModelSave, CheckpointSave and CLIPSave write each GGUF weight as the model computes with it: dequantized to the model's compute dtype, with its LoRA applied. The file is an ordinary safetensors checkpoint. In 0.1.3 saving failed (`only Tensors of floating point dtype can require gradients`).
+- Merging works with a GGUF model as the second model (ModelMergeSimple, ModelAdd, ModelSubtract, the CLIP merges): it hands over dequantized weights. In 0.1.3 the merge failed on the VRAM estimate's fake `temp.weight` key, and behind it on raw quantized blocks.
+- Everything that worked in 0.1.3 gives the same bits: `bench/compare.py` and `bench/e2e.py` find no difference. `bench/compare.py` now lists differences made on purpose (saving and merging, where 0.1.3 raised an error) instead of failing on them.
+- RAM over a session. Loading and unloading models frees thousands of weight-sized buffers that glibc kept inside the process; they now go back to the system after every load and unload (Linux). Switching between Anima and Qwen-Image 2.1 four times each (`switch` suite, 3 rounds against 0.1.3): after every Anima job but the first the process holds 2.9 GiB instead of 4.0–5.6 GiB, and after the Qwen-Image jobs 4.7 instead of 5.6 GiB. Because free RAM is now measured right, the automatic `mmap_policy` copies a model into RAM a little more often.
+- Models kept memory-mapped (bigger than free RAM, or `mmap_policy` = `keep mmap`):
+  - Unloading points the weights that were on the GPU back to the file instead of copying them into RAM. Qwen-Image 2.1 Q4_K_M with 2.3 GB on the GPU (`unload` suite, 3 rounds): an unload added 2.1 GiB of RAM and took 0.82 s; now it adds nothing and takes 0.07 s, and loading the model again takes 0.42 s instead of 0.50 s.
+  - The next layers' weights are read into the page cache before they are used (Linux), so they no longer fault in 4 KiB at a time once the kernel gives up reading around faults. LTX-2.5 (14.7 GiB, more than this laptop's RAM), the second job of a session: 64–70 s/step with 0.1.3, 40.5 s/step in a first run of the final version (one run; a three-round comparison is still to do).
+- The first load of a model copied into RAM copies its offloaded layers on the CPU, not through the GPU and back.
+- Found in 0.1.3: on a 4 GB GPU, Qwen-Image 2.1 at 1024² with the viggle LoRA lost the LoRA on 4–7 layers per job, a different set in every run. When a LoRA's math runs out of VRAM, ComfyUI logs an error and leaves that layer unpatched, and the job reports success. Since M9's kernels this happened in 1 of 6 viggle jobs (4 layers); the others are the same image, bit for bit, in every run. 0.1.3 also runs out of VRAM in a session's second Qwen-Image job, which since M9 runs (5.2 s/step). The benchmarks now count failed patches per job.
+- Gemma 4 12B (LTX-2.5's text encoder) encodes on a 4 GB GPU; with 0.1.3 it runs out of VRAM. Loading and encoding takes 54 s, a second prompt 11 s (`te` suite, 3 rounds; M9's run without read-ahead: 104 and 82 s). The other encoders: Qwen3-VL-8B 13.2 → 7.2 s for load and encode, Qwen3-VL-32B 20.4 → 15.2 s, second prompts 2.8 → 1.8 s and 10.4 → 6.1 s (with M4 and M9). Every conditioning is 0.1.3's, bit for bit.
+- Smaller:
+  - large token embeddings (64k+ rows) are no longer allocated before their weights load (2 GB of commit charge for Gemma 4 12B on Windows, which doesn't overcommit);
+  - the pack's `cast_bias_weight` wrapper passes every call on as made (0.1.3 always added `offloadable`, which ComfyUI before v0.3.68 doesn't take);
+  - GGUF weights are never pinned, explicitly;
+  - the duplicate-install warning no longer fires on ComfyUI-MultiGPU.
+- Tried and dropped: copying a partly loaded model's quantized weights on ComfyUI's offload stream. Same bits and 20% faster Qwen-Image steps, but on 4 GB the copies in flight pushed the viggle LoRA jobs out of VRAM on 60–112 layers, and twice the server aborted afterwards. Details in `PLAN.md`.
+
 ## Next 0.1.3
 
 ### Loaders
