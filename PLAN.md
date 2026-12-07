@@ -10,6 +10,7 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M2 Correctness comparators | **done** | see below |
 | M3 Bench & profiling + spikes | **done** | see below |
 | M4 Format core | **done** | see below |
+| Embedding RAM fix (from M5) | **done** | see below |
 | M5–M13 | pending | order since D9: M8, M9, M5, M6, M7, M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
@@ -549,9 +550,9 @@ Where the rest of a load goes now (profile of a warm Gemma 4 E2B load): the Gemm
 fp16 0.7 s, opening the file 0.24 s.
 
 What could still be better:
-- Token embeddings of 64k+ rows are dequantized to fp16 at load in one piece, with fp32 temporaries: the LTX
-  Gemma 4 12B peaks at 6.9 GB of anonymous RAM for a 2 GB table. Row chunks give the same bytes at about a third
-  of the peak (blocks are independent): M5.
+- Token embeddings of 64k+ rows are dequantized to fp16 at load in one piece, with temporaries of several bytes
+  per element: the LTX Gemma 4 12B peaks at 6.9 GB of anonymous RAM for a 2 GB table. Done right after M4 (next
+  section).
 - The Gemma 4 tokenizer rebuild is now most of that load (1.8 of 2.8 s); the strings could be decoded in bulk, or
   the rebuilt tokenizer cached per file within a session.
 - Parts 2..n of a split model still appear in the node lists; picking one gives an error naming the first part.
@@ -559,6 +560,55 @@ What could still be better:
 - Windows: the mapping is the same `np.memmap` gguf-py uses, but nothing ran on Windows yet (CI job).
 - The failing Gemma 4 12B job varies a lot before its out-of-memory error (47–89 s, a 3250 or 3730 MiB VRAM peak)
   in 0.1.3 against itself too; the `te` suite therefore has no load time for it until M5 fixes the error.
+
+### Embedding RAM fix (from M5, done 2026-12-07)
+
+Pulled forward from M5 at your request after M4's load benchmark showed the peak.
+
+What was built:
+- `dequant.dequantize_table(tensor, dtype)`: `dequantize_tensor` for a large 2-D table, 16M elements (a few thousand
+  rows) at a time into one preallocated output. Same values: every quant block decodes on its own and a row is
+  whole blocks. The whole table still goes through `dequantize_tensor` while `compile_dequant` is on, since 0.1.3
+  runs the first call per type eagerly and the rest compiled, and chunks would mix the two. The same applies to
+  tables of 16M elements or less, and to layouts other than plain rows.
+  - Before the chunks: one parallel pass over the raw blocks (`max()`), so pages of a file not yet in the page
+    cache come in long sequential runs as in the whole-table path. Without it, chunks made a cold LTX encoder load
+    0.4–0.7 s slower. `madvise(MADV_WILLNEED)` on the range did not help (4.24–4.30 s against 3.95–4.02 s whole).
+  - After the chunks: `malloc_trim(0)` (glibc). The chunks' temporaries come from the heap, which kept 40–240 MiB
+    after the load without it.
+  - Chunk size: 16M elements is fastest. 4M and 8M pay per-chunk overhead (Qwen3-VL-8B table, warm: 1.11–1.26 s
+    and 1.03–1.10 s against 0.92–1.00 s). 64M and 128M fault in fresh mappings for every chunk's temporaries
+    (LTX table: 2.53–2.87 s against 2.0 s).
+- `loader.gguf_clip_loader` uses it for the five load-time embedding dequantizations.
+- `tests/test_dequant.py`: every type and output dtype (fp16, bf16, fp32) chunked against whole, bit for bit, with
+  3-row chunks and a short last chunk; with `compile_dequant` on, the whole table goes to `dequantize_tensor`.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| LTX Gemma 4 12B table alone (1G elements, Q5_K → fp16), fresh process, 2 runs per mode | identical bytes; peak +6914 → +2006 MiB (result 1920 MiB); 2.3 → 2.0 s | — |
+| `bench/compare.py --scenarios real_files --real all` (CPU) | identical on all 11 local files, whose seven text encoders all have their embedding dequantized in chunks | 6 min (0.1.3 cached) |
+| Full suite, CUDA + compile | 240 passed, 1 expected failure | 5 min 21 s |
+| `load` suite against M4 (`--sides 8cb2968,.`), 3 rounds, final version | below | 3.5 min |
+
+GGUF to state dict, M4 → this (median of 3 rounds; RAM peak = anonymous memory above its level before the load):
+| File | RAM peak | RAM after | Cold | Warm |
+|---|---|---|---|---|
+| Gemma 4 12B for LTX-2.5 | 6956 → 2083 MiB | same | 3.99 → 3.88 s (same) | 2.00 → 1.78 s (same) |
+| Qwen3-VL-32B + mmproj | 3892 → 1598 MiB | same | 1.32 → 1.53 s (worse) | 1.18 → 1.31 s (worse) |
+| Qwen3-VL-8B + mmproj | 3101 → 1319 MiB | same | 1.09 → 1.06 s (same) | 0.97 → 1.07 s (worse) |
+| Qwen2.5-VL-7B + mmproj | 2704 → 1352 MiB | same | 1.23 → 1.40 s (same) | 0.84 → 1.00 s (worse) |
+| Qwen3.5-9B | 5086 → 3614 MiB | same | 3.09 → 3.11 s (same) | 2.46 → 2.56 s (same) |
+| Gemma 4 E2B | 2075 → 906 MiB | 841 → 798 MiB (same; warm: better) | 2.06 → 2.16 s (same) | 1.94 → 2.04 s (same) |
+
+Every RAM peak is "better". The first version, without the read pass and the trim
+(`bench/results/load-quiet-20261207-090713-table-chunks.json`), was 0.2–0.7 s slower on cold loads and held up
+to 240 MiB more afterwards.
+
+What could still be better:
+- The Qwen-VL tables (151k rows × 3.5–5k) load 0.1–0.2 s slower than in M4 (still 6–8× faster than 0.1.3): every
+  chunk is copied into the output, 1.2–1.5 GB in all. M9 can let the kernels write into a given output.
+- The heap trim is glibc-only; on Windows and macOS the chunks' freed temporaries stay with the process allocator.
 
 ## Context
 

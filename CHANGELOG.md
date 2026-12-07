@@ -61,6 +61,18 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - Every count, length and offset in a header is checked against the file size, and the work a header can ask for is capped. Damaged, truncated, big-endian (whose tensors 0.1.3 read wrong) and version 1 files get an error that says what is wrong. In the tests, 3,000 randomly damaged headers each either read or raise that error.
 - Tensors with more than 4 dimensions load (gguf-py master refuses them).
 
+### Text encoders: lower RAM peak at load (from M5)
+- Token embeddings of 64k+ rows are dequantized to fp16 at load, as in upstream. This now happens 16M elements at a time, into the output tensor: the same bytes (every quant block decodes on its own), with the kernels' temporaries the size of one chunk instead of the whole table. RAM peak while loading (`bench/run.py --suite load` against M4, 3 rounds):
+  - LTX-2.5's Gemma 4 12B: 6.8 → 2.0 GiB;
+  - Qwen3-VL-32B: 3.8 → 1.6 GiB;
+  - Qwen3-VL-8B: 3.0 → 1.3 GiB;
+  - Qwen2.5-VL-7B: 2.6 → 1.3 GiB;
+  - Qwen3.5-9B: 5.0 → 3.5 GiB;
+  - Gemma 4 E2B: 2.0 → 0.9 GiB.
+
+  The RAM held after the load is unchanged.
+- Loads from a file not yet in the page cache stay as fast: one parallel pass reads the raw table before the chunks. The chunks alone faulted the memory-mapped pages in short runs, and LTX-2.5's encoder took 4.2 s instead of 3.9 s. Afterwards the heap's free pages go back to the system (glibc). The Qwen-VL encoders still take 0.1–0.2 s longer (1.0–1.5 s), the cost of copying each chunk into the output.
+
 ## Next 0.1.3
 
 ### Loaders

@@ -9,7 +9,7 @@ import re
 import os
 
 from .ops import GGMLTensor
-from .dequant import is_quantized, dequantize_tensor, TORCH_NATIVE_DTYPES, INTEGER_QTYPES, INT8_CONVROT, INT4_CONVROT, INT1_CONVROT
+from .dequant import is_quantized, dequantize_tensor, dequantize_table, TORCH_NATIVE_DTYPES, INTEGER_QTYPES, INT8_CONVROT, INT4_CONVROT, INT1_CONVROT
 from .gguf_next.format import qtypes
 from .gguf_next.format.reader import GGUFFile, GGUFValueType
 
@@ -861,7 +861,7 @@ def gguf_clip_loader(path):
         for k in list(sd.keys()):
             if k.endswith(("embed_tokens.weight", "shared.weight")) and is_quantized(sd[k]) and sd[k].shape[0] >= (64 * 1024):
                 logging.warning(f"Dequantizing {k} to prevent runtime OOM.")
-                sd[k] = dequantize_tensor(sd[k], dtype=torch.float16)
+                sd[k] = dequantize_table(sd[k], dtype=torch.float16)
         return sd
 
     if arch in {"t5", "t5encoder"}:
@@ -871,7 +871,7 @@ def gguf_clip_loader(path):
             sd["spiece_model"] = gguf_tokenizer_loader(reader, sd[temb_key].shape)
             # TODO: dequantizing token embed here is janky but otherwise we OOM due to tensor being massive.
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
+            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
         sd = sd_map_replace(sd, T5_SD_MAP)
     elif arch in LLAMA_LIKE_ARCHS:
         # TODO: pass model_options["vocab_size"] to loader somehow
@@ -884,7 +884,7 @@ def gguf_clip_loader(path):
                 sd["spiece_model"] = gguf_gemma_tokenizer_loader(reader)
             # See note above for T5.
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
+            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
 
         if arch == "gemma3":
             sd = sd_map_replace(sd, GEMMA3_SD_MAP)
@@ -918,14 +918,14 @@ def gguf_clip_loader(path):
             sd["tokenizer_json"] = gguf_gemma4_tokenizer_loader(reader)
         if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
+            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
         sd.pop("rope_freqs.weight", None) # ComfyUI computes Gemma 4's RoPE frequencies itself
         sd = sd_map_replace(sd, GEMMA4_SD_MAP)
     elif arch == "qwen35":
         temb_key = "token_embd.weight"
         if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
             logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_tensor(sd[temb_key], dtype=torch.float16)
+            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
         sd = sd_map_replace(sd, QWEN35_SD_MAP)
         sd = qwen35_corrections(sd)
         # the vision tower is optional: text-only workflows don't need the mmproj

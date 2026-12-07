@@ -2,6 +2,7 @@
 # Modified by ComfyUI-GGUF-Next: extended quant coverage, device constant cache, optional torch.compile.
 # Kernels are ports of the gguf-py / ggml reference code (MIT, see THIRD_PARTY_NOTICES.md)
 import logging
+import sys
 import threading
 
 import torch
@@ -178,6 +179,56 @@ def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
             raise NotImplementedError(f"No kernel for {getattr(qtype, 'name', repr(qtype))} and gguf-py isn't installed")
         new = gguf.quants.dequantize(tensor.cpu().numpy(), qtype)
         return torch.from_numpy(new).to(tensor.device, dtype=dtype).reshape(oshape)
+
+# Large tables dequantized whole at load (token embeddings of 64k+ rows, loader.py) go a chunk of rows at a time:
+# the kernels' temporaries take several bytes per element on top of the output (the Gemma 4 12B table of LTX-2.5,
+# 1G elements, peaked at 6.9 GB for a 2 GB result). Larger chunks are slower: their temporaries come from fresh
+# mappings every time instead of reused heap memory.
+TABLE_CHUNK = 16 * 1024 * 1024 # elements
+
+_malloc_trim = None
+
+def _trim_heap():
+    """Give free heap pages back to the OS (glibc only). The chunks' temporaries are heap allocations, and without
+    this the process keeps up to a few hundred MB of them after the load."""
+    global _malloc_trim
+    if _malloc_trim is None:
+        _malloc_trim = False
+        if sys.platform.startswith("linux"):
+            try:
+                import ctypes
+                _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
+            except (OSError, AttributeError):
+                pass
+    if _malloc_trim:
+        _malloc_trim(0)
+
+def dequantize_table(tensor, dtype):
+    """dequantize_tensor(tensor, dtype) for a large 2-D table, a chunk of rows at a time into one output tensor.
+    The values are the same, since every quant block decodes on its own and a row is whole blocks; only the
+    temporaries shrink to those of one chunk. Everything else goes through dequantize_tensor unchanged, and so does
+    the whole table while compile_dequant is on (its first call per type runs eager, the rest compiled)."""
+    qtype = getattr(tensor, "tensor_type", None)
+    shape = tuple(getattr(tensor, "tensor_shape", tensor.shape))
+    if qtype not in dequantize_functions or len(shape) != 2 or dtype is None or _COMPILE["enabled"]:
+        return dequantize_tensor(tensor, dtype)
+    block_size, type_size = qtypes.GGML_QUANT_SIZES[qtype]
+    raw = torch.Tensor(tensor) # an alias of the raw blocks, as in dequantize()
+    rows, cols = shape
+    step = max(1, TABLE_CHUNK // max(1, cols))
+    if raw.ndim != 2 or raw.shape[0] != rows or cols % block_size or raw.shape[1] != cols // block_size * type_size or step >= rows:
+        return dequantize_tensor(tensor, dtype)
+    if raw.device.type == "cpu":
+        # one parallel pass over the raw blocks first: from a memory-mapped file not yet in the page cache, the
+        # chunks alone would fault the pages in short runs (LTX-2.5's Gemma 4 12B: 4.2 s to load instead of 3.7)
+        raw.view(torch.uint8).max()
+    out = torch.empty(shape, dtype=dtype, device=raw.device)
+    for r0 in range(0, rows, step):
+        r1 = min(rows, r0 + step)
+        out[r0:r1] = dequantize(raw[r0:r1], qtype, (r1 - r0, cols), dtype=None).to(dtype)
+    if raw.device.type == "cpu":
+        _trim_heap()
+    return out
 
 def dequantize(data, qtype, oshape, dtype=None):
     """

@@ -160,6 +160,36 @@ def test_compile_path():
         dequant.set_compile_dequant(False)
     assert not dequant._compile_failed, dequant._compile_failed
 
+def test_table_in_chunks_is_bit_identical():
+    """dequantize_table (large tables at load, a few rows at a time) gives dequantize_tensor's bytes for every type
+    and output dtype, NaN payloads included; with compile_dequant on it hands the whole table to dequantize_tensor."""
+    rng = np.random.default_rng(SEED)
+    saved = dequant.TABLE_CHUNK
+    dequant.TABLE_CHUNK = 3 * 256  # 3 rows of 256 per chunk, the last one shorter
+    try:
+        for qtype in dequant.dequantize_functions:
+            block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[qtype]
+            rows, cols = 11, 256
+            raw = rng.integers(0, 256, size=(rows, cols // block_size * type_size), dtype=np.uint8)
+            t = torch.from_numpy(raw).to(DEVICE)
+            t.tensor_type, t.tensor_shape = qtype, torch.Size((rows, cols))
+            for dt, iv in ((torch.float16, torch.int16), (torch.bfloat16, torch.int16), (torch.float32, torch.int32)):
+                ref = dequant.dequantize_tensor(t, dtype=dt)
+                out = dequant.dequantize_table(t, dt)
+                assert out.dtype == ref.dtype and out.shape == ref.shape and out.is_contiguous(), (qtype.name, dt)
+                assert torch.equal(out.view(iv), ref.view(iv)), (qtype.name, dt)
+        sentinel = object()
+        real = dequant.dequantize_tensor
+        dequant.dequantize_tensor = lambda tensor, dtype=None, dequant_dtype=None: sentinel
+        dequant._COMPILE["enabled"] = True
+        try:
+            assert dequant.dequantize_table(t, torch.float16) is sentinel
+        finally:
+            dequant._COMPILE["enabled"] = False
+            dequant.dequantize_tensor = real
+    finally:
+        dequant.TABLE_CHUNK = saved
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
