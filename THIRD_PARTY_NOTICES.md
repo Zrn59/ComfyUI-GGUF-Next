@@ -8,7 +8,8 @@ Used for:
 
 - `dequant.py`: the torch dequantization kernels are ports of the numpy reference implementations in gguf-py (`gguf/quants.py`) and ggml (`ggml-quants.c`). The kernels include the IQ4 / FP4 value tables.
 - `gguf_next/format/qtypes.py` and `gguf_next/format/iq_tables.py`: ggml's tensor type ids and block sizes, and the IQ quants' sign table and codebook grids, as gguf-py 0.19.0 ships them (`gguf/constants.py`, `gguf/quants.py`). `tests/test_format.py` checks them against the installed gguf-py.
-- `tools/lcpp.patch`: a patch against the llama.cpp source tree.
+- `tools/lcpp.patch`: a patch against the llama.cpp source tree. Since 0.2 it is generated from `tools/lcpp.patch.in`, the same patch with its architecture lists left as placeholders.
+- `loader.py`: GPT-OSS's pre-tokenizer pattern is the one llama.cpp uses for o200k ("gpt-4o"), and the names of Gemma 4's vision tower tensors in llama.cpp's `mmproj` files come from gguf-py's tensor map (`gguf/tensor_mapping.py`).
 
 ```
 MIT License

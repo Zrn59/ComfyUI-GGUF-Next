@@ -21,9 +21,9 @@ With an older gguf-py the types marked ¹ are missing: such a file can't be read
 
 Integer tensors (I8–I64) are never dequantized or cast to float. Quantized 1D tensors (norms, scalars from sd.cpp) are dequantized on load.
 
-## Dequant speed
+## Dequant speed in 0.1.x
 
-RTX 3050 Laptop, 4 GB, torch 2.11. One 3072×12288 weight (a Flux FFN layer) to fp16, median:
+Measured with 0.1.x, before the compiled kernels of the next section, which the regular path uses since 0.2. RTX 3050 Laptop, 4 GB, torch 2.11. One 3072×12288 weight (a Flux FFN layer) to fp16, median:
 
 | Type | upstream | Next | Next + `compile_dequant` |
 | --- | --- | --- | --- |

@@ -19,7 +19,7 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M10 Arch registry, MoE text encoders, vision towers | **done** | see below |
 | M11 Backend Options, Inspect | **done** | see below |
 | M12 Tools | **done** | see below |
-| M13 | pending | |
+| M13 Docs & release | **done** | see below |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -1182,6 +1182,43 @@ What could still be better:
   read them, `git apply --3way` would.
 - The converter wasn't run on a model larger than RAM (no such safetensors file here); it holds one tensor at a time.
 - The tools were not run on Windows.
+
+### M13 — docs and release (done 2026-12-08)
+
+What was done:
+- `docs/en/architecture.md` and `docs/architecture.md`: the compatibility policy (the frozen six nodes, the Python API
+  other packs use, 0.1.3's results bit for bit and the four exceptions with GGUF Legacy Processing, what changes
+  results only on request, the supported versions of ComfyUI, gguf-py, Python, GPUs and OSes), the layout, the path
+  from file to state dict, computing with a quantized weight, per-model options, the tools, and the measured summary.
+- `README.md` and `README.ru.md` rewritten for 0.2:
+  - what's new, with the measured numbers against 0.1.3, and why the images stay 0.1.3's;
+  - the comparison with city96 updated;
+  - November's benchmark kept, labelled as v0.1.0's;
+  - usage with the three new nodes and the 0.2 meaning of `compile_dequant`, `dynamic_vram`, LoRAs and saving;
+  - known problems (fixed in 0.2, still open), limitations, tests, the 0.2 credits.
+- `CHANGELOG.md`: a 0.2.0 summary above the milestone details. `pyproject.toml`: version 0.2.0.
+- Review:
+  - every relative link and `#anchor` in the Markdown files checked by a script; two links to the renamed benchmark
+    heading fixed, none broken now;
+  - `quants.md`'s speed table labelled as 0.1.x's;
+  - `THIRD_PARTY_NOTICES.md` names GPT-OSS's pre-tokenizer pattern and Gemma 4's vision tensor names (M10, from
+    llama.cpp and gguf-py) and the generated patch (M12);
+  - every number in the README and the architecture page taken from a run recorded above.
+
+Numbers:
+| Run | Result | Time |
+|---|---|---|
+| Link check (README.md, README.ru.md, CHANGELOG.md, PLAN.md, `tools/README.md`, `docs/`, `docs/en/`) | 0 broken links or anchors | — |
+| `tests/test_interface.py`, `test_interface_rules.py`, `test_facades.py`, `test_tools.py`, `test_arch.py` after the version bump | 119 passed | 30 s |
+
+Left to Zrn59 (outward-facing, not done here): pushing `next-0.2`, merging it into `main`, the tag and the GitHub
+release, which publishes to the Comfy Registry (`.github/workflows/publish.yml`).
+
+What could still be better:
+- §5 asked for a pre-release tag (0.2.0aN) per milestone; none were made, the commits are the record.
+- The comparison with other packs is still November's, of v0.1.0; it wasn't re-run on 0.2.
+- Every number comes from one laptop (RTX 3050 Laptop 4 GB, 15 GB RAM, Linux); Windows has only the CI job.
+- `PLAN.md` and `tools/README.md` are in English only.
 
 ## Context
 

@@ -1,8 +1,22 @@
 # Changelog
 
-## Next 0.2.0 (in development, branch `next-0.2`)
+## Next 0.2.0
 
-A ground-up redesign of everything behind the six nodes, milestone by milestone; the plan is in `PLAN.md`.
+A ground-up redesign of everything behind the six nodes, milestone by milestone. How it is built and what it stays compatible with: [docs/en/architecture.md](docs/en/architecture.md); the plan and every measurement: `PLAN.md`. Measured on an RTX 3050 Laptop (4 GB) with 15 GB of RAM against 0.1.3; in every run the images, videos and conditionings were bit for bit 0.1.3's.
+
+### Summary
+- **Same results.** The six nodes keep their interface, and their defaults give 0.1.3's results bit for bit, apart from four fixes: the Advanced loader's `dequant_dtype`, `patch_dtype` and `compile_dequant` belong to the model it loads (in 0.1.3 the last loader set them for every GGUF model), `compile_dequant` rounds once from float32, and hook (scheduled) LoRAs reach quantized weights. The console names the setting when one of these changes a model's results, and the new node **GGUF Legacy Processing (v0.1.3)** brings back 0.1.3's results bit for bit.
+- **Faster.** Dequantization kernels compiled on NVIDIA GPUs with the same bits, 1.3–29× faster per type: Anima Q4_K_M 0.612 → 0.383 s/step at 512² and 1.688 → 1.450 at 1024², with its turbo LoRA 0.914 → 0.571 and 1.991 → 1.655. The LoRA math is one fused kernel with ComfyUI's bits. The first steps of a session compile the kernels.
+- **Text encoders** open with the pack's own GGUF reader: 4.5–20× faster from the file (Gemma 4 E2B 41.4 → 2.2 s), load and first prompt in ComfyUI 13.4 → 6.2 s for Qwen3-VL-8B and 21.0 → 9.5 s for Qwen3.5-9B. New: GPT-OSS (Lens) from llama.cpp's GGUFs, Ming-Image, image input for Qwen3.5 and Gemma 4. Large token tables need 2.0 instead of 6.9 GB of RAM to load.
+- **Memory.** RAM after switching between models: 2.9 GiB instead of 4.0–5.6. Unloading a memory-mapped model costs no RAM (it took 2.1 GiB). On 4 GB, Qwen-Image 2.1 at 1024² and Gemma 4 12B, which ran out of VRAM in 0.1.3, run.
+- **Works now**: saving and merging GGUF models (ModelSave, CheckpointSave, CLIPSave, the merge nodes), which failed in 0.1.3.
+- **`dynamic_vram`** reads GGUF weights straight from the file: LTX-2.5 Q4_K_M, larger than RAM, 13.7 → 8.0 and 18.3 → 9.5 s/step. It stays off by default: under VRAM pressure ComfyUI may batch differently there, which changes the image.
+- **New nodes**: GGUF Legacy Processing (v0.1.3); GGUF Backend Options, opt-in processing that changes results a little (`precise_dequant`, `lora_mode` bypass, `lora_vram_reserve`); GGUF Inspect, a report on a loaded model.
+- **Found**: the default LoRA path, in 0.1.3 and city96's pack alike, loses part of a LoRA whose change is below bf16's resolution (Anima's turbo LoRA: 71% arrives in the median layer). Backend Options' bypass and `precise_dequant` keep all of it; the default stays 0.1.3's.
+- **Tools**: `convert.py` converts one tensor at a time (a 4.2 GB model: 21 → 7.5 s, 4.4 → 0.4 GB, the same bytes) and needs no `fix_5d_tensors.py` step for Wan and HunyuanVideo; the llama.cpp patch is generated from the pack's architecture list.
+- **Requirements** unchanged: ComfyUI v0.3.68 or newer, `gguf>=0.13.0`.
+
+The details below are grouped by milestone, in the order they were done.
 
 ### M1: compatibility harness
 - The frozen interface is now checked automatically. `tests/compat/` holds the interface of every release (city96 at the fork point, GGUF-Next 0.1.0 to 0.1.3), taken through ComfyUI's own custom-node loader. Every node must stay compatible with all of them: same ids, display names, category and outputs, inputs in the same order with the same types, options and defaults, function parameters in the same positions. Widget values saved by every release must land on the same inputs. The model of the frontend's restore was checked against the real ComfyUI frontend 1.59.6: 0 mismatches.
