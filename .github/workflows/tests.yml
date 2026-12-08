@@ -126,7 +126,7 @@ jobs:
           pip install -e .
       - name: Install benchmark package
         run: |
-          pip install -e $HOME/bench/bench
+          pip install -e $HOME/bench
       - name: Compare current code vs 0.1.3
         env:
           COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
