@@ -100,11 +100,19 @@ def ltx_encode(job_id, seed):
             "save_neg": {"class_type": "BenchSaveCond", "inputs": {"conditioning": ["neg", 0], "name": "ltx_fox_neg"}}}
 
 
-def ltx_stage1(width=640, height=352, frames=97):
+def _unet(model, advanced):
+    """Unet Loader (GGUF), or Unet Loader (GGUF/Advanced) with these options (every other one at its default)."""
+    if advanced is None:
+        return {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": model[1]}}
+    import e2e
+    return {"class_type": "UnetLoaderGGUFAdvanced", "inputs": dict(e2e.ADVANCED, unet_name=model[1], **advanced)}
+
+
+def ltx_stage1(width=640, height=352, frames=97, advanced=None):
     """Stage 1 of video_ltx2_5_t2v (8 distilled sigmas, euler_ancestral, LTXVDualCFGGuider 1/1, audio + video latent)
-    from the saved conditioning; the latent is saved, not decoded."""
+    from the saved conditioning; the latent is saved, not decoded. advanced: Unet Loader (GGUF/Advanced) options."""
     def build(job_id, seed):
-        return {"unet": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": LTX[1]}},
+        return {"unet": _unet(LTX, advanced),
                 "cpos": {"class_type": "BenchLoadCond", "inputs": {"name": "ltx_fox_pos"}},
                 "cneg": {"class_type": "BenchLoadCond", "inputs": {"name": "ltx_fox_neg"}},
                 "cond": {"class_type": "LTXVConditioning", "inputs": {"positive": ["cpos", 0], "negative": ["cneg", 0], "frame_rate": 24}},
@@ -133,10 +141,11 @@ def minimax_encode(job_id, seed):
             "save": {"class_type": "BenchSaveCond", "inputs": {"conditioning": ["i2v", 0], "name": "mm_fox"}}}
 
 
-def minimax_sample(width=608, height=352, frames=22, steps=8):
-    """video_minimax_h3_t2v's sampling half without the turbo LoRA: BasicGuider, BasicScheduler simple, res_multistep."""
+def minimax_sample(width=608, height=352, frames=22, steps=8, advanced=None):
+    """video_minimax_h3_t2v's sampling half without the turbo LoRA: BasicGuider, BasicScheduler simple, res_multistep.
+    advanced: Unet Loader (GGUF/Advanced) options."""
     def build(job_id, seed):
-        return {"unet": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": MINIMAX[1]}},
+        return {"unet": _unet(MINIMAX, advanced),
                 "cond": {"class_type": "BenchLoadCond", "inputs": {"name": "mm_fox"}},
                 "lat": {"class_type": "BenchMiniMaxEmptyLatent", "inputs": {"width": width, "height": height, "length": frames}},
                 "guider": {"class_type": "BasicGuider", "inputs": {"model": ["unet", 0], "conditioning": ["cond", 0]}},
@@ -148,6 +157,8 @@ def minimax_sample(width=608, height=352, frames=22, steps=8):
                 "save": {"class_type": "BenchSaveLatentAny", "inputs": {"samples": ["sampler", 0], "name": job_id}}}
     return build
 
+
+DYNAMIC = {"dynamic_vram": "on"}
 
 SUITES = {
     # CPU timings drift more between rounds (M3 A/A: 6 of 78 CPU cases past 2%, none past 5%)
@@ -232,4 +243,14 @@ SUITES = {
                 "prepare": {"flags": [], "jobs": [job("minimax_encode", 0, minimax_encode, timeout=7200)], "outputs": ["mm_fox"]},
                 "jobs": [job("minimax_608x352x22", 42, minimax_sample(), timeout=7200),
                          job("minimax_608x352x22", 43, minimax_sample(), timeout=7200)]},
+    # M7: the same runs on the dynamic VRAM path (Unet Loader (GGUF/Advanced), dynamic_vram on), where comfy-aimdo
+    # moves the weights: since M7 read from the GGUF file (file slices), in 0.1.3 copied from its memory map
+    "ltx-dyn": {"kind": "server", "rounds": 3, "minutes": 8, "models": [LTX, LTX_AVAE],
+                "prepare": {"flags": ["--novram"], "jobs": [job("ltx_encode", 0, ltx_encode, timeout=7200)], "outputs": ["ltx_fox_pos", "ltx_fox_neg"]},
+                "jobs": [job("ltx_dyn_640x352x97", 42, ltx_stage1(advanced=DYNAMIC), timeout=7200),
+                         job("ltx_dyn_640x352x97", 43, ltx_stage1(advanced=DYNAMIC), timeout=7200)]},
+    "minimax-dyn": {"kind": "server", "rounds": 3, "minutes": 8, "models": [MINIMAX],
+                    "prepare": {"flags": [], "jobs": [job("minimax_encode", 0, minimax_encode, timeout=7200)], "outputs": ["mm_fox"]},
+                    "jobs": [job("minimax_dyn_608x352x22", 42, minimax_sample(advanced=DYNAMIC), timeout=7200),
+                             job("minimax_dyn_608x352x22", 43, minimax_sample(advanced=DYNAMIC), timeout=7200)]},
 }

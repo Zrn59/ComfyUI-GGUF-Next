@@ -5,6 +5,9 @@ $GGUF_BENCH_PERF set it appends JSON lines to that file:
 - prompt_start / prompt_end around every prompt's execution, with torch's peak allocated and reserved VRAM
   during the prompt (peak stats are reset at the start);
 - glibc heap statistics at the end of every prompt (in use, free inside the heaps, mmapped);
+- weight transfers at the end of every prompt (dynamic VRAM): how many weights comfy-aimdo read from their file
+  (file slices) and how many MiB, how many it copied from its pinned buffers, and how many from other memory (no
+  file slice: for a GGUF model before 0.2's M7, its memory map), with their MiB;
 - pbar when a ComfyUI progress bar is created (a sampler creates one right before it loads the model and
   starts, so the first step includes moving the weights to the GPU), step on every update.
 Every record has t (time.time(), aligned with bench/comfy_server.py's monitor) and pc (time.perf_counter()).
@@ -72,7 +75,44 @@ def _mallinfo():
         return {}
 
 
+_slices = {"file_slice_reads": 0, "file_slice_mib": 0.0, "pinned_copies": 0, "memory_copies": 0, "memory_copy_mib": 0.0}
+
+
+def _count_file_slices():
+    """Count comfy.memory_management.read_tensor_file_slice_into's leaf calls (a QuantizedTensor recurses into its
+    raw blocks): True is a read from the file; on False ComfyUI copies the tensor itself, from a pinned buffer of
+    comfy-aimdo (its storage has _comfy_hostbuf) or from other memory."""
+    try:
+        import comfy.memory_management as mm
+        read = mm.read_tensor_file_slice_into
+    except (ImportError, AttributeError):
+        return
+
+    def read_tensor_file_slice_into(tensor, *args, **kwargs):
+        ok = read(tensor, *args, **kwargs)
+        if not hasattr(tensor, "_qdata"):
+            mib = tensor.numel() * tensor.element_size() / 2**20
+            if ok:
+                _slices["file_slice_reads"] += 1
+                _slices["file_slice_mib"] += mib
+            elif getattr(tensor.untyped_storage(), "_comfy_hostbuf", None) is not None:
+                _slices["pinned_copies"] += 1
+            else:
+                _slices["memory_copies"] += 1
+                _slices["memory_copy_mib"] += mib
+        return ok
+    mm.read_tensor_file_slice_into = read_tensor_file_slice_into
+
+
+def _take_slices():
+    out = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in _slices.items()}
+    for k in _slices:
+        _slices[k] = 0
+    return out
+
+
 if _PATH:
+    _count_file_slices()
     _execute = execution.PromptExecutor.execute
     _init = comfy.utils.ProgressBar.__init__
     _update = comfy.utils.ProgressBar.update_absolute
@@ -90,7 +130,7 @@ if _PATH:
             return _execute(self, prompt, prompt_id, *args, **kwargs)
         finally:
             _write({"e": "prompt_end", "prompt": prompt_id, **(_cuda_peaks() if torch.cuda.is_available() else {}),
-                    **_mallinfo()})
+                    **_mallinfo(), **_take_slices()})
             _state["prompt"] = None
 
     def init(self, total, *args, **kwargs):

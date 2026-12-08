@@ -1,7 +1,8 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: compile_dequant option, load-time dequant hook, duplicate install warning,
 # model saving and merging, RAM handling on load and unload (gguf_next/classic/offload.py), per-model options and
-# hook LoRAs on quantized weights (gguf_next/options.py)
+# hook LoRAs on quantized weights (gguf_next/options.py), dynamic VRAM weights read from the file
+# (gguf_next/dynamic/fileslice.py)
 import os
 import re
 import torch
@@ -28,6 +29,7 @@ from . import dynamic
 from .gguf_next.kernels import lora as lora_kernels
 from .gguf_next.classic import offload
 from .gguf_next import options as gguf_options
+from .gguf_next.dynamic import fileslice
 
 logging.info(f"ComfyUI-GGUF-Next: native dequant for {', '.join(supported_qtypes())}")
 
@@ -600,6 +602,8 @@ class UnetLoaderGGUF:
         reserve = dequant_reserve_bytes(sd.values())
         sd = dynamic.quantized_state_dict(sd)
         annotate_file_path(sd, unet_path)
+        if fileslice.supported(): # comfy-aimdo reads these weights from the file, not through the memory map
+            logging.info(f"ComfyUI-GGUF: {fileslice.annotate(sd.values())} of {len(sd)} tensors are read from the file")
         model = _load_diffusion_model(sd, extra, unet_path, {"dtype": dtype} if dtype is not None else {})
         fixed = dynamic.dequantize_bare_quantized(model.model.diffusion_model, model.model.get_dtype())
         if fixed:

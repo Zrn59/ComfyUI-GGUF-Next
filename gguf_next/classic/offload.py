@@ -15,41 +15,17 @@ a value: every function moves, keeps or frees the same bytes.
   had the weights that were on the GPU copied into new anonymous RAM when ComfyUI unloaded it, up to the VRAM
   size, on a machine that by the policy's own test has no RAM for it. Weights nothing patched are re-pointed to
   their file mapping instead: no copy, no RAM, the page cache serves them again on the next load. Which tensors
-  view a file is told by address: the loader registers every GGUF file mapping (register_mapping).
+  view a file is told by address: the loader registers every GGUF file mapping (gguf_next/mappings.py).
 Imports neither ComfyUI nor the root modules.
 """
 import contextlib
 import sys
-import threading
-import weakref
 
 import torch
 
+from ..mappings import file_backed
+
 _malloc_trim = None
-_mappings = {}  # id of a GGUF file's numpy memmap -> (start, end) address, while it lives
-_mappings_lock = threading.Lock()
-
-
-def register_mapping(array):
-    """Remember the address range of a GGUF file's memory map (a numpy memmap) for as long as it lives."""
-    start = array.ctypes.data
-    with _mappings_lock:
-        _mappings[id(array)] = (start, start + array.nbytes)
-    weakref.finalize(array, _forget_mapping, id(array))
-
-
-def _forget_mapping(key):
-    with _mappings_lock:
-        _mappings.pop(key, None)
-
-
-def file_backed(t):
-    """Whether the tensor's data lies inside a registered GGUF file mapping (on the CPU)."""
-    if t.device.type != "cpu":
-        return False
-    ptr = t.data_ptr()
-    with _mappings_lock:
-        return any(start <= ptr < end for start, end in _mappings.values())
 
 
 def trim_heap():

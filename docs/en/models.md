@@ -76,6 +76,17 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 - TorchCompileModel gives 0.1.3's results unchanged; nothing to restore there.
 - The dynamic VRAM path (`dynamic_vram` = on) keeps 0.1.3's behaviour: `compile_dequant` there is still one switch for the whole session. The large token embeddings dequantized while a text encoder loads also follow that switch.
 
+## Dynamic VRAM (0.2)
+
+- With `dynamic_vram` on (Unet Loader (GGUF/Advanced)), ComfyUI's dynamic VRAM loader (comfy-aimdo) moves the weights between disk, RAM and VRAM itself. Since 0.2 it reads each GGUF weight straight from the file, into its pinned RAM buffers or directly to the GPU, as it does for safetensors files. 0.1.3 copied every weight out of the file's memory map, so the page cache held the model a second time next to those buffers.
+- This pays off on models about as large as RAM. On an RTX 3050 Laptop (4 GB) with 15 GB of RAM, 3 rounds against 0.1.3:
+  - LTX-2.5 Q4_K_M (14.6 GiB): 13.7 → 8.0 s/step for a session's first job, 18.3 → 9.5 s/step for the second, with 12.2 → 9.8 GiB of RAM at the peak. The classic path took 12.6–15 and 25–70 s/step on the same jobs.
+  - MiniMax H3 Q4_K (10.6 GiB): 8.0 → 5.6 and 8.4 → 6.1 s/step, with 10.9 → 9.8 GiB of RAM. The classic path: 8.8–9.4 s/step.
+  - Every video is the same, bit for bit, on both versions and on the classic path.
+- comfy-aimdo drops what it read from the page cache, so each job reads the model from disk again (MiniMax: 11.4 GiB per job instead of 0.6). On a fast disk that is cheap.
+- Images are the same as on the classic path whenever ComfyUI batches the same way. Under VRAM pressure it can run cond and uncond together on the dynamic path where the classic path runs them one after the other (Anima at 1536², cfg 4, on 4 GB), and then the whole image changes. That is why the classic path stays the default.
+- Reading from the file needs ComfyUI v0.18 or newer; older versions copy from the memory map, as 0.1.3 did. Options on this path work as in 0.1.3 (above).
+
 ## Limitations
 
 - GPT-OSS (the Lens text encoder) and Ming-Image text encoders (MoE) do not load from any GGUF, in either tensor layout: ComfyUI builds their experts with `ops.MoEExperts`, which only its own quantized formats provide, not the GGUF layers. Planned for 0.2. Qwen3.5 (hybrid linear attention) and Gemma 4 in llama.cpp layout are converted (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs; the vision towers of these two are not mapped yet).

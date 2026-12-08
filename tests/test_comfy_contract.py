@@ -72,6 +72,8 @@ OPTIONAL = [
     ("comfy.model_patcher", "ModelPatcherDynamic"),
     ("comfy.model_patcher", "LowVramPatch"),
     ("comfy.memory_management", "aimdo_enabled"),
+    ("comfy.memory_management", "TensorFileSlice"),
+    ("comfy.memory_management", "read_tensor_file_slice_into"),
     ("comfy_kitchen.tensor", "QuantizedTensor"),
     ("comfy_kitchen.tensor", "BaseLayoutParams"),
     ("comfy_kitchen.tensor", "register_layout_class"),
@@ -148,6 +150,18 @@ def test_patcher_overrides_accept_comfy_arguments(_comfy, method):
     if rejected and method in KNOWN_BUGS:  # only on ComfyUI versions whose method has the new parameters
         pytest.xfail(f"{KNOWN_BUGS[method]} (rejects {rejected})")
     assert not rejected, f"GGUFModelPatcher.{method} rejects ComfyUI's parameters {rejected}"
+
+
+def test_file_slice_contract(_comfy):
+    """The dynamic path marks GGUF tensors as ComfyUI's file slices (M7): it builds TensorFileSlice positionally and
+    sets the storage attribute ComfyUI's reader looks for."""
+    try:
+        mm = importlib.import_module("comfy.memory_management")
+        file_slice, reader = mm.TensorFileSlice, mm.read_tensor_file_slice_into
+    except (ImportError, AttributeError):
+        pytest.skip("ComfyUI before file slices (v0.18): GGUF tensors stay unmarked")
+    assert file_slice._fields[:4] == ("file_ref", "lock", "offset", "size")
+    assert "_comfy_tensor_file_slice" in inspect.getsource(reader)
 
 
 def test_cast_wrapper_forwards_every_parameter(ops):

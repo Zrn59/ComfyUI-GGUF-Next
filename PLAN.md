@@ -15,7 +15,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M9 Dequant tiers (CUDA compat tier) | **done** | see below |
 | M5 Classic backend, surgical | **done** | see below |
 | M6 Options, exceptions, Legacy node | **done** | see below; E4 not taken (D10) |
-| M7, M10–M13 | pending | order since D9: M7, M10–M13 |
+| M7 Dynamic backend: file slices | **done** | see below; dynamic stays opt-in (D11) |
+| M10–M13 | pending | order since D9: M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -941,6 +942,60 @@ What could still be better:
 - The README still describes 0.1.3 (`compile_dequant` as one switch, among others): M13 rewrites it; `docs/` has the
   0.2 behaviour.
 
+### M7 — dynamic VRAM backend: GGUF weights read from the file (done 2026-12-08)
+
+What was built:
+- File slices (`gguf_next/dynamic/fileslice.py`). In dynamic VRAM mode ComfyUI moves a weight to the GPU each time it
+  was evicted; a weight whose storage carries `_comfy_tensor_file_slice` is read from its file by comfy-aimdo, into
+  a pinned buffer or straight to the GPU (`comfy.memory_management.read_tensor_file_slice_into`), any other weight is
+  copied from memory. ComfyUI's safetensors loader marks every tensor; GGUF tensors are views of the reader's memory
+  map and carried no mark, so 0.1.3 copied every weight through the map: page faults, and the page cache holding the
+  model next to aimdo's pinned copies. The dynamic loader now marks every tensor that views the GGUF file unchanged
+  (its whole storage, offset 0, the file range the mapping registry gives for its address), the quantized blocks of a
+  QuantizedTensor included. Tensors the loader built anew keep the copy from memory. One file object per file,
+  closed with the last of its slices. Only when ComfyUI has file slices (v0.18) and runs comfy-aimdo.
+- The mapping registry of M5 moved to `gguf_next/mappings.py` and records each mapping's file and offset;
+  `file_range(t)` gives the file bytes a tensor views.
+- Per-model options: the dynamic path keeps 0.1.3's processing. Its quantized weights are ComfyUI QuantizedTensors
+  whose layout dequantizes without seeing the model, and clones share them, so per-model or per-clone options (E1,
+  E2, E5, the Legacy node) would need a model-aware dequantize. `compile_dequant` there stays the process-wide switch
+  and `dequant_dtype` / `patch_dtype` stay ignored (with 0.1.3's warning): same bits as 0.1.3.
+- Not done, not reachable from the six nodes without changing a default: text encoders on the dynamic path (the
+  CLIP loaders have no switch; GGUF Backend Options, M11) and with them row-gathered quantized embeddings.
+- Harness: `ltx-dyn` and `minimax-dyn` (the `ltx` / `minimax` runs through the Advanced loader with `dynamic_vram`
+  on); every prompt record counts the weights comfy-aimdo read from their file, copied from its pinned buffers and
+  copied from other memory (`bench/perf_nodes`). Tests: `tests/test_dynamic.py` (ComfyUI's own reader reads every
+  marked tensor's bytes back from the file; copies and partial views stay unmarked), the file-slice contract.
+
+Gate: the dynamic path does not become the default (§9 D11). It gives the classic path's bits wherever ComfyUI makes
+the same batching decision, and ComfyUI makes a different one under VRAM pressure:
+- `s3` (quiet) and `s3` in a 4 GiB memory cgroup: Anima 512² cfg 1, 1024² cfg 4 (cond and uncond batched on both
+  paths) and 1024² with the turbo LoRA give identical latents and batch shapes on both paths. Every dynamic prompt
+  read Anima's 529 GGUF weights (1320 MiB) from the file.
+- `s3-vram`: Anima 1536² cfg 4, the classic path runs cond and uncond one at a time, the dynamic path batches them:
+  588,378 of 589,824 latent values differ (max |Δ| 3.59), as in M3. Anima 2048² cfg 4 and Qwen-Image 2.1 partly
+  loaded at 1024², cfg 1 and 2.5: identical, the same batches.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 299 passed | 12 min |
+| `bench/e2e.py`, 15 jobs in 4 configurations (0.1.3 cached) | 14 identical, outputs and decisions, both dynamic VRAM jobs among them (Anima: 685 of 685 tensors read from the file); `compile_dequant` the intended E5 difference | 3 min |
+| `s3` quiet, `s3` in a 4 GiB cgroup, `s3-vram` (one side, one round) | the gate above | 4 + 4 + 7 min |
+| `ltx-dyn`, 3 rounds against 0.1.3 | LTX-2.5 Q4_K_M (14.6 GiB on 15 GiB of RAM): a server's first job 13.74 → 7.97 s/step (0.575, CI [0.518, 0.619]), its second 18.26 → 9.47 (0.507 [0.467, 0.544]); wall 130 → 81 s and 158 → 78 s; peak anonymous RAM 12.2 → 9.8 GiB; torch peak 616 → 424 MiB (M9). Per job 0.1.3 copied 36–43 GiB out of the memory map, M7 read 49–52 GiB from the file and nothing from the map. Disk reads the same in the first job (~51 GiB), 33 → 48 GiB in the second: comfy-aimdo drops what it read from the page cache. Every latent identical in 6 of 6 runs, and to the classic path's (M5's run). The classic path on these jobs: 12.6–15 and 25–70 s/step (M5, other sessions) | 29 min |
+| `minimax-dyn`, 3 rounds against 0.1.3 | MiniMax H3 Q4_K (10.6 GiB): 8.03 → 5.58 s/step (0.697 [0.692, 0.704]) and 8.43 → 6.09 (0.731 [0.719, 0.752]); peak anonymous RAM 10.9 → 9.8 GiB; torch peak 774 → 324 MiB; nvidia-smi peak of the second job 3614 → 3700 MiB. The second job reads 11.4 GiB from disk instead of 0.6 (page cache, as above). Latents identical in 6 of 6 runs and to the classic path's. The classic path: 9.2–9.4 and 8.84–8.94 s/step (M3) | 17 min |
+
+What could still be better:
+- The batching difference above. The dynamic path could answer ComfyUI's free-memory question during sampling as
+  the classic path would, or become the default as a documented exception with the Legacy node.
+- Per-model options and the Legacy node on the dynamic path (above).
+- Text encoders on the dynamic path, through GGUF Backend Options (M11).
+- ComfyUI's fast-disk mode (`--fast-disk`, automatic on NVMe drives it recognizes; this laptop's btrfs reports none)
+  reads file slices straight to the GPU without pinned buffers. It was not measured here.
+- comfy-aimdo drops the pages it read from the page cache, so a model that would fit there is read from disk again in
+  every job (MiniMax: 11.4 GiB per job instead of 0.6). Faster here even so; on a slow disk it can cost. ComfyUI's
+  policy, not the pack's.
+
 ## Context
 
 GGUF-Next v0.1.3 (`310ad73`) is correct (bit-identical to city96 on regular quants, kernels bit-exact with
@@ -1243,3 +1298,4 @@ and the milestone table in PLAN.md.
 | D8 | GPT-OSS / Ming-Image MoE encoders in M10; docs corrected in M1 | Review round |
 | D9 | Kernels first: M8 and M9 run right after M4, before M5; compiled graphs keep the reference ops until M6 | After M3 (2026-12-07) |
 | D10 | E4 not taken: compiled graphs keep 0.1.3's ops, so TorchCompileModel output stays 0.1.3's. Inductor already fuses them as fast as the exact tier (S4, median ratio 1.02) | M6 (2026-12-08) |
+| D11 | The classic path stays the default of the six nodes; the dynamic VRAM path stays opt-in (`dynamic_vram` = on). Under VRAM pressure ComfyUI batches cond and uncond on it where the classic path does not, which changes the whole image (S3, M7) | M7 (2026-12-08) |

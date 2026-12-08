@@ -113,6 +113,14 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - Everything else is still 0.1.3's, bit for bit: `bench/compare.py` (CPU and CUDA) and `bench/e2e.py` find no other difference. The options cost nothing measurable: GGUF Linear layers run as fast as before them (`bench/run.py --suite layer` against M5, 5 rounds: all 48 cases within the noise, median ratio 1.002).
 - The dynamic VRAM path (`dynamic_vram` = on) keeps 0.1.3's global options for now.
 
+### M7: dynamic VRAM reads GGUF weights from the file
+- With `dynamic_vram` on, ComfyUI's dynamic VRAM loader (comfy-aimdo) reads each GGUF weight straight from the file, into its pinned buffers or directly to the GPU, as it does for safetensors files. 0.1.3 copied every weight out of the file's memory map, so the page cache held the model a second time next to aimdo's buffers. On models about as large as RAM (RTX 3050 Laptop 4 GB, 15 GB RAM, 3 rounds against 0.1.3's dynamic path):
+  - LTX-2.5 Q4_K_M: 13.7 → 8.0 s/step for a session's first job and 18.3 → 9.5 s/step for the second, peak RAM 12.2 → 9.8 GiB. 0.1.3's classic path took 12.6–15 and 25–70 s/step;
+  - MiniMax H3 Q4_K: 8.0 → 5.6 and 8.4 → 6.1 s/step, peak RAM 10.9 → 9.8 GiB.
+- The videos are the same, bit for bit, as with 0.1.3 and as on the classic path. aimdo drops what it read from the page cache, so every job reads the model from disk again (MiniMax: 11.4 GiB per job instead of 0.6).
+- The classic path stays the default: under VRAM pressure ComfyUI can batch cond and uncond together on the dynamic path where the classic path doesn't, and the image changes (Anima at 1536², cfg 4). Elsewhere, also in a 4 GiB memory limit, both paths give the same image.
+- Reading from the file needs ComfyUI v0.18 or newer. Options on the dynamic path work as in 0.1.3.
+
 ## Next 0.1.3
 
 ### Loaders

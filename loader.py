@@ -12,7 +12,7 @@ from .ops import GGMLTensor
 from .dequant import is_quantized, dequantize_tensor, dequantize_table, TORCH_NATIVE_DTYPES, INTEGER_QTYPES, INT8_CONVROT, INT4_CONVROT, INT1_CONVROT
 from .gguf_next.format import qtypes
 from .gguf_next.format.reader import GGUFFile, GGUFValueType
-from .gguf_next.classic.offload import register_mapping
+from .gguf_next.mappings import register_mapping
 
 _I8 = qtypes.member("I8")
 

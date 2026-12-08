@@ -39,7 +39,7 @@ def _mapped(ops, offload, tmp_path, q, name="w.bin"):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         t = torch.from_numpy(mm)
-    offload.register_mapping(mm)
+    importlib.import_module("gguf_pack.gguf_next.mappings").register_mapping(mm)
     return ops.GGMLTensor(t, tensor_type=q.tensor_type, tensor_shape=q.tensor_shape)
 
 
