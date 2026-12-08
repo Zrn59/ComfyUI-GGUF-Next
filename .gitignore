@@ -169,9 +169,5 @@ cython_debug/
 # Reddit post drafts
 reddit-post*.md
 
-# Planning / internal notes (not for distribution)
-PLAN.md
-reddit-post*.md
-
 # local agent tooling (launch configs, worktrees)
 .claude/
