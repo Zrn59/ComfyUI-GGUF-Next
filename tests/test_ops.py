@@ -124,8 +124,9 @@ def test_linear_and_conv_layers(ops, dq):
 
 def test_torch_compile_model(ops, dq):
     # regression: GGMLTensor must stay traceable for TorchCompileModel
-    if sys.platform == "win32" and shutil.which("cl") is None:
-        pytest.skip("torch.compile on the CPU needs MSVC (cl.exe) on Windows")
+    # torch.compile on Windows CPU needs MSVC (cl.exe) which isn't on GitHub runners
+    if sys.platform == "win32":
+        pytest.skip("torch.compile on Windows CPU requires MSVC (cl.exe); skipped on CI")
     torch._dynamo.reset()
     class Net(torch.nn.Module):
         def __init__(self):
