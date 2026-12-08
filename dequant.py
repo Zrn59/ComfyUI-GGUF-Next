@@ -69,9 +69,9 @@ def get_compile_dequant():
 
 _maybe_mark_dynamic = getattr(getattr(torch, "_dynamo", None), "maybe_mark_dynamic", None)
 
-def _get_block_fn(qtype):
+def _get_block_fn(qtype, compiled):
     fn = dequantize_functions[qtype]
-    if not _COMPILE["enabled"] or qtype in _compile_failed or qtype in _NO_COMPILE:
+    if not compiled or qtype in _compile_failed or qtype in _NO_COMPILE:
         return fn
     cfn = _compiled_fns.get(qtype)
     if cfn is None:
@@ -160,7 +160,11 @@ def dequantize_comfy_quant(tensor, dtype=None):
         out[r0:r1] = w
     return out
 
-def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
+def dequantize_tensor(tensor, dtype=None, dequant_dtype=None, compile=None):
+    """compile: None follows the process-wide compile_dequant switch as in 0.1.3 (GGUF Legacy Processing, other packs'
+    calls); False dequantizes eagerly (on CUDA the exact compiled tier, the same bits); True is the precise tier of a
+    model loaded with compile_dequant (E5): the kernel computes in float32 (unless dequant_dtype asks for another
+    dtype) and the result is rounded once, to dtype."""
     qtype = getattr(tensor, "tensor_type", None)
     oshape = getattr(tensor, "tensor_shape", tensor.shape)
 
@@ -172,7 +176,9 @@ def dequantize_tensor(tensor, dtype=None, dequant_dtype=None):
         return dequantize_comfy_quant(tensor, dtype)
     elif qtype in dequantize_functions:
         dequant_dtype = dtype if dequant_dtype == "target" else dequant_dtype
-        return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype, out_dtype=dtype).to(dtype)
+        if compile is True and dequant_dtype is None:
+            dequant_dtype = torch.float32
+        return dequantize(tensor.data, qtype, oshape, dtype=dequant_dtype, out_dtype=dtype, compile=compile).to(dtype)
     else:
         # this is incredibly slow
         tqdm.write(f"Falling back to numpy dequant for qtype: {getattr(qtype, 'name', repr(qtype))}")
@@ -214,10 +220,12 @@ def dequantize_table(tensor, dtype):
         _trim_heap()
     return out
 
-def dequantize(data, qtype, oshape, dtype=None, out_dtype=None):
+def dequantize(data, qtype, oshape, dtype=None, out_dtype=None, compile=None):
     """
     Dequantize tensor back to usable shape/dtype. dtype: the kernel's compute dtype (None: its native precision).
     out_dtype: then cast to it, as callers did with .to() after this function (on CUDA in the same kernel).
+    compile: None follows the process-wide compile_dequant switch (0.1.3's compiled kernels when it is on), False
+    and True never use them (the precise tier of dequantize_tensor is a compute dtype, not another kernel).
     """
     block_size, type_size = qtypes.GGML_QUANT_SIZES[qtype]
 
@@ -231,7 +239,8 @@ def dequantize(data, qtype, oshape, dtype=None, out_dtype=None):
     n_blocks = rows.numel() // type_size
     blocks = rows.reshape((n_blocks, type_size))
 
-    if not _COMPILE["enabled"]:
+    legacy_compiled = _COMPILE["enabled"] if compile is None else False
+    if not legacy_compiled:
         # CUDA: 0.1.3's kernel compiled exactly (gguf_next/kernels/dequant_compat.py), the cast fused into it;
         # None while torch.compile traces, on the CPU, or where its check against the eager kernel failed
         exact = exact_tier.block_fn(qtype, dequantize_functions[qtype], block_size, type_size, blocks.device, dtype, out_dtype)
@@ -242,7 +251,7 @@ def dequantize(data, qtype, oshape, dtype=None, out_dtype=None):
             except Exception as e:
                 exact_tier.GATE.disable(blocks.device, qtype, dtype, out_dtype, reason=e)
 
-    fn = _get_block_fn(qtype)
+    fn = _get_block_fn(qtype, legacy_compiled)
     if fn is not dequantize_functions[qtype] and (qtype, blocks.device) not in _compile_warm:
         # first call per device runs eagerly so lookup tables get built outside of tracing
         _compile_warm.add((qtype, blocks.device))

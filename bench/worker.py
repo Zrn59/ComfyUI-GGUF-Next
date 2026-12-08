@@ -36,8 +36,12 @@ def import_side(pack):
     module = importlib.util.module_from_spec(spec)
     sys.modules["gguf_side"] = module
     spec.loader.exec_module(module)
-    return types.SimpleNamespace(**{name: importlib.import_module(f"gguf_side.{name}")
-                                    for name in ("dequant", "ops", "loader", "nodes")})
+    ns = {name: importlib.import_module(f"gguf_side.{name}") for name in ("dequant", "ops", "loader", "nodes")}
+    try:  # 0.2: GGUF Legacy Processing (v0.1.3); None on 0.1.3
+        ns["nodes_extra"] = importlib.import_module("gguf_side.nodes_extra")
+    except ImportError:
+        ns["nodes_extra"] = None
+    return types.SimpleNamespace(**ns)
 
 
 def environment(torch, gguf, comfy_path):

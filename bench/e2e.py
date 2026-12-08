@@ -60,7 +60,7 @@ def advanced_unet(**changes):
     return {"class_type": "UnetLoaderGGUFAdvanced", "inputs": dict(ADVANCED, unet_name=ANIMA[1], **changes)}
 
 
-def anima(job, unet=None, lora=None, cfg=1.0, size=512, steps=4, seed=42, compile_model=False):
+def anima(job, unet=None, lora=None, cfg=1.0, size=512, steps=4, seed=42, compile_model=False, legacy=False):
     wf = {
         "unet": unet or basic_unet(),
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": ANIMA_TE[1], "type": "stable_diffusion", "device": "default"}},
@@ -72,6 +72,9 @@ def anima(job, unet=None, lora=None, cfg=1.0, size=512, steps=4, seed=42, compil
     if lora:
         wf["lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": lora, "strength_model": 1.0}}
         model = ["lora", 0]
+    if legacy:  # GGUF Legacy Processing (v0.1.3), where the side has it: the other side runs 0.1.3's own workflow
+        wf["legacy"] = {"class_type": "GGUFLegacyProcessing", "inputs": {"model": model}}
+        model = ["legacy", 0]
     if compile_model:
         wf["compile"] = {"class_type": "TorchCompileModel", "inputs": {"model": model, "backend": "inductor"}}
         model = ["compile", 0]
@@ -101,6 +104,17 @@ JOBS = {
     "anima_512_dynamic_lora": lambda j: anima(j, unet=advanced_unet(dynamic_vram="on"), lora=ANIMA_LORA[1]),
     "anima_512_torch_compile": lambda j: anima(j, compile_model=True),
     "anima_512_compile_dequant": lambda j: anima(j, unet=advanced_unet(compile_dequant=True)),
+    "anima_512_lora_legacy": lambda j, legacy=False: anima(j, lora=ANIMA_LORA[1], legacy=legacy),
+    "anima_512_compile_dequant_legacy": lambda j, legacy=False: anima(j, unet=advanced_unet(compile_dequant=True), legacy=legacy),
+}
+# jobs whose workflow passes the model through GGUF Legacy Processing on a side that has the node
+LEGACY_JOBS = {"anima_512_lora_legacy", "anima_512_compile_dequant_legacy"}
+# Differences made on purpose (PLAN.md §4.2), by configuration/job: the outputs may differ from 0.1.3's, nothing else
+# may (status, output names, dtypes and shapes, decisions). The same workflow through GGUF Legacy Processing is a
+# job of its own, compared bit for bit.
+INTENDED = {
+    "compile/anima_512_compile_dequant": "E5: compile_dequant=True dequantizes in fp32 with one rounding, 0.1.3 with "
+                                         "inductor's roundings; through the Legacy node: legacy/anima_512_compile_dequant_legacy",
 }
 # One server per configuration, jobs in this order. v0.1.3 state that leaks between jobs decides the order:
 # dequant_dtype/patch_dtype are class attributes set by every loader run (exception E1), and compile_dequant
@@ -114,6 +128,9 @@ CONFIGS = {
     # less VRAM than the model needs: the classic path loads partially (lowvram), LoRA patches on offloaded layers
     "partial": (["--reserve-vram", "2.5"], ["anima_512_cfg1", "anima_512_lora"]),
     "compile": (["--reserve-vram", "0"], ["anima_512_torch_compile", "anima_512_compile_dequant"]),
+    # GGUF Legacy Processing (v0.1.3) on the side that has it, 0.1.3's workflow without it on the other: the same
+    # images and decisions (a server of its own, so that both sides load each model once; compile_dequant last)
+    "legacy": (["--reserve-vram", "0"], ["anima_512_lora_legacy", "anima_512_compile_dequant_legacy"]),
 }
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -216,7 +233,9 @@ def run_side(name, inst, pack, comfy, jobs, port, flags):
             with open(dec_path, "a") as f:
                 f.write(json.dumps({"event": "job", "name": job}) + "\n")
             log_start, t0 = os.path.getsize(log_path), time.time()
-            res, error = _post(base + "/prompt", {"prompt": JOBS[job](job)})
+            build = JOBS[job]
+            wf = build(job, legacy=os.path.exists(os.path.join(pack, "nodes_extra.py"))) if job in LEGACY_JOBS else build(job)
+            res, error = _post(base + "/prompt", {"prompt": wf})
             status = {"status_str": "rejected", "messages": [["rejected", {"exception_message": error}]]} if error else None
             while status is None:
                 hist = _get(base + f"/history/{res['prompt_id']}")
@@ -329,11 +348,11 @@ def _same_kind(c):
     return c["structure_equal"] if c["status"][0] == "success" else c["outputs_equal"]
 
 
-def classify(det, cand, again=None):
+def classify(det, cand, again=None, intended=None):
     """Status line and failure flag for one job (R4). det: baseline run 1 vs run 2 (None with one baseline run);
     cand: baseline run 1 vs the candidate; again: baseline run 2 vs the candidate. The values of a job whose two
     baseline runs differ are not compared, but its status (or the way it fails), the names, dtypes and shapes of
-    its outputs and its decisions still are."""
+    its outputs and its decisions still are. intended: the reason from INTENDED, where the outputs may differ."""
     det_outputs = det is None or det["outputs_equal"]
     det_decisions = det is None or det["decisions_equal"]
     decisions_ok = cand["decisions_equal"] or not det_decisions
@@ -344,6 +363,8 @@ def classify(det, cand, again=None):
         if cand["status"][0] != "success":
             status += f"; fails the same way: {cand['errors'][0]}"[:300]
         return status, False
+    if intended and cand["status"] == ["success", "success"] and _same_kind(cand) and decisions_ok:
+        return f"intended difference (outputs; status, output shapes and decisions identical): {intended}", False
     if not det_outputs and decisions_ok and any(_same_kind(c) for c in (cand, again) if c):
         which = ("equals baseline run 1" if cand["outputs_equal"] else
                  "equals baseline run 2" if again and again["outputs_equal"] else "equals neither baseline run")
@@ -425,7 +446,7 @@ def main(argv=None):
             if det is not None and not det["outputs_equal"]:
                 again = je["candidate_vs_run2"] = compare_runs(sides["baseline_again"][0], runs["baseline_again"],
                                                                sides["candidate"][0], runs["candidate"], job)
-            status, bad = classify(det, cand, again)
+            status, bad = classify(det, cand, again, INTENDED.get(f"{config}/{job}"))
             failed |= bad
             print(f"{config}/{job:26} {cand['outputs']:3} tensors  {status}")
     common.dump_json(os.path.join(root, "report.json"), report)

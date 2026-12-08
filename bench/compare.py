@@ -30,7 +30,7 @@ import bitwise  # noqa: E402
 import common  # noqa: E402
 import corpus  # noqa: E402
 
-QUICK = ["kernels", "state_dicts", "layers", "lora", "compile", "compile_kernels", "interop", "nodes"]
+QUICK = ["kernels", "state_dicts", "layers", "lora", "compile", "compile_kernels", "interop", "nodes", "options"]
 
 # Results that differ from 0.1.3 on purpose: scenario -> {tensor name or result path (prefix): why}. Only where 0.1.3
 # raised an error (no output to keep) or under a documented exception (PLAN.md §4.2). Such differences are listed
@@ -38,6 +38,7 @@ QUICK = ["kernels", "state_dicts", "layers", "lora", "compile", "compile_kernels
 _SAVE = "M5: saving a GGUF model works (0.1.3: RuntimeError)"
 _MERGE = "M5: merging GGUF models works (0.1.3: RuntimeError)"
 _DEQ = "M5: get_key_patches hands out quantized weights dequantized (0.1.3: raw blocks as values)"
+_HOOKS = "M6: hook (scheduled) LoRAs reach quantized weights (E3; 0.1.3 skipped them)"
 INTENDED = {
     "interop": {
         "save/": _SAVE, "/facts/save": _SAVE,
@@ -47,7 +48,10 @@ INTENDED = {
         "/merge_largest_flag_values": _DEQ,
         "/merge_plain_values/conv.weight": _DEQ, "/merge_plain_values/lin1.weight": _DEQ,
         "/merge_plain_values/lin2.weight": _DEQ,
+        "hooks_0.2/": _HOOKS, "/facts_0.2": _HOOKS,
     },
+    # the 0.2 default next to 0.1.3's result, which the side computes through GGUF Legacy Processing (v0.1.3)
+    "options": {"0.2/": "M6: per-model dequant_dtype and compile_dequant (E1, E2), the precise tier (E5)"},
 }
 
 

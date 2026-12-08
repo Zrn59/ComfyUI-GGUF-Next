@@ -14,7 +14,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M8 Kernel infra + exact LoRA | **done** | see below |
 | M9 Dequant tiers (CUDA compat tier) | **done** | see below |
 | M5 Classic backend, surgical | **done** | see below |
-| M6, M7, M10–M13 | pending | order since D9: M6, M7, M10–M13 |
+| M6 Options, exceptions, Legacy node | **done** | see below; E4 not taken (D10) |
+| M7, M10–M13 | pending | order since D9: M7, M10–M13 |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -855,6 +856,91 @@ What could still be better:
 - A LoRA that runs out of VRAM is silently dropped from its layer by ComfyUI itself. The pack could reserve the LoRA
   math's VRAM next to the dequantization reserve, but that moves memory decisions (R2): for M6 with the Legacy node.
 
+### M6 — per-model options, exceptions E1, E2, E3 and E5, GGUF Legacy Processing (done 2026-12-08)
+
+What was built:
+- Per-model options (`gguf_next/options.py`). `GGUFModelPatcher.gguf_options` holds `dequant_dtype`, `patch_dtype`,
+  `compile_dequant` and `legacy`; the loaders set it and every clone copies it. Each `load()` writes it into a slot the
+  model's GGML layers share (`_gguf_slot` in each layer's `__dict__`: no module, parameter or buffer), and the layers
+  read the slot on every call (`GGMLLayer.options_in_effect()`): Linear layers take the model's `dequant_dtype` and
+  `patch_dtype` (only Linear layers read them in 0.1.3), every layer its `compile_dequant`. A layer without a slot
+  (built from `GGMLOps` outside the GGUF loaders) or of a legacy model reads 0.1.3's class attributes and process-wide
+  switch, which the loaders still set on every run.
+  - No APPLY_MODEL wrapper, unlike §4.10. ComfyUI loads a clone anew whenever its patch identity (`patches_uuid`)
+    differs from the one the shared model holds (`load_models_gpu` detaches the other clone, `partially_load`
+    unpatches), and the only thing that changes options on a clone, GGUF Legacy Processing, gives it a new identity.
+    Clones with the same identity share weights and options.
+- E1, E2: the options above. E5: `compile_dequant=True` dequantizes with the regular kernels in float32 (unless
+  `dequant_dtype` names another dtype) and rounds once to the compute dtype; on CUDA as one compiled kernel (M9's exact
+  tier), on the CPU eagerly. Rounding the float32 result once gives the nearest representable value, so it is never
+  further from float32 than 0.1.3's compiled path. Legacy models keep 0.1.3's inductor-compiled kernels.
+- E3: hook (scheduled) LoRAs reach quantized weights. `patch_hook_weight_to_device` puts a hook's patches on the
+  GGMLTensor's runtime patch list, where regular LoRAs go, so they are applied after dequantization on every call;
+  `patch_cached_hook_weights` does the same for ComfyUI's MaxSpeed hook cache, and `unpatch_hooks` restores the list
+  the model had. Unquantized weights and legacy models take ComfyUI's path, which on quantized weights logged an error
+  and left the layer without the LoRA (0.1.3, M2).
+- GGUF Legacy Processing (v0.1.3) (`nodes_extra.py`, category `bootleg`): optional MODEL and CLIP; each GGUF one
+  becomes a clone with `legacy=True` and a patch identity of its own; anything else passes unchanged.
+- Divergence warning: once per model and setting, when the model's own option differs from 0.1.3's process-wide value
+  at that moment and the model has weights the option acts on (quantized Linear weights, patched ones, any quantized
+  weight), and when its `compile_dequant` agrees with the switch but rounds otherwise (E5). Checked at every load and
+  each time ComfyUI hands the model out (`LoadedModel.model_load` calls `model_patches_to` with `model_dtype()`;
+  unloading calls it with a device, which is skipped), so a model that stayed loaded while another loader ran is caught
+  too. E3 warns once per model when a hook LoRA first reaches a quantized weight. §4.2 said once per prompt;
+  once per model gives the same information with less noise.
+- Harness:
+  - `options` scenario (both devices): the loaders in the orders where 0.1.3's options leak into another model;
+    0.1.3's result, through the Legacy node on a side that has it, under the case's name (bit for bit), the 0.2
+    default under `0.2/` (intended differences).
+  - `interop`: hook LoRAs through the Legacy node (bit for bit), the default under `hooks_0.2` (intended).
+  - `bench/e2e.py`: a `legacy` configuration (a LoRA job and a `compile_dequant` job, both through the node, bit for
+    bit) and `INTENDED` for the default `compile_dequant` job: its outputs may differ, its status, output shapes and
+    decisions may not.
+- Tests: `tests/test_options.py` (10), the interface allowlist of the planned new nodes, contract tests for the four
+  new overrides (`patch_hook_weight_to_device`, `patch_cached_hook_weights`, `unpatch_hooks`, `model_patches_to`), the
+  e2e verdict of an intended difference.
+
+E4 not taken (§9 D10). Under TorchCompileModel inductor traces 0.1.3's dequantization ops and fuses them itself, and
+S4 measured that compile as fast as the exact tier (median ratio 1.02 over 100 type and dtype cases). Putting M9's
+kernels into the traced graphs would change compiled output's last bits for no measured gain. Compiled graphs keep
+0.1.3's ops: TorchCompileModel gives 0.1.3's bits (e2e `compile/anima_512_torch_compile`), and the Legacy node has
+nothing to restore there. M8's 9 graph breaks per forward (`as_subclass` on GGMLTensor) stay; what removing them
+would gain is not measured.
+
+What the new defaults change (`options` scenario, CUDA; layers whose output differs from 0.1.3's):
+- `e1_unet`, an Advanced loader with `dequant_dtype=target`, then a plain loader: 19 of 28 layers (one per type). In
+  0.1.3 the model lost its setting to the later loader. The other 9: the unquantized BF16, F16 and F32 weights, and
+  six types that give the same values either way.
+- `e1_clip`, a GGUF text encoder, then an Advanced loader with `dequant_dtype=target`: 15 of 15. In 0.1.3 the encoder
+  took the later loader's setting.
+- `e2_plain`, a plain model loaded after an Advanced loader with `compile_dequant`: 9 of 28. 0.1.3 compiled its
+  dequantization too.
+- `e2_compiled`, the `compile_dequant` model itself: 17 of 28 (E5).
+- End to end, `compile_dequant` on Anima: 63,948 of 65,536 latent values differ, by up to 2.29 after 4 steps; the
+  memory decisions are identical.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 293 passed | 12 min |
+| `bench/compare.py`, CPU and CUDA, every scenario (also run by the suite) | identical, plus the intended differences: 32 in `interop` (M5's saving and merging, the hook LoRAs under `hooks_0.2`) and 99 in `options` (the defaults under `0.2/`). Every result through the Legacy node is 0.1.3's, bit for bit | in the suite |
+| `bench/e2e.py`, 15 jobs in 4 configurations, 0.1.3 run twice afresh | 14 identical, outputs and decisions, among them both jobs through the Legacy node (a LoRA, `compile_dequant`); the default `compile_dequant` job is the intended difference (E5) with identical decisions | 7 min |
+| `layer`, 5 rounds against M5 (`089f669`): the options' overhead | all 48 cases "same"; median ratio 1.002 (with a LoRA 1.003, without 0.999). 14 intervals lie above 1, by at most 1.0%, under the 2% floor (`bench/results/layer-quiet-20261208-075909-m6-overhead.json`) | 6 min |
+
+What could still be better:
+- The dynamic VRAM path (`dynamic_vram` = on) keeps 0.1.3's process-wide options: M7.
+- Large token embeddings are dequantized at load, before any model options exist: they follow the process-wide
+  switch, as in 0.1.3.
+- `compile_dequant` on the CPU now runs the regular kernels in float32 eagerly; 0.1.3 compiled them with inductor's
+  C++ backend (not measured; few users).
+- TorchCompileModel's graph breaks (above).
+- The divergence warning names a setting, not the layers it changes; GGUF Inspect (M11) can list them.
+- A LoRA whose math runs out of VRAM is still dropped from its layer by ComfyUI (M5). Reserving VRAM for it would move
+  memory decisions (R2), so it needs an exception of its own, with the Legacy node keeping 0.1.3's reserve: not done
+  here, to be decided.
+- The README still describes 0.1.3 (`compile_dequant` as one switch, among others): M13 rewrites it; `docs/` has the
+  0.2 behaviour.
+
 ## Context
 
 GGUF-Next v0.1.3 (`310ad73`) is correct (bit-identical to city96 on regular quants, kernels bit-exact with
@@ -989,7 +1075,7 @@ Delivery is strangler-style (new modules swapped in one at a time); D's ideas li
 | E1 `dequant_dtype`/`patch_dtype` are per model (no last-loader-wins leak into other GGUF models and CLIP encoders) | An Advanced loader with non-default dtypes together with other GGUF models/encoders; several loaders with different settings | Loaders keep recording the v0.1.3 global state on every execution; legacy layers read it at forward time |
 | E2 `compile_dequant` is per model (no process-wide switch) | Several loaders where one enables compile | Same global record |
 | E3 Hook (scheduled) LoRAs reach quantized weights | Hook-LoRA workflows on GGUF models (only if M2 confirms v0.1.3 skips them; otherwise no exception) | Legacy hook path |
-| E4 New kernels under `torch.compile` (TorchCompileModel) | TorchCompileModel on GGUF models (last bits) | Reference ops while tracing |
+| E4 New kernels under `torch.compile` (TorchCompileModel). **Not taken (D10)**: compiled graphs keep 0.1.3's ops | TorchCompileModel on GGUF models (last bits) | Reference ops while tracing |
 | E5 `compile_dequant=True` uses precise kernels | Advanced loader with compile on (last bits) | v0.1.3's inductor path over the reference kernels |
 
 Divergence warning: once per model per prompt, when E1–E3 change what a model computes compared with
@@ -1102,7 +1188,7 @@ time goes; Backend Options last.
 Order since M3 (D9): M4, **M8, M9**, M5, M6, M7, M10–M13. S1 put dequantization at 58% of a 512² step on a saturated
 GPU and S4 found an exact route, so the kernels move ahead of the memory work. Until M6 ships the Legacy node, a
 graph traced by `torch.compile` keeps 0.1.3's reference ops (no E4, no E5), so M8 and M9 stay bit-identical in eager
-and compiled mode; their compiled-mode speedups switch on in M6 together with the node that undoes them. M8's
+and compiled mode; their compiled-mode speedups switch on in M6 together with the node that undoes them. (Since M6, D10: they don't; inductor's own fusion of 0.1.3's ops is as fast.) M8's
 Legacy-node criterion becomes "compiled output bitwise equal to 0.1.3's" until then.
 
 ---
@@ -1156,3 +1242,4 @@ and the milestone table in PLAN.md.
 | D7 | Support ComfyUI v0.3.68 → latest | Review round |
 | D8 | GPT-OSS / Ming-Image MoE encoders in M10; docs corrected in M1 | Review round |
 | D9 | Kernels first: M8 and M9 run right after M4, before M5; compiled graphs keep the reference ops until M6 | After M3 (2026-12-07) |
+| D10 | E4 not taken: compiled graphs keep 0.1.3's ops, so TorchCompileModel output stays 0.1.3's. Inductor already fuses them as fast as the exact tier (S4, median ratio 1.02) | M6 (2026-12-08) |

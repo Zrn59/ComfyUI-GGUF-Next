@@ -1,6 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load,
-# large embedding tables not allocated before load
+# large embedding tables not allocated before load, per-model options (gguf_next/options.py)
 import torch
 import logging
 import threading
@@ -241,6 +241,19 @@ class GGMLLayer(torch.nn.Module):
             temp = torch.empty(*shape, device=torch.device("meta"), dtype=dtype)
             destination[prefix + "temp.weight"] = temp
 
+    def options_in_effect(self):
+        """(dequant_dtype, patch_dtype, compile) for this layer: its model's options (gguf_next/options.py), or 0.1.3's
+        process-wide state (the class attributes the last loader set, compile None) for a layer outside the GGUF
+        loaders and for a model passed through GGUF Legacy Processing (v0.1.3). The loaders' dtype options were
+        GGMLOps.Linear's in 0.1.3, so they still apply to Linear layers only."""
+        slot = self.__dict__.get("_gguf_slot")
+        if slot is None or slot.options.legacy:
+            return self.dequant_dtype, self.patch_dtype, None
+        opts = slot.options
+        if isinstance(self, GGMLOps.Linear):
+            return opts.dequant_dtype, opts.patch_dtype, opts.compile_dequant
+        return self.dequant_dtype, self.patch_dtype, opts.compile_dequant
+
     def get_weight(self, tensor, dtype):
         if tensor is None:
             return
@@ -253,7 +266,8 @@ class GGMLLayer(torch.nn.Module):
             patch_list += move_patch_to_device(patches, device)
 
         # dequantize tensor while patches load
-        weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)
+        dequant_dtype, patch_dtype, compile = self.options_in_effect()
+        weight = dequantize_tensor(tensor, dtype, dequant_dtype, compile=compile)
 
         # prevent propagating custom tensor class
         if isinstance(weight, GGMLTensor):
@@ -261,11 +275,11 @@ class GGMLLayer(torch.nn.Module):
 
         # apply patches (comfy.lora.calculate_weight, a plain LoRA's tail fused into one exact kernel on CUDA)
         if len(patch_list) > 0:
-            if self.patch_dtype is None:
+            if patch_dtype is None:
                 weight = lora_kernels.calculate_weight(patch_list, weight, key)
             else:
                 # for testing, may degrade image quality
-                patch_dtype = dtype if self.patch_dtype == "target" else self.patch_dtype
+                patch_dtype = dtype if patch_dtype == "target" else patch_dtype
                 weight = lora_kernels.calculate_weight(patch_list, weight, key, patch_dtype)
         return weight
 
@@ -415,8 +429,12 @@ class GGMLOps(comfy.ops.manual_cast):
             rows = torch.Tensor(w.data[idx])
             rows = rows.to(input.device)
             # same semantics as dequantize_tensor(): None keeps the kernel's native precision
-            deq_dtype = dtype if self.dequant_dtype == "target" else self.dequant_dtype
-            out = dequantize(rows, w.tensor_type, (idx.shape[0], w.tensor_shape[1]), dtype=deq_dtype, out_dtype=dtype)
+            dequant_dtype, _, compile = self.options_in_effect()
+            deq_dtype = dtype if dequant_dtype == "target" else dequant_dtype
+            if compile is True and deq_dtype is None: # the precise tier (E5)
+                deq_dtype = torch.float32
+            out = dequantize(rows, w.tensor_type, (idx.shape[0], w.tensor_shape[1]), dtype=deq_dtype, out_dtype=dtype,
+                             compile=compile)
             return out.to(dtype).reshape(*input.shape, w.tensor_shape[1])
 
         def forward_ggml_cast_weights(self, input, out_dtype=None):

@@ -80,6 +80,23 @@ def test_e2e_job_verdict():
     assert classify(flaky, _cmp(equal=False, decisions=False), _cmp(equal=False, decisions=False))[1]
 
 
+def test_e2e_intended_difference():
+    """An e2e job listed in INTENDED may change its outputs and nothing else: not its status, its output names, dtypes
+    and shapes, or its decisions. Every entry names a job of a configuration, which has a Legacy twin."""
+    e2e = _bench_module("e2e")
+    classify, why, same = e2e.classify, "E5", _cmp()
+    status, failed = classify(same, _cmp(equal=False), intended=why)
+    assert not failed and status.startswith("intended difference") and status.endswith(why)
+    assert classify(same, same, intended=why) == ("identical (outputs and decisions)", False)
+    assert classify(same, _cmp(equal=False, decisions=False), intended=why)[1]
+    assert classify(same, _cmp(equal=False, structure=False), intended=why)[1]
+    assert classify(same, _cmp(equal=False, status=("success", "error")), intended=why)[1]
+    jobs = {f"{c}/{j}" for c, (_flags, js) in e2e.CONFIGS.items() for j in js}
+    assert set(e2e.INTENDED) <= jobs
+    assert all(f"legacy/{k.split('/')[1]}_legacy" in jobs for k in e2e.INTENDED)
+    assert all(j.split("/")[1] in e2e.LEGACY_JOBS for j in jobs if j.endswith("_legacy"))
+
+
 def test_intended_differences_are_listed_not_failed():
     """compare.py's INTENDED: only the declared tensors and result paths (and what lies under them) move."""
     compare = _bench_module("compare")

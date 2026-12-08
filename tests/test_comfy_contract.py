@@ -79,7 +79,8 @@ OPTIONAL = [
 
 # GGUFModelPatcher methods overriding ComfyUI's: they must accept every parameter ComfyUI may pass
 OVERRIDES = ["patch_weight_to_device", "unpatch_model", "partially_unload", "pin_weight_to_device", "load", "clone",
-             "model_state_dict", "get_key_patches", "model_state_dict_for_saving"]
+             "model_state_dict", "get_key_patches", "model_state_dict_for_saving", "patch_hook_weight_to_device",
+             "patch_cached_hook_weights", "unpatch_hooks", "model_patches_to"]
 # overrides known to reject ComfyUI's parameters, as xfail (0.1.3's patch_weight_to_device lacked return_weight /
 # force_cast, which ComfyUI passes when saving a model: fixed in M5)
 KNOWN_BUGS = {}

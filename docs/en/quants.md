@@ -63,11 +63,19 @@ All 25 quantized types are 1.3–29× faster; BF16 stays as it was.
 - Before a type's compiled kernel first runs on a GPU, it is checked against the regular kernel on sane, random and special-value blocks. If anything differs, or the kernel can't be compiled (no working Triton), the regular kernel runs, with one warning.
 - The first steps of a session compile the kernels for the model's types, 0.4–3 s each. Later sessions start from inductor's disk cache. They compile in ComfyUI's own process: inductor's default pool of compile workers would hold several GB of RAM.
 - On the CPU the regular kernels stay: inductor's C++ code rounds half-precision intermediates differently.
-- With TorchCompileModel the whole model is compiled from the regular kernels, as before. `compile_dequant` keeps its old behaviour, below.
+- With TorchCompileModel the whole model is compiled from the regular kernels, as before: the results are 0.1.3's, bit for bit. `compile_dequant` is below.
 
 ## compile_dequant
 
-An option on Unet Loader (GGUF/Advanced). The dequant kernels are compiled with `torch.compile`.
+An option on Unet Loader (GGUF/Advanced). Since 0.2 it applies to the model that loader loads; in 0.1.3 it was one switch for the whole process.
+
+- The model's weights are dequantized in float32 and rounded once to the model's dtype: at most half a unit in the last place from the float32 result, the closest an fp16 or bf16 value can be. On NVIDIA GPUs that is one compiled kernel per weight (the kernels above, checked the same way, compiled in the first steps); on the CPU the regular kernels run in float32.
+- With `dequant_dtype` set, the kernels compute in that dtype, which gives the same values as without `compile_dequant`.
+- Images differ from those of 0.1.3's `compile_dequant` in small details. GGUF Legacy Processing (v0.1.3) brings 0.1.3's behaviour back. It works together with the TorchCompileModel node.
+
+### In 0.1.3, and through GGUF Legacy Processing
+
+The dequant kernels are compiled with `torch.compile`, for every GGUF model in the process.
 
 - Needs a working `triton` (a C++ compiler on CPU).
 - The first steps are slower while it compiles. On Anima the first run took about 15 seconds extra.

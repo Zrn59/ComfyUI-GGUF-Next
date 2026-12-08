@@ -9,7 +9,7 @@ It runs without real models, so CI covers the node plumbing that only e2e runs e
 import os
 import types
 
-from scenarios._util import err, sha
+from scenarios._util import err, module_from_sd, sha
 
 UNET_FILES = ["dit/all_types.gguf", "dit/convrot_q8.gguf", "dit/shapes_5d.gguf", "dit/text_arch.gguf"]
 ADVANCED_DEFAULTS = {"dequant_dtype": "default", "patch_dtype": "default", "patch_on_device": False,
@@ -44,44 +44,6 @@ def _opts(torch, options):
         else:
             out[k] = repr(v)
     return out
-
-
-def _module_from_sd(torch, ops, sd):
-    """GGML layers for the 1-D..5-D weights of a state dict (as a model built with these custom ops would
-    hold them), other tensors as buffers; the weights are loaded through the layers' own loading code."""
-    root, layer_keys = torch.nn.Module(), {}
-
-    def parent(path):
-        m = root
-        for p in path:
-            if p not in m._modules:
-                m.add_module(p, torch.nn.Module())
-            m = m._modules[p]
-        return m
-
-    for k in sorted(sd):
-        v = sd[k]
-        *path, leaf = k.split(".")
-        shape = list(getattr(v, "tensor_shape", getattr(v, "shape", ())))
-        if leaf == "weight" and path and len(shape) in (2, 3, 4, 5):
-            bias = ".".join(path + ["bias"]) in sd
-            if len(shape) == 2:
-                layer = ops.Linear(shape[1], shape[0], bias=bias)
-            else:
-                conv = {3: ops.Conv1d, 4: ops.Conv2d, 5: ops.Conv3d}[len(shape)]
-                layer = conv(shape[1], shape[0], tuple(shape[2:]), bias=bias)
-            holder = parent(path[:-1])
-            holder.add_module(path[-1], layer)
-            layer_keys[k] = v
-            if bias:
-                layer_keys[".".join(path + ["bias"])] = sd[".".join(path + ["bias"])]
-    for k in sorted(sd):
-        if k not in layer_keys:
-            *path, leaf = k.split(".")
-            if isinstance(sd[k], torch.Tensor):
-                parent(path).register_buffer(leaf, sd[k])
-    root.load_state_dict(layer_keys, strict=False)
-    return root
 
 
 def _model_summary(ctx, model):
@@ -139,7 +101,7 @@ def nodes(ctx):
         ops = model_options.get("custom_operations")
         calls.append({"fn": "load_diffusion_model_state_dict", "model_options": _opts(torch, model_options),
                       "metadata": sorted((metadata or {}).keys()), "state_dict": _sd(torch, side, sd)})
-        dm = _module_from_sd(torch, ops if ops is not None else side.ops.GGMLOps, sd)
+        dm = module_from_sd(torch, ops if ops is not None else side.ops.GGMLOps, sd)
         return comfy.model_patcher.ModelPatcher(FakeBase(dm, model_options.get("dtype") or torch.float16), load_device=dev, offload_device=cpu)
 
     def fake_te(clip_type=None, state_dicts=(), model_options={}, embedding_directory=None, **kwargs):  # noqa: B006

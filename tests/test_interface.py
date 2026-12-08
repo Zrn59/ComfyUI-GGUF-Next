@@ -27,9 +27,19 @@ def era_nodes():
     return [(era, node) for era in ic.ERAS for node in sorted(ic.load_snapshot(era)["nodes"])]
 
 
+# the nodes 0.2 may add next to the six (PLAN.md §4.10 and G1); nothing else
+NEW_NODES = {"GGUFLegacyProcessing", "GGUFBackendOptions", "GGUFInspect"}
+
+
 def test_all_frozen_nodes_registered(current):
     missing = [n for n in ic.FROZEN_NODES if n not in current]
     assert not missing, f"nodes missing: {missing}"
+
+
+def test_only_planned_nodes_added(current):
+    added = set(current) - set(ic.FROZEN_NODES)
+    assert added <= NEW_NODES, f"unplanned nodes: {sorted(added - NEW_NODES)}"
+    assert "GGUFLegacyProcessing" in added
 
 
 @pytest.mark.parametrize("node_id", ic.FROZEN_NODES)

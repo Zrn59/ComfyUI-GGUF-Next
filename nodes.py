@@ -1,6 +1,7 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: compile_dequant option, load-time dequant hook, duplicate install warning,
-# model saving and merging, RAM handling on load and unload (gguf_next/classic/offload.py)
+# model saving and merging, RAM handling on load and unload (gguf_next/classic/offload.py), per-model options and
+# hook LoRAs on quantized weights (gguf_next/options.py)
 import os
 import re
 import torch
@@ -13,6 +14,7 @@ import comfy.sd
 import comfy.lora
 import comfy.float
 import comfy.utils
+import comfy.hooks
 import comfy.model_patcher
 import comfy.model_management
 import folder_paths
@@ -20,11 +22,12 @@ import folder_paths
 from .ops import GGMLOps, GGMLLayer, GGMLTensor, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
 from .ops import _copy_convrot_attrs, _plain
 from .loader import gguf_sd_loader, gguf_clip_loader
-from .dequant import dequantize_tensor, is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
+from .dequant import dequantize_tensor, get_compile_dequant, is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
 from .memory import MMAP_POLICIES, annotate_file_path, dequant_reserve_bytes, release_mmap_policy, reserve_dequant_memory
 from . import dynamic
 from .gguf_next.kernels import lora as lora_kernels
 from .gguf_next.classic import offload
+from .gguf_next import options as gguf_options
 
 logging.info(f"ComfyUI-GGUF-Next: native dequant for {', '.join(supported_qtypes())}")
 
@@ -78,6 +81,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     patch_on_device = False
     mmap_policy = "auto"
     mmap_kept = False # this patcher's load kept the model memory-mapped: restore on unload
+    gguf_options = gguf_options.DEFAULT # the loader's options, per model (gguf_next/options.py)
 
     def patch_weight_to_device(self, key, device_to=None, inplace_update=False, return_weight=False, force_cast=False):
         # return_weight / force_cast: ComfyUI's current signature. return_weight=True is how ComfyUI saves a model
@@ -123,6 +127,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
                 patches = getattr(p, "patches", [])
                 if len(patches) > 0:
                     p.patches = []
+            self._hook_state().clear()
             backing = self._restore_on_unload(device_to)
             if backing is not None: # ComfyUI's .to() below then has nothing to copy for these weights
                 backing.repoint_all(self.model, self._patched_keys())
@@ -202,6 +207,58 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
             self.mmap_released = True
             self.named_modules_to_munmap = {}
         offload.trim_heap() # weights that went to the GPU left their RAM copies in the heap
+        slot = gguf_options.attach(self.model, GGMLLayer, self.gguf_options)
+        self._warn_divergence(slot)
+
+    _torch_device = torch.device # module globals are gone when __del__ -> detach() runs at interpreter exit
+
+    def model_patches_to(self, device):
+        super().model_patches_to(device)
+        # ComfyUI's LoadedModel.model_load calls this with the device, then with model_dtype() (a dtype, or None for
+        # a text encoder), each time it hands the model out, also one still loaded; detach() calls it with a device.
+        # 0.1.3 read the process-wide options at every call, so a loader that ran after this model loaded changed it.
+        if not isinstance(device, self._torch_device):
+            slot = gguf_options.slot_of(self.model)
+            if slot is not None:
+                self._warn_divergence(slot)
+
+    def _warn_divergence(self, slot):
+        """Once per model and setting, when this model computes with its own options where 0.1.3 would have used the
+        process-wide ones the last loader set (E1, E2), and when its compile_dequant rounds otherwise than 0.1.3's (E5)."""
+        o = self.gguf_options
+        if o.legacy:
+            return
+        L = GGMLOps.Linear
+        checks = (("dequant_dtype", o.dequant_dtype, L.dequant_dtype, "linear"),
+                  ("patch_dtype", o.patch_dtype, L.patch_dtype, "patched"),
+                  ("compile_dequant", bool(o.compile_dequant), get_compile_dequant(), "any"))
+        for name, mine, theirs, scope in checks:
+            key = ("options", name, repr(mine), repr(theirs))
+            if mine == theirs or key in slot.warned or not self._option_matters(scope):
+                continue
+            gguf_options.warn_once(slot, key, f"this model computes with its own {name}={mine!r}; 0.1.3 used the last "
+                                   f"loader's {name}={theirs!r} for every GGUF model and text encoder. Connect GGUF "
+                                   "Legacy Processing (v0.1.3) to get 0.1.3's result.")
+        key = ("options", "compile_dequant", "exact")
+        if o.compile_dequant and get_compile_dequant() and key not in slot.warned and self._option_matters("any"):
+            gguf_options.warn_once(slot, key, "with compile_dequant this model dequantizes exactly as the regular kernels do "
+                                   "in float32 (or in its dequant_dtype); 0.1.3's compiled kernels differed in the last bits. "
+                                   "Connect GGUF Legacy Processing (v0.1.3) to get 0.1.3's result.")
+
+    def _option_matters(self, scope):
+        """Whether the model has weights an option acts on: quantized Linear weights (dequant_dtype), patched ones
+        (patch_dtype), any quantized GGML weight (compile_dequant)."""
+        for name, m in self.model.named_modules():
+            if not isinstance(m, GGMLLayer) or not m.is_ggml_quantized():
+                continue
+            if scope == "any":
+                return True
+            if isinstance(m, GGMLOps.Linear):
+                if scope == "linear":
+                    return True
+                if f"{name}.weight" in self.patches or f"{name}.bias" in self.patches:
+                    return True
+        return False
 
     def clone(self, *args, **kwargs):
         src_cls = self.__class__
@@ -213,6 +270,9 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         n.patch_on_device = getattr(self, "patch_on_device", False)
         n.mmap_released = getattr(self, "mmap_released", False)
         n.mmap_kept = getattr(self, "mmap_kept", False)
+        n.gguf_options = getattr(self, "gguf_options", gguf_options.DEFAULT)
+        # shared, as ComfyUI shares hook_backup: the clones share the module (a ComfyUI patcher has none yet)
+        n._hook_base = GGUFModelPatcher._hook_state(self) if issubclass(src_cls, GGUFModelPatcher) else {}
         n.gguf_path = getattr(self, "gguf_path", None)
         n.mmap_policy = getattr(self, "mmap_policy", "auto")
         if src_cls != GGUFModelPatcher:
@@ -236,6 +296,66 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
 
     def model_state_dict_for_saving(self, model=None, prefix=""):
         return state_dict_for_saving(self, self.model if model is None else model, prefix)
+
+    # Hook (scheduled) LoRAs on quantized weights (E3). ComfyUI bakes a hook patch into the weight; for raw quantized
+    # blocks that fails inside the LoRA code, which logs an error and leaves the weight as it was, so 0.1.3 silently
+    # ran without them. Here they join the weight's patches, applied after dequantization like the regular ones (and
+    # after them, as ComfyUI applies hooks on top of patched weights). GGUF Legacy Processing keeps 0.1.3's behaviour.
+    def _hook_state(self):
+        if "_hook_base" not in self.__dict__:
+            self._hook_base = {} # key -> the weight's patches before hooks
+        return self._hook_base
+
+    def _hookable(self, key, patches):
+        if self.gguf_options.legacy:
+            return None
+        weight = comfy.utils.get_attr(self.model, key)
+        if not isinstance(weight, GGMLTensor) or not is_quantized(weight):
+            return None
+        if any(isinstance(p[1], (tuple, list)) and len(p[1]) == 2 and p[1][0] == "model_as_lora" for p in patches):
+            return None # needs the original weights' values (comfy.lora), not raw blocks: as 0.1.3
+        return weight
+
+    def _attach_hook_patches(self, key, weight, patches):
+        base = self._hook_state()
+        if key not in base:
+            base[key] = list(getattr(weight, "patches", []))
+        weight.patches = base[key] + [(patches, key)]
+        # ComfyUI applies forced hooks (a text encoder's) inside load(), before load() attaches the slot
+        slot = gguf_options.slot_of(self.model) or gguf_options.attach(self.model, GGMLLayer, self.gguf_options)
+        gguf_options.warn_once(slot, ("hooks",), "hook (scheduled) LoRAs now reach the "
+                               "quantized weights of this GGUF model; 0.1.3 skipped them. Connect GGUF Legacy "
+                               "Processing (v0.1.3) to get 0.1.3's result.")
+
+    def patch_hook_weight_to_device(self, hooks, combined_patches, key, original_weights, memory_counter):
+        weight = self._hookable(key, combined_patches[key]) if key in combined_patches else None
+        if weight is None:
+            return super().patch_hook_weight_to_device(hooks, combined_patches, key, original_weights, memory_counter)
+        self._attach_hook_patches(key, weight, combined_patches[key])
+        if original_weights is not None:
+            original_weights.pop(key, None) # as ComfyUI does once a key is patched
+        if self.hook_mode == comfy.hooks.EnumHookMode.MaxSpeed: # ComfyUI reapplies cached keys only
+            self.cached_hook_patches.setdefault(hooks, {})[key] = (HookPatches(combined_patches[key]), weight.device)
+
+    def patch_cached_hook_weights(self, cached_weights, key, memory_counter):
+        entry = cached_weights[key][0]
+        if not isinstance(entry, HookPatches):
+            return super().patch_cached_hook_weights(cached_weights, key, memory_counter)
+        self._attach_hook_patches(key, comfy.utils.get_attr(self.model, key), entry.patches)
+
+    def unpatch_hooks(self, whitelist_keys_set=None):
+        base = self._hook_state()
+        for key in [k for k in base if not whitelist_keys_set or k in whitelist_keys_set]:
+            comfy.utils.get_attr(self.model, key).patches = base.pop(key)
+        return super().unpatch_hooks(whitelist_keys_set)
+
+class HookPatches:
+    """A cached hook patch on a quantized weight (cached_hook_patches holds baked weights for every other key)."""
+    def __init__(self, patches):
+        self.patches = patches
+
+    def to(self, *args, **kwargs):
+        return self
 
 def is_reserve_key(model, key):
     """The VRAM-estimate entry ops.GGMLLayer puts in the state dict of the largest quantized layer,
@@ -466,6 +586,10 @@ class UnetLoaderGGUF:
         model.patch_on_device = patch_on_device
         model.gguf_path = unet_path
         model.mmap_policy = mmap_policy if mmap_policy in MMAP_POLICIES else "auto"
+        # this model's own options (E1, E2); the class attributes and the switch above stay 0.1.3's global record,
+        # which GGUF Legacy Processing (v0.1.3) and layers built outside these loaders read
+        model.gguf_options = gguf_options.Options(dequant_dtype=_dtype_option(dequant_dtype), patch_dtype=_dtype_option(patch_dtype),
+                                                  compile_dequant=bool(compile_dequant))
         return (model,)
 
     def load_unet_dynamic(self, unet_name, dequant_dtype, patch_dtype, patch_on_device, mmap_policy, model_dtype):

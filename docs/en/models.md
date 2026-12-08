@@ -66,6 +66,16 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 - **Loading.** The first load of a model copied into RAM copies its offloaded layers on the CPU, with no round trip through the GPU.
 - Images and memory decisions are the same as 0.1.3's, bit for bit, in all of the above.
 
+## Per-model options and GGUF Legacy Processing (0.2)
+
+- The Advanced loader's `dequant_dtype`, `patch_dtype` and `compile_dequant` belong to the model it loads. In 0.1.3 they were global: the last loader that ran set them for every GGUF model and text encoder in the session, so one Advanced loader could change the image of another model, or of a GGUF text encoder, in the same workflow.
+- `compile_dequant` gives that model's dequantization in float32 math with one rounding at the end, compiled into one kernel on NVIDIA GPUs. In 0.1.3 it was inductor's own rounding.
+- Hook (scheduled) LoRAs, from the hook LoRA nodes, now reach quantized weights. 0.1.3 skipped them silently: ComfyUI logged an error and the layer ran without the LoRA.
+- **GGUF Legacy Processing (v0.1.3)** (`bootleg` category) takes a MODEL and/or a CLIP. GGUF models and text encoders passed through it compute exactly as with 0.1.3, bit for bit: the last loader's settings apply, `compile_dequant` is 0.1.3's compiled path, hook LoRAs skip quantized weights. Other models pass through unchanged. Use it to reproduce an image made with 0.1.3.
+- When a model computes differently from 0.1.3 because of the points above, the console says so once, with the setting and this node's name.
+- TorchCompileModel gives 0.1.3's results unchanged; nothing to restore there.
+- The dynamic VRAM path (`dynamic_vram` = on) keeps 0.1.3's behaviour: `compile_dequant` there is still one switch for the whole session. The large token embeddings dequantized while a text encoder loads also follow that switch.
+
 ## Limitations
 
 - GPT-OSS (the Lens text encoder) and Ming-Image text encoders (MoE) do not load from any GGUF, in either tensor layout: ComfyUI builds their experts with `ops.MoEExperts`, which only its own quantized formats provide, not the GGUF layers. Planned for 0.2. Qwen3.5 (hybrid linear attention) and Gemma 4 in llama.cpp layout are converted (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs; the vision towers of these two are not mapped yet).

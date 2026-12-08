@@ -103,6 +103,16 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
   - copying a partly loaded model's quantized weights on ComfyUI's offload stream: same bits and 20% faster Qwen-Image steps, but on 4 GB the copies in flight pushed the viggle LoRA jobs out of VRAM on 60–112 layers, and twice the server aborted afterwards;
   - reading a memory-mapped model's next layers into the page cache ahead of use (`madvise`): a cold Gemma 4 12B encoded its first prompt in 15.3 instead of 19.4 s, but LTX-2.5 (14.7 GiB on 15 GiB of RAM) ran its first job at 33 instead of 15 s/step (12.6 without it): reading 512 MiB ahead tipped a model that barely misses the page cache into thrashing.
 
+### M6: per-model options, hook LoRAs, GGUF Legacy Processing
+- The Advanced loader's `dequant_dtype`, `patch_dtype` and `compile_dequant` belong to the model it loads. In 0.1.3 they were global: the last loader that ran set them for every GGUF model and text encoder in the session, so one loader could change the image of another model, or the conditioning of a GGUF text encoder, in the same workflow. In the comparator's cases, a model whose setting a later loader overwrote now computes 19 of its 28 layers differently from 0.1.3, as its own loader asked; a text encoder that took a later loader's setting, all 15.
+- `compile_dequant` dequantizes in float32 (unless `dequant_dtype` names another dtype) and rounds once, which gives the nearest value to the float32 result; on NVIDIA GPUs that is one compiled kernel. 0.1.3's compiled kernels rounded differently in the last bits, so images made with `compile_dequant` change.
+- Hook (scheduled) LoRAs, from ComfyUI's hook nodes, reach quantized weights. 0.1.3 skipped them silently: ComfyUI logged an error and the layer ran without the LoRA.
+- New node **GGUF Legacy Processing (v0.1.3)** (category `bootleg`), with optional MODEL and CLIP inputs. GGUF models and text encoders passed through it compute exactly as with 0.1.3, bit for bit: with the last loader's settings, 0.1.3's `compile_dequant`, and no hook LoRAs on quantized weights. Other models pass through unchanged. End to end, a LoRA job and a `compile_dequant` job through the node give 0.1.3's latents and memory decisions.
+- When a model computes differently from 0.1.3 because of these changes, the console says so once per model and setting, with the setting and the node's name.
+- TorchCompileModel gives 0.1.3's results: the plan to put the new kernels into compiled graphs was dropped, since inductor's own fusion of 0.1.3's operations is as fast (`PLAN.md`, D10).
+- Everything else is still 0.1.3's, bit for bit: `bench/compare.py` (CPU and CUDA) and `bench/e2e.py` find no other difference. The options cost nothing measurable: GGUF Linear layers run as fast as before them (`bench/run.py --suite layer` against M5, 5 rounds: all 48 cases within the noise, median ratio 1.002).
+- The dynamic VRAM path (`dynamic_vram` = on) keeps 0.1.3's global options for now.
+
 ## Next 0.1.3
 
 ### Loaders

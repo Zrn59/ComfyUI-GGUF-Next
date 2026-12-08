@@ -115,6 +115,9 @@ def patched_outputs(ctx, loras, dtype, patch_on_device=False, lowvram_bytes=0, w
     net = make_net(ctx)
     patcher = ctx.side.nodes.GGUFModelPatcher(net, load_device=torch.device(ctx.device), offload_device=torch.device("cpu"))
     patcher.patch_on_device = patch_on_device
+    if hasattr(patcher, "gguf_options"):  # 0.2: a loader hands its options to the model as well (per model, E1)
+        L = ctx.side.ops.GGMLOps.Linear
+        patcher.gguf_options = patcher.gguf_options._replace(dequant_dtype=L.dequant_dtype, patch_dtype=L.patch_dtype)
     dicts = lora_dicts(torch)
     for name, strength in loras:
         patcher.add_patches(comfy.lora.load_lora(dicts[name], KEY_MAP, log_missing=False), strength)
@@ -126,3 +129,41 @@ def patched_outputs(ctx, loras, dtype, patch_on_device=False, lowvram_bytes=0, w
         return (*y, info) if with_info else y
     finally:
         patcher.unpatch_model(device_to=torch.device("cpu"))
+
+
+def module_from_sd(torch, ops, sd):
+    """GGML layers for the 1-D..5-D weights of a state dict (as a model built with these custom ops would
+    hold them), other tensors as buffers; the weights are loaded through the layers' own loading code."""
+    root, layer_keys = torch.nn.Module(), {}
+
+    def parent(path):
+        m = root
+        for p in path:
+            if p not in m._modules:
+                m.add_module(p, torch.nn.Module())
+            m = m._modules[p]
+        return m
+
+    for k in sorted(sd):
+        v = sd[k]
+        *path, leaf = k.split(".")
+        shape = list(getattr(v, "tensor_shape", getattr(v, "shape", ())))
+        if leaf == "weight" and path and len(shape) in (2, 3, 4, 5):
+            bias = ".".join(path + ["bias"]) in sd
+            if len(shape) == 2:
+                layer = ops.Linear(shape[1], shape[0], bias=bias)
+            else:
+                conv = {3: ops.Conv1d, 4: ops.Conv2d, 5: ops.Conv3d}[len(shape)]
+                layer = conv(shape[1], shape[0], tuple(shape[2:]), bias=bias)
+            holder = parent(path[:-1])
+            holder.add_module(path[-1], layer)
+            layer_keys[k] = v
+            if bias:
+                layer_keys[".".join(path + ["bias"])] = sd[".".join(path + ["bias"])]
+    for k in sorted(sd):
+        if k not in layer_keys:
+            *path, leaf = k.split(".")
+            if isinstance(sd[k], torch.Tensor):
+                parent(path).register_buffer(leaf, sd[k])
+    root.load_state_dict(layer_keys, strict=False)
+    return root

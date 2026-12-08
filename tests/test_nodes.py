@@ -27,7 +27,8 @@ def _inputs(node_cls):
 def test_node_inputs_match_function_parameters(nodes):
     # ComfyUI calls FUNCTION with every input as a keyword: each input needs a parameter, and every
     # parameter without a default needs a required input
-    for name, cls in nodes.NODE_CLASS_MAPPINGS.items():
+    extra = importlib.import_module("gguf_pack.nodes_extra")
+    for name, cls in {**nodes.NODE_CLASS_MAPPINGS, **extra.NODE_CLASS_MAPPINGS}.items():
         required, optional = _inputs(cls)
         params = inspect.signature(getattr(cls, cls.FUNCTION)).parameters
         for key in (*required, *optional):
