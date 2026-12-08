@@ -138,6 +138,12 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - New node **GGUF Inspect** (`bootleg`): a text report on a model or text encoder (types and sizes, options in effect and how its results differ from 0.1.3, kernels per type, LoRAs, placement, VRAM reserves), also written to the log. Connect it to Preview Any to read it in the UI.
 - Bench: `layer-options`, `options` and `options-ref` suites and `bench/quality.py` (PSNR of decoded images between variants). Tests: `tests/test_backend.py`.
 
+### M12: tools
+- `tools/convert.py` reads, converts and writes one tensor at a time. A 4.2 GB bf16 model converts in 7.5 s with 0.4 GB of memory, where it took 21 s and 4.4 GB plus 4 GB of mapped file. The output is byte for byte the same. It writes `<dst>.part` and renames it at the end, so a failed conversion leaves no broken file.
+- Tensors with more than 4 dimensions (the patch embedding of Wan and HunyuanVideo) go into the file as 4 dimensions with their shape in the metadata, so there is no `fix_5d_tensors.py` step any more. The quantized model loads exactly as before (checked through llama-quantize).
+- `tools/fix_5d_tensors.py`, for files converted before 0.2, failed on every file with NumPy 2.5 or newer; it works again. `fix_5d_tensors.py` and `read_tensors.py` read with the pack's own reader.
+- `tools/lcpp.patch` is generated: `tools/lcpp_patch.py` fills `tools/lcpp.patch.in` from the architecture table in `gguf_next/arch/lcpp.py`. The result is byte for byte the previous patch and builds against llama.cpp v1.1.0; Anima quantized with it to Q4_K_M gets every tensor's type of the published file. The tests check that the patch knows every architecture `convert.py` writes. `.gitattributes` keeps the patch LF on Windows checkouts.
+
 ## Next 0.1.3
 
 ### Loaders

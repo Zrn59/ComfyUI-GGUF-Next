@@ -1,13 +1,26 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: more architecture fingerprints (now gguf_next/arch/diffusion.py), --arch override,
-# F32 for bare params
+# F32 for bare params; streaming (PLAN.md M12): tensors are read, converted and written one at a time, and tensors
+# with more than 4 dims are written as 4 dims with their shape in the metadata (no fix_5d_tensors.py step)
+"""
+Safetensors / ckpt diffusion model -> F16 / BF16 GGUF, for llama-quantize patched with tools/lcpp.patch.
+
+Only one tensor is in memory at a time: the source is read lazily (safetensors' own reader, a memory-mapped torch
+checkpoint), the file's header and tensor list are written first and every tensor's data right after it is converted.
+The bytes are those 0.2 M11's converter wrote, which held the whole model in memory twice (tests/test_tools.py checks
+it against that converter, kept in tests/reference/convert_m11.py). The one intended difference: a tensor with more
+than 4 dims (the 3D patch embedding of Wan and HunyuanVideo) used to be left out of the file and saved to
+fix_5d_tensors_<arch>.safetensors, to be put back after quantization with fix_5d_tensors.py; it is now written in
+F32 as 4 dims, with its shape under comfy.gguf.orig_shape.<name>, which ComfyUI-GGUF loaders restore. llama-quantize
+keeps it as it is (the patch leaves tensors that are not 2D unquantized) and copies the metadata.
+"""
 import os
 import gguf
 import torch
 import logging
 import argparse
+import numpy as np
 from tqdm import tqdm
-from safetensors.torch import load_file
 
 QUANTIZATION_THRESHOLD = 1024
 REARRANGE_THRESHOLD = 512
@@ -57,6 +70,8 @@ arch_list = _arch.arch_list
 is_model_arch = _arch.is_model_arch
 detect_arch = _arch.detect_arch
 
+FLOAT8 = tuple(getattr(torch, n) for n in ("float8_e4m3fn", "float8_e5m2") if hasattr(torch, n))
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Generate F16 GGUF files from single UNET")
     parser.add_argument("--src", required=True, help="Source model ckpt file.")
@@ -99,161 +114,266 @@ def strip_prefix(state_dict):
 
     return sd
 
-def load_state_dict(path):
-    if any(path.endswith(x) for x in [".ckpt", ".pt", ".bin", ".pth"]):
-        state_dict = torch.load(path, map_location="cpu", weights_only=True)
-        for subkey in ["model", "module"]:
-            if subkey in state_dict:
-                state_dict = state_dict[subkey]
-                break
-        if len(state_dict) < 20:
-            raise RuntimeError(f"pt subkey load failed: {state_dict.keys()}")
-    else:
-        state_dict = load_file(path)
+def _load_torch(path, mmap):
+    state_dict = torch.load(path, map_location="cpu", weights_only=True, mmap=mmap)
+    for subkey in ["model", "module"]:
+        if subkey in state_dict:
+            state_dict = state_dict[subkey]
+            break
+    if len(state_dict) < 20:
+        raise RuntimeError(f"pt subkey load failed: {state_dict.keys()}")
+    return state_dict
 
+def load_state_dict(path):
+    """The whole state dict in memory, prefix stripped (what the converter read before M12; kept for scripts)."""
+    if any(path.endswith(x) for x in [".ckpt", ".pt", ".bin", ".pth"]):
+        state_dict = _load_torch(path, mmap=False)
+    else:
+        from safetensors.torch import load_file
+        state_dict = load_file(path)
     return strip_prefix(state_dict)
 
-def handle_tensors(writer, state_dict, model_arch):
-    name_lengths = tuple(sorted(
-        ((key, len(key)) for key in state_dict.keys()),
-        key=lambda item: item[1],
-        reverse=True,
-    ))
-    if not name_lengths:
-        return
-    max_name_len = name_lengths[0][1]
-    if max_name_len > MAX_TENSOR_NAME_LENGTH:
-        bad_list = ", ".join(f"{key!r} ({namelen})" for key, namelen in name_lengths if namelen > MAX_TENSOR_NAME_LENGTH)
-        raise ValueError(f"Can only handle tensor names up to {MAX_TENSOR_NAME_LENGTH} characters. Tensors exceeding the limit: {bad_list}")
-    for key, data in tqdm(state_dict.items()):
-        old_dtype = data.dtype
+SAFETENSORS_DTYPES = {
+    "BF16": torch.bfloat16, "F16": torch.float16, "F32": torch.float32, "F64": torch.float64,
+    "I64": torch.int64, "I32": torch.int32, "I16": torch.int16, "I8": torch.int8, "U8": torch.uint8, "BOOL": torch.bool,
+    "F8_E4M3": getattr(torch, "float8_e4m3fn", None), "F8_E5M2": getattr(torch, "float8_e5m2", None),
+}
 
+def _load_file_order(f):
+    """Tensor names in the order safetensors.torch.load_file returns them, which was the order of the converter's
+    output before M12: their order in the file where load_file reads with get_tensors (safetensors 0.8), by name
+    before (keys())."""
+    try:
+        import inspect
+        import safetensors.torch
+        if "get_tensors" in inspect.getsource(safetensors.torch.load_file) and hasattr(f, "offset_keys"):
+            return list(f.offset_keys())
+    except (ImportError, OSError, TypeError):
+        pass
+    return list(f.keys())
+
+class Source:
+    """A checkpoint read one tensor at a time. `tensors`: {name (prefix stripped): (dtype, shape)} in the file's order,
+    which is the order the whole-file readers give; read(name) loads that tensor. Use as a context manager."""
+    def __init__(self, path):
+        self._file = None
+        if any(path.endswith(x) for x in [".ckpt", ".pt", ".bin", ".pth"]):
+            try:  # a zip checkpoint (torch.save's format since 1.6): its storages are mapped, read when touched
+                state_dict = _load_torch(path, mmap=True)
+            except RuntimeError as e:
+                if "mmap" not in str(e):
+                    raise
+                state_dict = _load_torch(path, mmap=False)  # an old pickle-only file: loaded whole, as before
+            self._handles = strip_prefix(state_dict)  # name -> tensor
+            self.tensors = {k: (v.dtype, tuple(v.shape)) for k, v in self._handles.items()}
+            self._get = lambda tensor: tensor
+        else:
+            from safetensors import safe_open
+            self._file = safe_open(path, framework="pt")
+            self._handles = strip_prefix({k: k for k in _load_file_order(self._file)})  # name -> name in the file
+            self.tensors = {}
+            for k, name in self._handles.items():
+                sl = self._file.get_slice(name)
+                self.tensors[k] = (SAFETENSORS_DTYPES.get(sl.get_dtype()), tuple(int(d) for d in sl.get_shape()))
+            self._get = self._file.get_tensor
+
+    def read(self, name):
+        return self._get(self._handles[name])
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        if self._file is not None and hasattr(self._file, "__exit__"):
+            self._file.__exit__(*exc)
+        self._file = None
+
+class TensorPlan:
+    """What one tensor becomes: its type, the shape it is stored with, the metadata it needs."""
+    __slots__ = ("key", "old_dtype", "qtype", "shape", "orig_shape", "n_params")
+
+    def __init__(self, key, old_dtype, qtype, shape, orig_shape, n_params):
+        self.key, self.old_dtype, self.qtype = key, old_dtype, qtype
+        self.shape, self.orig_shape, self.n_params = shape, orig_shape, n_params
+
+    def writer_info(self):
+        """add_tensor_info's shape, numpy dtype and byte count: those of the array gguf.quants.quantize returns."""
+        if self.qtype == gguf.GGMLQuantizationType.BF16:  # raw bytes, the last dim doubled
+            return self.shape[:-1] + (self.shape[-1] * 2,), np.dtype(np.uint8), self.n_params * 2
+        if self.qtype == gguf.GGMLQuantizationType.F16:
+            return self.shape, np.dtype(np.float16), self.n_params * 2
+        return self.shape, np.dtype(np.float32), self.n_params * 4
+
+def _bf16_supported():
+    try:
+        gguf.quants.quantize(np.zeros((1, 1), dtype=np.float32), gguf.GGMLQuantizationType.BF16)
+        return True
+    except (AttributeError, gguf.QuantError):
+        return False
+
+def plan_tensor(key, old_dtype, shape, model_arch, bf16=True):
+    """The rules of 0.1.3's handle_tensors, from the dtype and shape alone."""
+    n_dims = len(shape)
+    n_params = 1
+    for dim_size in shape:
+        n_params *= dim_size
+
+    if n_dims > MAX_TENSOR_DIMS:
+        # llama.cpp handles up to 4 dims: written in F32 (as fix_5d_tensors.py added it back), the shape in the metadata
+        return TensorPlan(key, old_dtype, gguf.GGMLQuantizationType.F32, nd_storage_shape(shape), tuple(shape), n_params)
+
+    if old_dtype == torch.bfloat16:
+        data_qtype = gguf.GGMLQuantizationType.BF16
+    else:
+        data_qtype = gguf.GGMLQuantizationType.F16
+
+    if old_dtype in (torch.float32, torch.bfloat16):
+        if n_dims == 1:
+            # one-dimensional tensors should be kept in F32
+            # also speeds up inference due to not dequantizing
+            data_qtype = gguf.GGMLQuantizationType.F32
+
+        elif n_params <= QUANTIZATION_THRESHOLD:
+            # very small tensors
+            data_qtype = gguf.GGMLQuantizationType.F32
+
+        elif any(x in key for x in model_arch.keys_hiprec):
+            # tensors that require max precision
+            data_qtype = gguf.GGMLQuantizationType.F32
+
+        elif not key.endswith((".weight", ".bias")):
+            # bare nn.Parameter / buffers (modulation, scale_shift_table, pos_embed, ...)
+            # are not handled by the GGML layers, keep them in full precision
+            data_qtype = gguf.GGMLQuantizationType.F32
+
+    stored, orig_shape = tuple(shape), None
+    if (model_arch.shape_fix                        # NEVER reshape for models such as flux
+        and n_dims > 1                              # Skip one-dimensional tensors
+        and n_params >= REARRANGE_THRESHOLD         # Only rearrange tensors meeting the size requirement
+        and (n_params / 256).is_integer()           # Rearranging only makes sense if total elements is divisible by 256
+        and not (shape[-1] / 256).is_integer()      # Only need to rearrange if the last dimension is not divisible by 256
+    ):
+        stored, orig_shape = (n_params // 256, 256), tuple(shape)
+
+    if data_qtype == gguf.GGMLQuantizationType.BF16 and not bf16:
+        data_qtype = gguf.GGMLQuantizationType.F16  # a gguf-py without BF16: 0.1.3's fallback
+    return TensorPlan(key, old_dtype, data_qtype, stored, orig_shape, n_params)
+
+def nd_storage_shape(shape):
+    """The 4 dims a tensor with more dims is stored with: its trailing dims merged into the last one."""
+    shape = tuple(int(d) for d in shape)
+    last = 1
+    for d in shape[MAX_TENSOR_DIMS - 1:]:
+        last *= d
+    return shape[:MAX_TENSOR_DIMS - 1] + (last,)
+
+def convert_tensor(plan, tensor):
+    """The bytes 0.1.3 wrote for this tensor: gguf.quants.quantize of the array it made from the torch tensor. A
+    bfloat16 tensor written as BF16 is copied instead of going through float32 and back, with the same bits: bf16
+    values round to themselves, and gguf-py's conversion only sets the quiet bit of signaling NaNs."""
+    if plan.qtype == gguf.GGMLQuantizationType.BF16 and tensor.dtype == torch.bfloat16:
+        bits = tensor.contiguous().view(torch.int16).numpy().view(np.uint16)
+        nan = (bits & 0x7FFF) > 0x7F80
+        if nan.any():
+            bits = np.where(nan, bits | np.uint16(0x0040), bits)
+        return bits.reshape(plan.shape).view(np.uint8)
+    if tensor.dtype == torch.bfloat16:
+        data = tensor.to(torch.float32).numpy()
+    elif tensor.dtype in FLOAT8:  # this is so we don't break torch 2.0.X
+        data = tensor.to(torch.float16).numpy()
+    else:
+        data = tensor.numpy()
+    if tuple(data.shape) != plan.shape:
+        data = data.reshape(plan.shape)
+    return gguf.quants.quantize(data, plan.qtype)
+
+def plan_tensors(tensors, model_arch, bf16=True):
+    """TensorPlans in file order, ignored keys left out; tensors: {name: (dtype, shape)}."""
+    names = list(tensors)
+    if names:
+        too_long = [k for k in names if len(k) > MAX_TENSOR_NAME_LENGTH]
+        if too_long:
+            bad_list = ", ".join(f"{key!r} ({len(key)})" for key in sorted(too_long, key=len, reverse=True))
+            raise ValueError(f"Can only handle tensor names up to {MAX_TENSOR_NAME_LENGTH} characters. Tensors exceeding the limit: {bad_list}")
+    plans = []
+    for key, (dtype, shape) in tensors.items():
         if any(x in key for x in model_arch.keys_ignore):
             tqdm.write(f"Filtering ignored key: '{key}'")
             continue
-
-        if data.dtype == torch.bfloat16:
-            data = data.to(torch.float32).numpy()
-        # this is so we don't break torch 2.0.X
-        elif data.dtype in [getattr(torch, "float8_e4m3fn", "_invalid"), getattr(torch, "float8_e5m2", "_invalid")]:
-            data = data.to(torch.float16).numpy()
-        else:
-            data = data.numpy()
-
-        n_dims = len(data.shape)
-        data_shape = data.shape
-        if old_dtype == torch.bfloat16:
-            data_qtype = gguf.GGMLQuantizationType.BF16
-        # elif old_dtype == torch.float32:
-        #     data_qtype = gguf.GGMLQuantizationType.F32
-        else:
-            data_qtype = gguf.GGMLQuantizationType.F16
-
-        # The max no. of dimensions that can be handled by the quantization code is 4
-        if len(data.shape) > MAX_TENSOR_DIMS:
-            model_arch.handle_nd_tensor(key, data)
-            continue # needs to be added back later
-
-        # get number of parameters (AKA elements) in this tensor
-        n_params = 1
-        for dim_size in data_shape:
-            n_params *= dim_size
-
-        if old_dtype in (torch.float32, torch.bfloat16):
-            if n_dims == 1:
-                # one-dimensional tensors should be kept in F32
-                # also speeds up inference due to not dequantizing
-                data_qtype = gguf.GGMLQuantizationType.F32
-
-            elif n_params <= QUANTIZATION_THRESHOLD:
-                # very small tensors
-                data_qtype = gguf.GGMLQuantizationType.F32
-
-            elif any(x in key for x in model_arch.keys_hiprec):
-                # tensors that require max precision
-                data_qtype = gguf.GGMLQuantizationType.F32
-
-            elif not key.endswith((".weight", ".bias")):
-                # bare nn.Parameter / buffers (modulation, scale_shift_table, pos_embed, ...)
-                # are not handled by the GGML layers, keep them in full precision
-                data_qtype = gguf.GGMLQuantizationType.F32
-
-        if (model_arch.shape_fix                        # NEVER reshape for models such as flux
-            and n_dims > 1                              # Skip one-dimensional tensors
-            and n_params >= REARRANGE_THRESHOLD         # Only rearrange tensors meeting the size requirement
-            and (n_params / 256).is_integer()           # Rearranging only makes sense if total elements is divisible by 256
-            and not (data.shape[-1] / 256).is_integer() # Only need to rearrange if the last dimension is not divisible by 256
-        ):
-            orig_shape = data.shape
-            data = data.reshape(n_params // 256, 256)
-            writer.add_array(f"comfy.gguf.orig_shape.{key}", tuple(int(dim) for dim in orig_shape))
-
-        try:
-            data = gguf.quants.quantize(data, data_qtype)
-        except (AttributeError, gguf.QuantError) as e:
-            tqdm.write(f"falling back to F16: {e}")
-            data_qtype = gguf.GGMLQuantizationType.F16
-            data = gguf.quants.quantize(data, data_qtype)
-
-        new_name = key # do we need to rename?
-
-        shape_str = f"{{{', '.join(str(n) for n in reversed(data.shape))}}}"
-        tqdm.write(f"{f'%-{max_name_len + 4}s' % f'{new_name}'} {old_dtype} --> {data_qtype.name}, shape = {shape_str}")
-
-        writer.add_tensor(new_name, data, raw_dtype=data_qtype)
+        plans.append(plan_tensor(key, dtype, shape, model_arch, bf16=bf16))
+    return plans
 
 def convert_file(path, dst_path=None, interact=True, overwrite=False, arch=None):
-    # load & run model detection logic
-    state_dict = load_state_dict(path)
-    model_arch = detect_arch(state_dict, fallback=arch)
-    logging.info(f"* Architecture detected from input: {model_arch.arch}")
+    with Source(path) as src:
+        # run model detection logic on the tensor names
+        model_arch = detect_arch(src.tensors, fallback=arch)
+        logging.info(f"* Architecture detected from input: {model_arch.arch}")
 
-    # detect & set dtype for output file
-    dtypes = [x.dtype for x in state_dict.values()]
-    dtypes = {x:dtypes.count(x) for x in set(dtypes)}
-    main_dtype = max(dtypes, key=dtypes.get)
+        # detect & set dtype for output file
+        dtypes = [dtype for dtype, _ in src.tensors.values()]
+        dtypes = {x:dtypes.count(x) for x in set(dtypes)}
+        main_dtype = max(dtypes, key=dtypes.get)
 
-    if main_dtype == torch.bfloat16:
-        ftype_name = "BF16"
-        ftype_gguf = gguf.LlamaFileType.MOSTLY_BF16
-    # elif main_dtype == torch.float32:
-    #     ftype_name = "F32"
-    #     ftype_gguf = None
-    else:
-        ftype_name = "F16"
-        ftype_gguf = gguf.LlamaFileType.MOSTLY_F16
-
-    if dst_path is None:
-        dst_path = f"{os.path.splitext(path)[0]}-{ftype_name}.gguf"
-    elif "{ftype}" in dst_path: # lcpp logic
-        dst_path = dst_path.replace("{ftype}", ftype_name)
-
-    if os.path.isfile(dst_path) and not overwrite:
-        if interact:
-            input("Output exists enter to continue or ctrl+c to abort!")
+        if main_dtype == torch.bfloat16:
+            ftype_name = "BF16"
+            ftype_gguf = gguf.LlamaFileType.MOSTLY_BF16
         else:
-            raise OSError("Output exists and overwriting is disabled!")
+            ftype_name = "F16"
+            ftype_gguf = gguf.LlamaFileType.MOSTLY_F16
 
-    # handle actual file
-    writer = gguf.GGUFWriter(path=None, arch=model_arch.arch)
-    writer.add_quantization_version(gguf.GGML_QUANT_VERSION)
-    if ftype_gguf is not None:
-        writer.add_file_type(ftype_gguf)
+        if dst_path is None:
+            dst_path = f"{os.path.splitext(path)[0]}-{ftype_name}.gguf"
+        elif "{ftype}" in dst_path: # lcpp logic
+            dst_path = dst_path.replace("{ftype}", ftype_name)
 
-    handle_tensors(writer, state_dict, model_arch)
-    writer.write_header_to_file(path=dst_path)
-    writer.write_kv_data_to_file()
-    writer.write_tensors_to_file(progress=True)
-    writer.close()
+        if os.path.isfile(dst_path) and not overwrite:
+            if interact:
+                input("Output exists enter to continue or ctrl+c to abort!")
+            else:
+                raise OSError("Output exists and overwriting is disabled!")
 
-    fix = f"./fix_5d_tensors_{model_arch.arch}.safetensors"
-    if os.path.isfile(fix):
-        logging.warning(f"\n### Warning! Fix file found at '{fix}'")
-        logging.warning(" you most likely need to run 'fix_5d_tensors.py' after quantization.")
+        plans = plan_tensors(src.tensors, model_arch, bf16=_bf16_supported())
 
+        # the header, metadata and tensor list first, in the order 0.1.3 added them
+        writer = gguf.GGUFWriter(path=None, arch=model_arch.arch)
+        writer.add_quantization_version(gguf.GGML_QUANT_VERSION)
+        if ftype_gguf is not None:
+            writer.add_file_type(ftype_gguf)
+        max_name_len = max((len(p.key) for p in plans), default=0)
+        for p in plans:
+            if p.orig_shape is not None:
+                writer.add_array(f"comfy.gguf.orig_shape.{p.key}", tuple(int(dim) for dim in p.orig_shape))
+            shape, dtype, nbytes = p.writer_info()
+            writer.add_tensor_info(p.key, shape, dtype, nbytes, raw_dtype=p.qtype)
+
+        part = dst_path + ".part"
+        try:
+            writer.write_header_to_file(path=part)
+            writer.write_kv_data_to_file()
+            if not plans:
+                writer.write_tensors_to_file()
+            else:
+                writer.write_ti_data_to_file()
+                for p in tqdm(plans):
+                    data = convert_tensor(p, src.read(p.key))
+                    shape_str = f"{{{', '.join(str(n) for n in reversed(p.shape))}}}"
+                    tqdm.write(f"{f'%-{max_name_len + 4}s' % f'{p.key}'} {p.old_dtype} --> {p.qtype.name}, shape = {shape_str}")
+                    writer.write_tensor_data(data)
+                    del data
+            writer.close()
+            os.replace(part, dst_path)
+        except BaseException:
+            writer.close()
+            if os.path.exists(part):
+                os.remove(part)
+            raise
+
+    nd = [p.key for p in plans if p.orig_shape is not None and len(p.orig_shape) > MAX_TENSOR_DIMS]
+    if nd:
+        logging.info(f"* {len(nd)} tensor(s) with more than {MAX_TENSOR_DIMS} dims written as {MAX_TENSOR_DIMS} dims, "
+                     f"their shape in the metadata ({', '.join(nd)}): no fix_5d_tensors.py step needed")
     return dst_path, model_arch
 
 if __name__ == "__main__":
     args = parse_args()
     convert_file(args.src, args.dst, arch=args.arch)
-

@@ -18,7 +18,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M7 Dynamic backend: file slices | **done** | see below; dynamic stays opt-in (D11) |
 | M10 Arch registry, MoE text encoders, vision towers | **done** | see below |
 | M11 Backend Options, Inspect | **done** | see below |
-| M12–M13 | pending | |
+| M12 Tools | **done** | see below |
+| M13 | pending | |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -1140,6 +1141,48 @@ What could still be better:
 - Backend Options on the dynamic VRAM path (ComfyUI's own LoRA path there), and for Conv layers.
 - Inspect can't show its report on the node without a frontend extension; Preview Any shows it.
 
+### M12 — tools: generated llama.cpp patch, streaming converter (done 2026-12-08)
+
+What was built:
+- The llama.cpp side of the registry, `gguf_next/arch/lcpp.py`: the 30 architectures `tools/lcpp.patch` teaches
+  llama-quantize, in the patch's order, with their C++ names (`ernie` is `LLM_ARCH_ERNIE_IMAGE`) and the tensors each
+  keeps in the source precision (`Rules(keep, exact)`, or a list the patch shares: `keep_flux`, `keep_generic`).
+- `tools/lcpp_patch.py` writes `tools/lcpp.patch` from `tools/lcpp.patch.in`, the patch with seven placeholders (the
+  enum, the name map, the cases of the image and RoPE switches, the generic switch, the two shared lists, the
+  per-architecture rules), and recomputes every hunk header. `--check` compares. It always writes LF, which git apply
+  needs; `.gitattributes` keeps both files LF on Windows checkouts.
+- `tools/convert.py` streams: the source is read lazily (safetensors' `safe_open`, in the order `load_file` gives: the
+  file's data order with safetensors 0.8, names before; a zip checkpoint memory-mapped; an old pickle loaded whole, as
+  before), every tensor is planned from its dtype and shape with 0.1.3's rules, the header, metadata and tensor list are
+  written first, then each tensor is converted and written. A bf16 tensor written as BF16 is copied, with gguf-py's
+  quieting of signaling NaNs, instead of going through float32 and back. The output goes to `<dst>.part` first.
+- Tensors with more than 4 dims (the Conv3d patch embedding of Wan and HunyuanVideo): written in F32 with the trailing
+  dims merged and the shape under `comfy.gguf.orig_shape.<name>`, which the loaders (city96's too) restore. Before, they
+  were left out of the file, saved to a fix file in the working directory and put back with `fix_5d_tensors.py`.
+- `tools/fix_5d_tensors.py`, still needed for files converted before 0.2, and `tools/read_tensors.py` read with the
+  pack's reader. The old fix tool failed on every file with NumPy 2.5 (`int()` of a one-element array); the new one
+  writes the tensors the way the converter now does.
+- Tests: `tests/test_tools.py` (13); the converter and fix tool of M11 kept in `tests/reference/` as the reference.
+  Bench: `bench/convert_bench.py`.
+
+Numbers (this laptop):
+| Run | Result | Time |
+|---|---|---|
+| `tools/lcpp_patch.py --check` | the generated patch is byte for byte the committed one; llama.cpp `v1.1.0` (a local clone) with it: applies, llama-quantize builds | 1 min 41 s build, 6 jobs |
+| `bench/convert_bench.py`, waiANIMA 4.18 GB bf16, 685 tensors, cold page cache (`bench/results/convert-quiet-20261208-222817-m12.json`) | new 7.5–7.6 s against M11's 21.0 s; peak anonymous memory 366–394 against 4443 MiB, mapped file pages 2.7–2.9 against 4.0 GB; the outputs byte for byte the same. An earlier run: 8.1–8.5 against 24.7 s | 1 min |
+| That output through the built llama-quantize, Q4_K_M | 16 s, 0.3 GB of RAM; every tensor's type that of the published `anima-turbo-v1.1-Q4_K_M.gguf` (685 tensors: 386 Q4_K, 124 Q6_K, 169 F32, 6 BF16) | 16 s |
+| A synthetic Wan model with a 5-D tensor through llama-quantize Q4_K_M | new converter → quantize loads exactly as old converter → quantize → old `fix_5d_tensors.py`: all 7 tensors, the patch embedding 5-D F32; llama-quantize keeps the 4-D tensor and copies the shape metadata | — |
+| `tests/test_tools.py` | 13 passed with ComfyUI, 12 and 1 skipped without | 11 s |
+| Full suite, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 344 passed | 12 min |
+
+What could still be better:
+- Only the lists of the patch come from the registry; its C++ code (the type rules, the 3-dim fixes for SD3, AuraFlow
+  and Wan, the IQ refusal) stays hand-written in the template.
+- The patch's `index` lines keep the committed blob hashes, so they go stale when the lists change: git apply doesn't
+  read them, `git apply --3way` would.
+- The converter wasn't run on a model larger than RAM (no such safetensors file here); it holds one tensor at a time.
+- The tools were not run on Windows.
+
 ## Context
 
 GGUF-Next v0.1.3 (`310ad73`) is correct (bit-identical to city96 on regular quants, kernels bit-exact with
@@ -1444,3 +1487,4 @@ and the milestone table in PLAN.md.
 | D10 | E4 not taken: compiled graphs keep 0.1.3's ops, so TorchCompileModel output stays 0.1.3's. Inductor already fuses them as fast as the exact tier (S4, median ratio 1.02) | M6 (2026-12-08) |
 | D11 | The classic path stays the default of the six nodes; the dynamic VRAM path stays opt-in (`dynamic_vram` = on). Under VRAM pressure ComfyUI batches cond and uncond on it where the classic path does not, which changes the whole image (S3, M7) | M7 (2026-12-08) |
 | D12 | GGUF Backend Options = three explicit opt-ins, off by default: precise dequantization (with float32 patching), the LoRA side path, the LoRA VRAM reserve. No automatic LoRA mode (the bits would depend on the batch size); a fused dequant-GEMM and a patched-weight cache not built (M11) | M11 (2026-12-08) |
+| D13 | The tools keep gguf-py's writer (gguf stays for tools, §4.9); the converter's bytes stay 0.1.3's except tensors with more than 4 dims, now written as 4 with their shape in the metadata (no fix step); only the patch's lists are generated, its C++ code stays hand-written | M12 (2026-12-08) |

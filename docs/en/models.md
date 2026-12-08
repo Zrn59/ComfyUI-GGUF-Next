@@ -61,7 +61,7 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 - Split models (`name-00001-of-00003.gguf`, written by llama.cpp's `gguf-split`): pick the first part in the loader. The other parts must sit next to it under their original names. Picking another part gives an error that names the first one.
 - The pack reads GGUF files with its own reader. A text encoder's header, with its 150k–260k tokenizer strings, takes 40–110 ms to read instead of 7–18 s with gguf-py's reader. 0.1.3 also read it twice for encoders whose tokenizer is rebuilt from the file.
 - The pack knows the tensor types itself. A file with a type the installed gguf-py doesn't know (MXFP4, NVFP4 or Q1_0 with gguf-py 0.13) loads anyway.
-- Big-endian files, GGUF version 1 and damaged files are refused with an error that says why. Tensors with more than 4 dimensions (some older Wan and HunyuanVideo conversions) load.
+- Big-endian files, GGUF version 1 and damaged files are refused with an error that says why. Tensors with more than 4 dimensions (some older Wan and HunyuanVideo conversions) load. Since 0.2, `tools/convert.py` writes such tensors as 4 dimensions with their shape in the metadata, which loads the same; see [tools/README.md](../../tools/README.md).
 
 ## Saving, merging and memory (0.2)
 

@@ -5,7 +5,9 @@ To convert your initial safetensors/ckpt model to FP16/BF16 GGUF, run the follow
 ```
 python convert.py --src E:\models\unet\flux1-dev.safetensors
 ```
-Make sure `gguf>=0.13.0` is installed for this step. Optionally, specify the output gguf file with the `--dst` arg.
+Make sure `gguf>=0.13.0` is installed for this step (and `safetensors`, which ComfyUI already needs). Optionally, specify the output gguf file with the `--dst` arg.
+
+The converter reads, converts and writes one tensor at a time, so it needs little RAM whatever the model's size: a 4.2 GB bf16 model converts in 7.5 s with 0.4 GB of memory, where the converter before 0.2 took 21 s and 4.4 GB, plus 4 GB of mapped file. The output is byte for byte the same (`bench/convert_bench.py`). It writes to `<dst>.part` first and renames it when done, so a failed conversion leaves no broken file.
 
 If the architecture isn't recognized, you can force an arch string with `--arch <name>` (e.g. `--arch my_dit`). ComfyUI detects the actual model from the tensor names when loading, so the string is mostly informational.
 
@@ -13,14 +15,11 @@ If the architecture isn't recognized, you can force an arch string with `--arch 
 > Do not use the diffusers UNET format for flux, it won't work, use the default/reference checkpoint key format. This is due to q/k/v being merged into one qkv key.
 > You can convert it by loading it in ComfyUI and saving it using the built-in "ModelSave" node.
 
-> [!WARNING] 
-> For hunyuan video/wan 2.1, you will see a warning about 5D tensors. This means the script will save a **non functional** model to disk first, that you can quantize. I recommend saving these in a separate `raw` folder to avoid confusion.
-> 
-> After quantization, you will have to run `fix_5d_tensor.py` manually to add back the missing key that was saved by the conversion code.
+Tensors with more than 4 dimensions (the 3D patch embedding of Wan and HunyuanVideo) are written in F32 as 4 dimensions, with their shape in the file's metadata (`comfy.gguf.orig_shape.<name>`). llama-quantize keeps them as they are and copies the metadata, and ComfyUI-GGUF loaders restore the shape, so the quantized file works as it is. Before ComfyUI-GGUF-Next 0.2 these tensors were left out of the file and needed `fix_5d_tensors.py` after quantization (below).
 
 ## Quantizing using custom llama.cpp
 
-Depending on your git settings, you may need to run the following script first in order to make sure the patch file is valid. It will convert Windows (CRLF) line endings to Unix (LF) ones.
+A git clone of this repository gets the patch with Unix (LF) line endings whatever your git settings (`.gitattributes`). For a copy from elsewhere you may need to run the following script first in order to make sure the patch file is valid. It will convert Windows (CRLF) line endings to Unix (LF) ones.
 
 ```
 python fix_lines_ending.py
@@ -40,7 +39,7 @@ git checkout tags/v1.1.0
 git apply ../lcpp.patch
 ```
 
-The patch targets llama.cpp `v1.1.0` (since ComfyUI-GGUF-Next 0.1.3; before that it was `b3962`). It may not apply to other versions.
+The patch targets llama.cpp `v1.1.0` (since ComfyUI-GGUF-Next 0.1.3; before that it was `b3962`). It may not apply to other versions. With 0.2's patch it applies and builds (checked on Linux, 1 min 41 s for llama-quantize with 6 jobs).
 
 Compile the llama-quantize binary. A CPU build is enough, quantization does not use the GPU.
 
@@ -60,6 +59,8 @@ The patch (updated in ComfyUI-GGUF-Next) knows these arch strings:
 - with a shared rule set that keeps embedders, I/O projections and modulation tables in high precision: `flux2`, `flux3`, `chroma`, `hidream_o1`, `qwen_image`, `qwen_image21`, `minimax`, `ideogram4`, `krea2`, `mochi`, `pixart`, `hydit`, `kandinsky5`, `boogu`, `omnigen2`, `moss_image`, `ace`, `ernie` and the catch-all `comfy_dit`
 
 `convert.py` writes these names automatically. For a model it doesn't recognize, use `--arch comfy_dit`.
+
+The lists in the patch are generated (since ComfyUI-GGUF-Next 0.2): `lcpp_patch.py` writes `lcpp.patch` from `lcpp.patch.in` and the architecture table in `gguf_next/arch/lcpp.py`, which holds each arch's C++ name and the tensors it keeps in source precision. To add an architecture, add its fingerprint to `gguf_next/arch/diffusion.py` (so `convert.py` writes it) and a row to that table, then run `python lcpp_patch.py`; the tests check that the patch is up to date and knows every architecture `convert.py` writes.
 
 ### Quantize your model
 
@@ -89,14 +90,17 @@ llama.cpp/build/bin/llama-quantize --tensor-type "mlp\.layer2=q4_0" anima-BF16.g
 
 `--tensor-type-file FILE` reads the same `PATTERN=TYPE` entries from a file, separated by spaces or new lines. Patterns are lower-cased before matching. Overrides apply only to tensors the patch quantizes: they cannot quantize the tensors kept in source precision. `--pure` turns the patch's per-tensor rules off, so every quantized tensor gets the file type (row-size fallbacks still apply).
 
-You can extract the patch again with `git diff > ../lcpp.patch` from the `llama.cpp` folder if you wish to change something and contribute back.
+To change the C++ side, edit the patched llama.cpp, take the difference with `git diff` from the `llama.cpp` folder, and carry it into `lcpp.patch.in` (the generated lists stay placeholders there), then run `python lcpp_patch.py`.
 
-> [!WARNING] 
-> For hunyuan video/wan 2.1, you will have to run `fix_5d_tensor.py` after the quantization step is done.
->
-> Example usage:  `fix_5d_tensors.py --src E:\models\video\raw\wan2.1-t2v-1.3b-Q8_0.gguf --dst E:\models\video\wan2.1-t2v-1.3b-Q8_0.gguf`
->
-> By default, this also saves a `fix_5d_tensors_[arch].safetensors` file in the `ComfyUI-GGUF/tools` folder, it's recommended to delete this after all models have been converted.
+### Files converted before 0.2 (5D tensors)
+
+For HunyuanVideo / Wan 2.1 files converted with an older `convert.py`, the tensors with more than 4 dimensions were saved to `fix_5d_tensors_[arch].safetensors` in the folder the converter ran in. Put them back after quantization:
+
+```
+python fix_5d_tensors.py --src E:\models\video\raw\wan2.1-t2v-1.3b-Q8_0.gguf --dst E:\models\video\wan2.1-t2v-1.3b-Q8_0.gguf
+```
+
+Add `--fix <file>` if the fix file is somewhere else. The tensors go in the same way the new converter writes them (4 dimensions plus the shape in the metadata), so the model loads exactly as with the 5D tensors older versions wrote. Older versions of this script fail with NumPy 2.5 or newer (`only 0-dimensional arrays can be converted to Python scalars`); this one doesn't. Delete the fix file once the model is done.
 
 > [!NOTE]
 > Do not quantize SDXL / SD1 / other Conv2D heavy models. If you do, make sure to **extract the UNET model first**.
