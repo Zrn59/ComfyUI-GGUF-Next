@@ -20,6 +20,13 @@
   Anima Q4_K_M, same workflow and seed. Left: city96/ComfyUI-GGUF. Middle: GGUF-Next. Right: the difference, 0 values differ.
 </p>
 
+> **⚠️ Nightly Build — v0.2 (branch `next-0.2`)**  
+> This is a development branch. Full testing has not yet been conducted.  
+> The [benchmark repo](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) contains results for v0.1.0 (Nov 2026); v0.2 benchmarks are in progress.  
+> Use `main` branch for the latest stable release (v0.1.3).
+
+---
+
 GGUF loader nodes for ComfyUI. This is a fork of [city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) with more quant types, more diffusion models and more text encoders. Node IDs, inputs and the category are the same, so existing workflows open unchanged. All 35 ggml storage types, 26 of them quantized, are handled in torch, on the GPU.
 
 **0.2** rebuilt everything behind those six nodes ([architecture](docs/en/architecture.md)). Images stay bit for bit those of 0.1.3, except for four fixes [listed below](#same-images-as-013), and the GGUF Legacy Processing node brings even those back.
