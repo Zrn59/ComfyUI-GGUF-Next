@@ -1,6 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
-# Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load
-import gguf
+# Modified by ComfyUI-GGUF-Next: extra layer types, quantized embedding row-gather, dequant-on-copy at load,
+# large embedding tables not allocated before load, per-model options (gguf_next/options.py)
 import torch
 import logging
 import threading
@@ -10,6 +10,8 @@ import comfy.ops
 import comfy.lora
 import comfy.model_management
 from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
+from .gguf_next.format import qtypes
+from .gguf_next.kernels import lora as lora_kernels
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -125,18 +127,26 @@ def _dequant_on_copy_torch_function(cls, func, types, args=(), kwargs=None):
 
 _BASE_TORCH_FUNCTION = torch.Tensor.__torch_function__.__func__
 
-def dequantize_bare_tensors(root, dtype):
+def dequantize_bare_tensors(root, dtype, plain_unquantized=False):
     """Dequantize quantized tensors that ended up outside a GGML layer: bare nn.Parameters and
     buffers such as Fibo2's perceiver.latent_queries, scale_shift_table or modulation.
     dequant_on_copy() covers this when the state dict is copied into the model, but ComfyUI's
     dynamic VRAM loader assigns the tensors instead (load_state_dict(assign=True)), which would
-    leave raw quant blocks (e.g. BF16 as uint8 bytes) in the model. Returns the number fixed."""
+    leave raw quant blocks (e.g. BF16 as uint8 bytes) in the model. Returns the number fixed.
+    plain_unquantized: unquantized ones (F32, F16) become plain tensors too, same storage: an assigned GGMLTensor
+    hands its class to everything computed from it (GPT-OSS's router and attention sinks, the text encoder's output),
+    and GGMLTensor.clone() returns the tensor itself."""
     fixed = 0
     for module in root.modules():
-        owned = ("weight", "bias") if isinstance(module, GGMLLayer) else ()
+        owned = module.ggml_params if isinstance(module, GGMLLayer) else ()
         for store, is_param in ((module._parameters, True), (module._buffers, False)):
             for name, t in list(store.items()):
-                if t is None or name in owned or not isinstance(t, GGMLTensor) or not is_quantized(t):
+                if t is None or name in owned or not isinstance(t, GGMLTensor):
+                    continue
+                if not is_quantized(t):
+                    if plain_unquantized:
+                        plain = t.as_subclass(torch.Tensor)
+                        store[name] = torch.nn.Parameter(plain, requires_grad=False) if is_param else plain
                     continue
                 new = dequantize_tensor(t, dtype=dtype)
                 if isinstance(new, GGMLTensor):
@@ -171,10 +181,12 @@ class GGMLLayer(torch.nn.Module):
     This (should) be responsible for de-quantizing on the fly
     """
     comfy_cast_weights = True
+    ggml_params = ("weight", "bias") # dequantized by the layer itself (dequantize_bare_tensors leaves them)
+    float32_patching = True # precise_dequant patches this layer's weights in float32 (not MoE banks: twice the VRAM)
     dequant_dtype = None
     patch_dtype = None
     largest_layer = False
-    torch_compatible_tensor_types = {None, gguf.GGMLQuantizationType.F32, gguf.GGMLQuantizationType.F16}
+    torch_compatible_tensor_types = {None, qtypes.member("F32"), qtypes.member("F16")}
 
     def is_ggml_quantized(self, *, weight=None, bias=None):
         if weight is None:
@@ -209,6 +221,12 @@ class GGMLLayer(torch.nn.Module):
             self.weight = torch.nn.Parameter(v, requires_grad=False)
             missing_keys.append(prefix+"weight")
 
+        # A large embedding table the file doesn't have, never allocated (GGMLOps.Embedding): allocate it now,
+        # uninitialized, as 0.1.3 did when the layer was built
+        if isinstance(self, torch.nn.Embedding) and is_unallocated(self.weight):
+            w = self.weight
+            self.weight = torch.nn.Parameter(torch.empty(tuple(w.shape), dtype=w.dtype, device=w.device))
+
         # for vram estimation (TODO: less fragile logic?)
         if getattr(self.weight, "is_largest_weight", False):
             self.largest_layer = True
@@ -233,36 +251,78 @@ class GGMLLayer(torch.nn.Module):
             temp = torch.empty(*shape, device=torch.device("meta"), dtype=dtype)
             destination[prefix + "temp.weight"] = temp
 
-    def get_weight(self, tensor, dtype):
+    def options_in_effect(self):
+        """(dequant_dtype, patch_dtype, compile) for this layer: its model's options (gguf_next/options.py), or 0.1.3's
+        process-wide state (the class attributes the last loader set, compile None) for a layer outside the GGUF
+        loaders and for a model passed through GGUF Legacy Processing (v0.1.3). The loaders' dtype options were
+        GGMLOps.Linear's in 0.1.3, so they still apply to Linear layers only. GGUF Backend Options' precise
+        dequantization: every layer computes in float32 and rounds once, LoRAs in float32 too."""
+        slot = self.__dict__.get("_gguf_slot")
+        if slot is None or slot.options.legacy:
+            return self.dequant_dtype, self.patch_dtype, None
+        opts = slot.options
+        if opts.precise:
+            return torch.float32, None, True
+        if isinstance(self, GGMLOps.Linear):
+            return opts.dequant_dtype, opts.patch_dtype, opts.compile_dequant
+        return self.dequant_dtype, self.patch_dtype, opts.compile_dequant
+
+    def patches_in_float32(self):
+        """GGUF Backend Options' precise_dequant: a patched weight is dequantized and patched in float32 and rounded
+        once, by the caller's cast. Rounded to bf16 first, a weight keeps only part of a LoRA whose change is below
+        bf16's resolution (Anima's turbo LoRA: 71% in the median layer, PLAN.md M11)."""
+        slot = self.__dict__.get("_gguf_slot")
+        return slot is not None and slot.options.precise and not slot.options.legacy and self.float32_patching
+
+    def lora_side_terms(self):
+        """A list to collect the LoRAs this layer applies as a side path on the activations (GGUF Backend Options,
+        lora_mode bypass), or None: the patches go into the weight, as always."""
+        slot = self.__dict__.get("_gguf_slot")
+        if slot is not None and slot.options.lora_bypass and not slot.options.legacy:
+            return []
+        return None
+
+    def get_weight(self, tensor, dtype, bypass=None):
         if tensor is None:
             return
+
+        entries = getattr(tensor, "patches", [])
+        if bypass is not None and entries:
+            # plain LoRAs only, all of them or none (lora_kernels.side_terms): the caller adds them to its output
+            terms = lora_kernels.side_terms(entries, getattr(tensor, "tensor_shape", tensor.shape))
+            if terms is not None:
+                bypass.extend(terms)
+                entries = []
 
         # consolidate and load patches to GPU in async
         patch_list = []
         device = tensor.device
         key = None
-        for patches, key in getattr(tensor, "patches", []): # noqa: B007 - the last key is used below
+        for patches, key in entries: # noqa: B007 - the last key is used below
             patch_list += move_patch_to_device(patches, device)
 
         # dequantize tensor while patches load
-        weight = dequantize_tensor(tensor, dtype, self.dequant_dtype)
+        dequant_dtype, patch_dtype, compile = self.options_in_effect()
+        if patch_list and self.patches_in_float32():
+            dtype = torch.float32
+        weight = dequantize_tensor(tensor, dtype, dequant_dtype, compile=compile)
 
         # prevent propagating custom tensor class
         if isinstance(weight, GGMLTensor):
             weight = torch.Tensor(weight) # NOTE: as_subclass() breaks torch.compile here
 
-        # apply patches
+        # apply patches (comfy.lora.calculate_weight, a plain LoRA's tail fused into one exact kernel on CUDA)
         if len(patch_list) > 0:
-            if self.patch_dtype is None:
-                weight = comfy.lora.calculate_weight(patch_list, weight, key)
+            if patch_dtype is None:
+                weight = lora_kernels.calculate_weight(patch_list, weight, key)
             else:
                 # for testing, may degrade image quality
-                patch_dtype = dtype if self.patch_dtype == "target" else self.patch_dtype
-                weight = comfy.lora.calculate_weight(patch_list, weight, key, patch_dtype)
+                patch_dtype = dtype if patch_dtype == "target" else patch_dtype
+                weight = lora_kernels.calculate_weight(patch_list, weight, key, patch_dtype)
         return weight
 
     @torch_compiler_disable()
-    def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None):
+    def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, bypass=None):
         if input is not None:
             if dtype is None:
                 dtype = getattr(input, "dtype", torch.float32)
@@ -277,7 +337,7 @@ class GGMLLayer(torch.nn.Module):
             bias = s.get_weight(s.bias.to(device), dtype)
             bias = _cast_to(bias, bias_dtype, device, non_blocking=non_blocking, copy=False)
 
-        weight = s.get_weight(s.weight.to(device), dtype)
+        weight = s.get_weight(s.weight.to(device), dtype, bypass=bypass)
         weight = _cast_to(weight, dtype, device, non_blocking=non_blocking, copy=False)
         return weight, bias
 
@@ -305,12 +365,18 @@ _COMFY_CAST_BIAS_WEIGHT = comfy.ops.cast_bias_weight
 def _plain(t):
     return t.as_subclass(torch.Tensor) if isinstance(t, GGMLTensor) else t
 
-def ggml_aware_cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, offloadable=False, *args, **kwargs):
-    # same leading parameters as comfy.ops.cast_bias_weight; anything after them is passed through
+_CAST_PARAMS = ("input", "dtype", "device", "bias_dtype", "offloadable")
+
+def ggml_aware_cast_bias_weight(s, *args, **kwargs):
+    # comfy.ops.cast_bias_weight's parameters after `s` differ between ComfyUI versions (offloadable, compute_dtype,
+    # want_requant came later), so the call is passed on exactly as made: 0.1.3 always passed offloadable, which
+    # ComfyUI before v0.3.68 doesn't take
     if isinstance(s, GGMLLayer) and s.is_ggml_quantized():
-        weight, bias = s.cast_bias_weight(input, dtype=dtype, device=device, bias_dtype=bias_dtype)
-        return (weight, bias, None) if offloadable else (weight, bias)
-    out = _COMFY_CAST_BIAS_WEIGHT(s, input, dtype, device, bias_dtype, offloadable, *args, **kwargs)
+        a = dict(zip(_CAST_PARAMS, args))
+        a.update((k, kwargs[k]) for k in _CAST_PARAMS if k in kwargs)
+        weight, bias = s.cast_bias_weight(a.get("input"), dtype=a.get("dtype"), device=a.get("device"), bias_dtype=a.get("bias_dtype"))
+        return (weight, bias, None) if a.get("offloadable", False) else (weight, bias)
+    out = _COMFY_CAST_BIAS_WEIGHT(s, *args, **kwargs)
     if isinstance(s, GGMLLayer): # unquantized GGUF weights (F32/F16 norms) are still GGMLTensors: hand out plain
         out = (_plain(out[0]), _plain(out[1])) + tuple(out[2:]) # tensors, fused kernels under torch.compile reject the subclass
     return out
@@ -334,8 +400,12 @@ class GGMLOps(comfy.ops.manual_cast):
             self.bias = None
 
         def forward_ggml_cast_weights(self, input):
-            weight, bias = self.cast_bias_weight(input)
-            return torch.nn.functional.linear(input, weight, bias)
+            terms = self.lora_side_terms()
+            weight, bias = self.cast_bias_weight(input, bypass=terms)
+            out = torch.nn.functional.linear(input, weight, bias)
+            if terms:
+                out = lora_kernels.add_side_path(out, input, terms)
+            return out
 
     class Conv1d(GGMLLayer, comfy.ops.manual_cast.Conv1d):
         def forward_ggml_cast_weights(self, input):
@@ -371,6 +441,18 @@ class GGMLOps(comfy.ops.manual_cast):
                 input, weight, bias, self.stride, self.padding, output_padding, self.groups, self.dilation)
 
     class Embedding(GGMLLayer, comfy.ops.manual_cast.Embedding):
+        def __init__(self, num_embeddings, embedding_dim, *args, **kwargs):
+            # A table of 64k rows or more always gets the file's tensor at load (GGMLLayer._load_from_state_dict), so
+            # it isn't allocated first, as Linear isn't: a zero-stride placeholder of the same shape and dtype
+            # (Gemma 4's 262k x 3840 table: 2 GB of commit charge on Windows, which doesn't overcommit)
+            if num_embeddings >= 64 * 1024 and len(args) < 6 and kwargs.get("_weight") is None:
+                dtype = kwargs.get("dtype") or torch.get_default_dtype()
+                kwargs["_weight"] = torch.zeros((), dtype=dtype, device=kwargs.get("device")).expand(num_embeddings, embedding_dim)
+                super().__init__(num_embeddings, embedding_dim, *args, **kwargs)
+                self.bias = None # set by reset_parameters, which doesn't run with _weight
+            else:
+                super().__init__(num_embeddings, embedding_dim, *args, **kwargs)
+
         def _can_gather_rows(self):
             # row-major quantized table without LoRA patches: dequantize only the rows we need
             w = self.weight
@@ -389,8 +471,12 @@ class GGMLOps(comfy.ops.manual_cast):
             rows = torch.Tensor(w.data[idx])
             rows = rows.to(input.device)
             # same semantics as dequantize_tensor(): None keeps the kernel's native precision
-            deq_dtype = dtype if self.dequant_dtype == "target" else self.dequant_dtype
-            out = dequantize(rows, w.tensor_type, (idx.shape[0], w.tensor_shape[1]), dtype=deq_dtype)
+            dequant_dtype, _, compile = self.options_in_effect()
+            deq_dtype = dtype if dequant_dtype == "target" else dequant_dtype
+            if compile is True and deq_dtype is None: # the precise tier (E5)
+                deq_dtype = torch.float32
+            out = dequantize(rows, w.tensor_type, (idx.shape[0], w.tensor_shape[1]), dtype=deq_dtype, out_dtype=dtype,
+                             compile=compile)
             return out.to(dtype).reshape(*input.shape, w.tensor_shape[1])
 
         def forward_ggml_cast_weights(self, input, out_dtype=None):
@@ -454,6 +540,109 @@ class GGMLOps(comfy.ops.manual_cast):
         def forward_ggml_cast_weights(self, input):
             weight, bias = self.cast_bias_weight(input)
             return torch.nn.functional.group_norm(input, self.num_groups, weight, bias, self.eps)
+
+    class MoEExperts(GGMLLayer):
+        """
+        A bank of E expert weights, as ComfyUI's ops.MoEExperts takes it (PLAN.md M10): weight [E, out, in] (a GGUF
+        tensor with three dimensions, quantized along `in`), bias [E, out]. GPT-OSS (Lens) and Ming-Image text encoders
+        build their experts with it, and ComfyUI defines it only in its own quantized ops, so 0.1.3 couldn't build them.
+        The bank stays quantized and where ComfyUI put it: an expert's blocks go to the input's device and are
+        dequantized when its tokens run (ComfyUI's moe_experts_forward), so an offloaded bank never needs its whole
+        size in VRAM (a GPT-OSS 20B layer: 420 MB of MXFP4 blocks, one expert 4.4 MB). weight_odd: a second bank whose rows go
+        between weight's (row 2j from weight, 2j + 1 from weight_odd), llama.cpp's split of GPT-OSS's gate_up bank,
+        kept apart instead of copied into one.
+        """
+        ggml_params = ("weight", "weight_odd", "bias")
+        float32_patching = False
+
+        def __init__(self, num_experts, in_features, out_features, bias=True, device=None, dtype=None):
+            torch.nn.Module.__init__(self)
+            self.num_experts, self.in_features, self.out_features = num_experts, in_features, out_features
+            self.weight = None
+            self.bias = None
+            self.weight_odd = None
+            self._resident = None
+
+        def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):
+            odd_key = prefix + "weight_odd"
+            odd = state_dict.get(odd_key)
+            rest = {k: v for k, v in state_dict.items() if k != odd_key}
+            self.ggml_load_from_state_dict(rest, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
+            if odd is not None:
+                self.weight_odd = torch.nn.Parameter(odd, requires_grad=False)
+            if self.weight is None:
+                missing_keys.append(prefix + "weight")
+
+        def _save_to_state_dict(self, destination, prefix, keep_vars):
+            if not self.is_ggml_quantized():
+                return torch.nn.Module._save_to_state_dict(self, destination, prefix, keep_vars)
+            # a fake state dict for VRAM estimation (GGMLLayer.ggml_save_to_state_dict): the bank's raw size, and
+            # the dequantization of one expert, not of the whole bank
+            for name in ("weight", "weight_odd", "bias"):
+                t = getattr(self, name)
+                if t is not None:
+                    destination[prefix + name] = torch.zeros_like(t, device=torch.device("meta"))
+            if self.largest_layer:
+                rows = self._rows_per_expert() * (2 if self.weight_odd is not None else 1)
+                destination[prefix + "temp.weight"] = torch.empty(rows, self.in_features, device=torch.device("meta"), dtype=torch.float16)
+
+        def _rows_per_expert(self):
+            shape = getattr(self.weight, "tensor_shape", self.weight.shape)
+            return int(shape[1])
+
+        def is_ggml_quantized(self, *, weight=None, bias=None):
+            return super().is_ggml_quantized(weight=weight, bias=bias) or is_quantized(self.weight_odd)
+
+        @contextlib.contextmanager
+        def bank_resident(self, input):
+            """The bias on the input's device for the duration (expert_linear reuses it). With weight patches (a LoRA
+            on the experts) the whole bank is dequantized and patched once instead."""
+            device, dtype = input.device, input.dtype
+            banks = [self.get_weight(bank.to(device), dtype) if bank is not None and getattr(bank, "patches", []) else bank
+                     for bank in (self.weight, self.weight_odd)]
+            bias = None if self.bias is None else _cast_to(self.get_weight(self.bias.to(device), dtype), dtype, device, copy=False)
+            self._resident = (banks[0], banks[1], bias)
+            try:
+                yield self
+            finally:
+                self._resident = None
+
+        def _expert(self, bank, i, dtype, device=None):
+            rows = self._rows_per_expert()
+            if not isinstance(bank, GGMLTensor):  # dequantized already (patched bank) or a plain tensor
+                return bank[i].to(device=device, dtype=dtype)
+            raw = bank.as_subclass(torch.Tensor)[i]
+            if device is not None:
+                raw = raw.to(device)
+            if not is_quantized(bank):
+                return raw.to(dtype)
+            q = GGMLTensor(raw, tensor_type=bank.tensor_type, tensor_shape=torch.Size((rows, self.in_features)))
+            dequant_dtype, _, compile = self.options_in_effect()
+            return torch.Tensor(dequantize_tensor(q, dtype, dequant_dtype, compile=compile))
+
+        def expert_weight(self, i, dtype=None, device=None):
+            """Expert i's weight [out, in], dequantized."""
+            dtype = dtype or torch.float32
+            first = self._expert(self.weight, i, dtype, device)
+            if self.weight_odd is None:
+                return first
+            odd = self._expert(self.weight_odd, i, dtype, device)
+            return torch.stack((first, odd), dim=1).reshape(-1, self.in_features)
+
+        def expert_linear(self, input, i):
+            """input @ expert i's weight^T (+ its bias), as ComfyUI's MoEExperts.expert_linear."""
+            if self._resident is None:
+                with self.bank_resident(input):
+                    return self.expert_linear(input, i)
+            bank, odd, bias = self._resident
+            weight = self._expert(bank, i, input.dtype, input.device)
+            if odd is not None:
+                weight = torch.stack((weight, self._expert(odd, i, input.dtype, input.device)), dim=1).reshape(-1, self.in_features)
+            return torch.nn.functional.linear(input, weight, None if bias is None else bias[i])
+
+def is_unallocated(t):
+    """The placeholder of a large embedding table that hasn't been loaded (GGMLOps.Embedding)."""
+    return t is not None and t.dim() == 2 and t.numel() > 1 and t.stride() == (0, 0)
 
 def move_patch_to_device(item, device):
     if isinstance(item, torch.Tensor):

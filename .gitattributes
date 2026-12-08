@@ -1,0 +1,3 @@
+# git apply needs LF: keep the llama.cpp patch and its template LF on every checkout (tools/README.md)
+tools/lcpp.patch text eol=lf
+tools/lcpp.patch.in text eol=lf

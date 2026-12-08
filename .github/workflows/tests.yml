@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.10", "3.12"]
-        gguf: ["0.13.0", "latest"]
+        gguf: ["0.13.0", "latest", "master"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -23,21 +23,37 @@ jobs:
       - name: Install
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          if [ "${{ matrix.gguf }}" = "latest" ]; then pip install -U gguf; else pip install "gguf==${{ matrix.gguf }}"; fi
+          case "${{ matrix.gguf }}" in
+            latest) pip install -U gguf ;;
+            master) pip install "gguf @ git+https://github.com/ggml-org/llama.cpp#subdirectory=gguf-py" ;;
+            *) pip install "gguf==${{ matrix.gguf }}" ;;
+          esac
           pip install numpy tqdm packaging pytest
-      - name: Kernels vs gguf-py reference
+      - name: Kernels vs gguf-py reference, interface rules
         run: python -m pytest -q
 
   comfyui:
-    name: integration (ComfyUI master, CPU)
+    # both ends of the supported window (PLAN.md decision D7) and master
+    name: integration (ComfyUI ${{ matrix.comfyui }}, CPU)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        comfyui: ["v0.3.68", "v0.46.4", "master"]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # tests/test_compare.py extracts v0.1.3 from the history
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Checkout ComfyUI
-        run: git clone --depth 1 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+        run: |
+          if [ "${{ matrix.comfyui }}" = "master" ]; then
+            git clone --depth 1 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+          else
+            git clone --depth 1 --branch "${{ matrix.comfyui }}" https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+          fi
       - name: Install
         run: |
           pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
@@ -52,8 +68,65 @@ jobs:
           if comm -23 before.txt after.txt | grep .; then echo "requirements.txt changed installed packages"; exit 1; fi
           comm -13 before.txt after.txt
           pip check
-      - name: Layer / loader / torch.compile integration
+      - name: Interface, other packs' API, ComfyUI contract, layers, loader, torch.compile, bit-identity with 0.1.3
         env:
           COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
           GGUF_TEST_COMPILE: "1"
         run: python -m pytest -q
+
+  windows:
+    # Windows is where most ComfyUI users are; nothing here runs it locally. Informational until it has
+    # passed once (then drop continue-on-error). No GGUF_TEST_COMPILE: inductor needs MSVC on Windows.
+    name: integration (Windows, ComfyUI v0.46.4, CPU)
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Checkout ComfyUI
+        run: git clone --depth 1 --branch v0.46.4 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+      - name: Install
+        run: |
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ../ComfyUI/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install pytest
+          pip install -r requirements.txt
+      - name: Tests
+        env:
+          COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
+        run: python -m pytest -q
+
+  benchmark:
+    # Bit-for-bit comparison against 0.1.3 baseline (PLAN.md G2). Runs bench/compare.py which
+    # executes scenarios in fresh interpreters. Needs bench/ repo and git history for 0.1.3 tag.
+    name: benchmark (compare vs 0.1.3)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: Zrn59/ComfyUI-GGUF-Next-benchmark
+          path: bench
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Checkout ComfyUI
+        run: git clone --depth 1 --branch v0.46.4 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+      - name: Install
+        run: |
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ../ComfyUI/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install numpy tqdm packaging pytest psutil pyyaml
+          pip install -e .
+          pip install -e bench
+      - name: Compare current code vs 0.1.3
+        env:
+          COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
+        run: python bench/compare.py --scenarios kernels,state_dicts,layers --devices cpu

@@ -15,7 +15,7 @@ from test_ops import make_q
 
 @pytest.fixture
 def nodes(_comfy):
-    return importlib.import_module("gguf_next.nodes")
+    return importlib.import_module("gguf_pack.nodes")
 
 class _Stop(Exception):
     """Raised by a stub to end a loader call once the values under test have been seen."""
@@ -27,7 +27,8 @@ def _inputs(node_cls):
 def test_node_inputs_match_function_parameters(nodes):
     # ComfyUI calls FUNCTION with every input as a keyword: each input needs a parameter, and every
     # parameter without a default needs a required input
-    for name, cls in nodes.NODE_CLASS_MAPPINGS.items():
+    extra = importlib.import_module("gguf_pack.nodes_extra")
+    for name, cls in {**nodes.NODE_CLASS_MAPPINGS, **extra.NODE_CLASS_MAPPINGS}.items():
         required, optional = _inputs(cls)
         params = inspect.signature(getattr(cls, cls.FUNCTION)).parameters
         for key in (*required, *optional):
@@ -190,7 +191,7 @@ def test_native_dtype_is_cached(nodes):
     assert isinstance(nd(Q.Q8_0), torch.dtype)
 
 def test_annotate_file_path_is_harmless(nodes):
-    memory = importlib.import_module("gguf_next.memory")
+    memory = importlib.import_module("gguf_pack.memory")
     sd = {"w": torch.zeros(2)}
     memory.annotate_file_path(sd, "/models/m.gguf")  # no-op on ComfyUI without comfy.storage
     assert list(sd) == ["w"] and torch.equal(sd["w"], torch.zeros(2))
@@ -198,7 +199,7 @@ def test_annotate_file_path_is_harmless(nodes):
     assert list(sd) == ["w"]
 
 def test_dequant_reserve_per_type(nodes, ops, dq):
-    memory = importlib.import_module("gguf_next.memory")
+    memory = importlib.import_module("gguf_pack.memory")
     q8 = make_q(torch.randn(16, 256), gguf.GGMLQuantizationType.Q8_0, ops)
     assert memory.dequant_reserve_bytes([q8]) == 16 * 256 * memory.DEQUANT_PEAK_BYTES["Q8_0"]
     cr = ops.GGMLTensor(torch.zeros(16, 256, dtype=torch.int8), tensor_type=dq.INT8_CONVROT, tensor_shape=torch.Size((16, 256)))

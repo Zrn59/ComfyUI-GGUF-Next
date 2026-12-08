@@ -5,6 +5,7 @@ Integration tests that need a ComfyUI checkout (CPU is fine):
     COMFYUI_PATH=/path/to/ComfyUI python tests/test_ops.py
 """
 import os
+import shutil
 import sys
 import importlib
 
@@ -18,18 +19,18 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def setup():
     if not COMFYUI_PATH:
         return None, None
-    if "gguf_next" in sys.modules:
-        return importlib.import_module("gguf_next.ops"), importlib.import_module("gguf_next.dequant")
+    if "gguf_pack" in sys.modules:
+        return importlib.import_module("gguf_pack.ops"), importlib.import_module("gguf_pack.dequant")
     sys.argv = [sys.argv[0], "--cpu"]
     sys.path.insert(0, COMFYUI_PATH)
     import comfy.options
     comfy.options.enable_args_parsing()
     # import this repo as a package regardless of folder name
-    spec = importlib.util.spec_from_file_location("gguf_next", os.path.join(REPO, "__init__.py"), submodule_search_locations=[REPO])
+    spec = importlib.util.spec_from_file_location("gguf_pack", os.path.join(REPO, "__init__.py"), submodule_search_locations=[REPO])
     pkg = importlib.util.module_from_spec(spec)
-    sys.modules["gguf_next"] = pkg
+    sys.modules["gguf_pack"] = pkg
     spec.loader.exec_module(pkg)
-    return importlib.import_module("gguf_next.ops"), importlib.import_module("gguf_next.dequant")
+    return importlib.import_module("gguf_pack.ops"), importlib.import_module("gguf_pack.dequant")
 
 def make_q(x, qtype, ops):
     raw = gguf.quants.quantize(x.numpy(), qtype)
@@ -123,6 +124,8 @@ def test_linear_and_conv_layers(ops, dq):
 
 def test_torch_compile_model(ops, dq):
     # regression: GGMLTensor must stay traceable for TorchCompileModel
+    if sys.platform == "win32" and shutil.which("cl") is None:
+        pytest.skip("torch.compile on the CPU needs MSVC (cl.exe) on Windows")
     torch._dynamo.reset()
     class Net(torch.nn.Module):
         def __init__(self):
@@ -255,8 +258,9 @@ def test_module_level_cast_dequantizes(ops, dq):
     weight, bias = comfy.ops.cast_bias_weight(lin, x)
     assert not isinstance(weight, ops.GGMLTensor) and weight.shape == (4, 256) and bias is None
     assert torch.allclose(weight, dq.dequantize_tensor(lin.weight, dtype=torch.float32))
-    with comfy.ops.CastBiasWeightContext(lin, x, offloadable=True) as (w2, _):
-        assert torch.equal(w2, weight)
+    if hasattr(comfy.ops, "CastBiasWeightContext"):  # newer ComfyUI only
+        with comfy.ops.CastBiasWeightContext(lin, x, offloadable=True) as (w2, _):
+            assert torch.equal(w2, weight)
     plain = comfy.ops.manual_cast.Linear(256, 4, bias=False)
     plain.weight = torch.nn.Parameter(w.clone(), requires_grad=False)
     assert torch.equal(comfy.ops.cast_bias_weight(plain, x)[0], w)  # non-GGML layers go to ComfyUI unchanged
@@ -264,7 +268,7 @@ def test_module_level_cast_dequantizes(ops, dq):
 def test_dynamic_layout_matches_regular_path(ops, dq):
     # dynamic_vram: a GGUF weight wrapped in ComfyUI's QuantizedTensor must dequantize to exactly what the
     # regular path gives (kernel's own precision, then the cast to the compute dtype)
-    dynamic = importlib.import_module("gguf_next.dynamic")
+    dynamic = importlib.import_module("gguf_pack.dynamic")
     if dynamic.QuantizedTensor is None:
         pytest.skip("comfy_kitchen not installed")
     Q = gguf.GGMLQuantizationType

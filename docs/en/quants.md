@@ -15,15 +15,15 @@ Every kernel that gguf-py has a numpy reference for is checked bit for bit again
 | Ternary | TQ1_0, TQ2_0 |
 | Microscaling FP4 | MXFP4², NVFP4² |
 
-¹ needs gguf-py from llama.cpp master, not on PyPI yet. ² needs `gguf>=0.19`.
+¹ needs gguf-py from llama.cpp master, not on PyPI yet. ² 0.1.3 needed `gguf>=0.19`; 0.2 reads them with any gguf-py, since the type table is part of the pack.
 
-With an older `gguf` these types are just missing: such a file can't be read, everything else works. That is 35 types with master gguf-py and 33 with `gguf` 0.19.
+With an older gguf-py the types marked ¹ are missing: such a file can't be read, everything else works. That is 35 types with master gguf-py and 33 otherwise.
 
 Integer tensors (I8–I64) are never dequantized or cast to float. Quantized 1D tensors (norms, scalars from sd.cpp) are dequantized on load.
 
-## Dequant speed
+## Dequant speed in 0.1.x
 
-RTX 3050 Laptop, 4 GB, torch 2.11. One 3072×12288 weight (a Flux FFN layer) to fp16, median:
+Measured with 0.1.x, before the compiled kernels of the next section, which the regular path uses since 0.2. RTX 3050 Laptop, 4 GB, torch 2.11. One 3072×12288 weight (a Flux FFN layer) to fp16, median:
 
 | Type | upstream | Next | Next + `compile_dequant` |
 | --- | --- | --- | --- |
@@ -40,9 +40,43 @@ A full Anima 2B Q4_K_M step at a 64×64 latent (20 steps, averaged): 724 ms in u
 
 The step gain comes from removing synchronous host→device copies inside dequantization. In a whole model, attention takes most of the time, so `compile_dequant` matters mostly for IQ and K quants and for small latents.
 
+## Compiled kernels on NVIDIA GPUs (0.2)
+
+On CUDA (and ROCm) the dequantization kernels run compiled by inductor with `emulate_precision_casts`, which keeps every rounding of the regular kernels. The values are the same, bit for bit. Each weight takes one fused kernel instead of 5–20, and the cast to the compute dtype happens inside it.
+
+RTX 3050 Laptop, 16M elements in native precision cast to bf16 (the default path of a bf16 model), median of 3 runs against 0.1.3 (`bench/run.py --suite micro-cuda`):
+
+| Type | regular kernels | compiled |
+| --- | --- | --- |
+| Q4_K | 2.19 ms | 0.49 ms |
+| Q5_K | 3.15 ms | 0.58 ms |
+| Q6_K | 3.08 ms | 1.20 ms |
+| Q8_0 | 0.99 ms | 0.42 ms |
+| IQ4_XS | 3.39 ms | 0.59 ms |
+| IQ2_XS | 10.01 ms | 0.46 ms |
+| IQ1_S | 6.91 ms | 0.42 ms |
+| TQ1_0 | 4.63 ms | 0.81 ms |
+| MXFP4 | 3.52 ms | 0.43 ms |
+
+All 25 quantized types are 1.3–29× faster; BF16 stays as it was.
+
+- Before a type's compiled kernel first runs on a GPU, it is checked against the regular kernel on sane, random and special-value blocks. If anything differs, or the kernel can't be compiled (no working Triton), the regular kernel runs, with one warning.
+- The first steps of a session compile the kernels for the model's types, 0.4–3 s each. Later sessions start from inductor's disk cache. They compile in ComfyUI's own process: inductor's default pool of compile workers would hold several GB of RAM.
+- On the CPU the regular kernels stay: inductor's C++ code rounds half-precision intermediates differently.
+- With TorchCompileModel the whole model is compiled from the regular kernels, as before: the results are 0.1.3's, bit for bit. `compile_dequant` is below.
+
 ## compile_dequant
 
-An option on Unet Loader (GGUF/Advanced). The dequant kernels are compiled with `torch.compile`.
+An option on Unet Loader (GGUF/Advanced). Since 0.2 it applies to the model that loader loads; in 0.1.3 it was one switch for the whole process.
+
+- The model's weights are dequantized in float32 and rounded once to the model's dtype: at most half a unit in the last place from the float32 result, the closest an fp16 or bf16 value can be. On NVIDIA GPUs that is one compiled kernel per weight (the kernels above, checked the same way, compiled in the first steps); on the CPU the regular kernels run in float32.
+- With `dequant_dtype` set, the kernels compute in that dtype, which gives the same values as without `compile_dequant`.
+- Images differ from those of 0.1.3's `compile_dequant` in small details. GGUF Legacy Processing (v0.1.3) brings 0.1.3's behaviour back. It works together with the TorchCompileModel node.
+- GGUF Backend Options' `precise_dequant` does the same for any GGUF model or text encoder, also with `dequant_dtype` set ([models](models.md#gguf-backend-options-and-gguf-inspect-02)).
+
+### In 0.1.3, and through GGUF Legacy Processing
+
+The dequant kernels are compiled with `torch.compile`, for every GGUF model in the process.
 
 - Needs a working `triton` (a C++ compiler on CPU).
 - The first steps are slower while it compiles. On Anima the first run took about 15 seconds extra.

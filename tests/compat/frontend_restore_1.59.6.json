@@ -1,0 +1,399 @@
+{
+ "comfyui": "v0.46.4",
+ "frontend": "1.59.6",
+ "how": "tests/compat/README: era workflows (distinctive_values) loaded into the real frontend, widgets read back",
+ "named": {
+  "0.1.0": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.0::clip_name",
+    "device": "default",
+    "type": "0.1.0::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.0::clip_name1",
+    "clip_name2": "0.1.0::clip_name2",
+    "device": "default",
+    "type": "0.1.0::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.0::clip_name1",
+    "clip_name2": "0.1.0::clip_name2",
+    "clip_name3": "0.1.0::clip_name3",
+    "clip_name4": "0.1.0::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.0::clip_name1",
+    "clip_name2": "0.1.0::clip_name2",
+    "clip_name3": "0.1.0::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.0::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.0::unet_name"
+   }
+  },
+  "0.1.1": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.1::clip_name",
+    "device": "default",
+    "type": "0.1.1::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.1::clip_name1",
+    "clip_name2": "0.1.1::clip_name2",
+    "device": "default",
+    "type": "0.1.1::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.1::clip_name1",
+    "clip_name2": "0.1.1::clip_name2",
+    "clip_name3": "0.1.1::clip_name3",
+    "clip_name4": "0.1.1::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.1::clip_name1",
+    "clip_name2": "0.1.1::clip_name2",
+    "clip_name3": "0.1.1::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.1::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.1::unet_name"
+   }
+  },
+  "0.1.2": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.2::clip_name",
+    "device": "default",
+    "type": "0.1.2::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.2::clip_name1",
+    "clip_name2": "0.1.2::clip_name2",
+    "device": "default",
+    "type": "0.1.2::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.2::clip_name1",
+    "clip_name2": "0.1.2::clip_name2",
+    "clip_name3": "0.1.2::clip_name3",
+    "clip_name4": "0.1.2::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.2::clip_name1",
+    "clip_name2": "0.1.2::clip_name2",
+    "clip_name3": "0.1.2::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.2::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.2::unet_name"
+   }
+  },
+  "0.1.3": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.3::clip_name",
+    "device": "cpu",
+    "type": "0.1.3::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.3::clip_name1",
+    "clip_name2": "0.1.3::clip_name2",
+    "device": "cpu",
+    "type": "0.1.3::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.3::clip_name1",
+    "clip_name2": "0.1.3::clip_name2",
+    "clip_name3": "0.1.3::clip_name3",
+    "clip_name4": "0.1.3::clip_name4",
+    "device": "cpu"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.3::clip_name1",
+    "clip_name2": "0.1.3::clip_name2",
+    "clip_name3": "0.1.3::clip_name3",
+    "device": "cpu"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.3::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "on",
+    "mmap_policy": "keep mmap",
+    "model_dtype": "float32",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.3::unet_name"
+   }
+  },
+  "city96-6ea2651": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "city96-6ea2651::clip_name",
+    "device": "default",
+    "type": "city96-6ea2651::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "city96-6ea2651::clip_name1",
+    "clip_name2": "city96-6ea2651::clip_name2",
+    "device": "default",
+    "type": "city96-6ea2651::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "city96-6ea2651::clip_name1",
+    "clip_name2": "city96-6ea2651::clip_name2",
+    "clip_name3": "city96-6ea2651::clip_name3",
+    "clip_name4": "city96-6ea2651::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "city96-6ea2651::clip_name1",
+    "clip_name2": "city96-6ea2651::clip_name2",
+    "clip_name3": "city96-6ea2651::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "city96-6ea2651::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": false,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "city96-6ea2651::unet_name"
+   }
+  }
+ },
+ "positional": {
+  "0.1.0": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.0::clip_name",
+    "device": "default",
+    "type": "0.1.0::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.0::clip_name1",
+    "clip_name2": "0.1.0::clip_name2",
+    "device": "default",
+    "type": "0.1.0::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.0::clip_name1",
+    "clip_name2": "0.1.0::clip_name2",
+    "clip_name3": "0.1.0::clip_name3",
+    "clip_name4": "0.1.0::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.0::clip_name1",
+    "clip_name2": "0.1.0::clip_name2",
+    "clip_name3": "0.1.0::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.0::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.0::unet_name"
+   }
+  },
+  "0.1.1": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.1::clip_name",
+    "device": "default",
+    "type": "0.1.1::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.1::clip_name1",
+    "clip_name2": "0.1.1::clip_name2",
+    "device": "default",
+    "type": "0.1.1::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.1::clip_name1",
+    "clip_name2": "0.1.1::clip_name2",
+    "clip_name3": "0.1.1::clip_name3",
+    "clip_name4": "0.1.1::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.1::clip_name1",
+    "clip_name2": "0.1.1::clip_name2",
+    "clip_name3": "0.1.1::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.1::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.1::unet_name"
+   }
+  },
+  "0.1.2": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.2::clip_name",
+    "device": "default",
+    "type": "0.1.2::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.2::clip_name1",
+    "clip_name2": "0.1.2::clip_name2",
+    "device": "default",
+    "type": "0.1.2::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.2::clip_name1",
+    "clip_name2": "0.1.2::clip_name2",
+    "clip_name3": "0.1.2::clip_name3",
+    "clip_name4": "0.1.2::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.2::clip_name1",
+    "clip_name2": "0.1.2::clip_name2",
+    "clip_name3": "0.1.2::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.2::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.2::unet_name"
+   }
+  },
+  "0.1.3": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "0.1.3::clip_name",
+    "device": "cpu",
+    "type": "0.1.3::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "0.1.3::clip_name1",
+    "clip_name2": "0.1.3::clip_name2",
+    "device": "cpu",
+    "type": "0.1.3::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.3::clip_name1",
+    "clip_name2": "0.1.3::clip_name2",
+    "clip_name3": "0.1.3::clip_name3",
+    "clip_name4": "0.1.3::clip_name4",
+    "device": "cpu"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "0.1.3::clip_name1",
+    "clip_name2": "0.1.3::clip_name2",
+    "clip_name3": "0.1.3::clip_name3",
+    "device": "cpu"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "0.1.3::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": true,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "on",
+    "mmap_policy": "keep mmap",
+    "model_dtype": "float32",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "0.1.3::unet_name"
+   }
+  },
+  "city96-6ea2651": {
+   "CLIPLoaderGGUF": {
+    "clip_name": "city96-6ea2651::clip_name",
+    "device": "default",
+    "type": "city96-6ea2651::type"
+   },
+   "DualCLIPLoaderGGUF": {
+    "clip_name1": "city96-6ea2651::clip_name1",
+    "clip_name2": "city96-6ea2651::clip_name2",
+    "device": "default",
+    "type": "city96-6ea2651::type"
+   },
+   "QuadrupleCLIPLoaderGGUF": {
+    "clip_name1": "city96-6ea2651::clip_name1",
+    "clip_name2": "city96-6ea2651::clip_name2",
+    "clip_name3": "city96-6ea2651::clip_name3",
+    "clip_name4": "city96-6ea2651::clip_name4",
+    "device": "default"
+   },
+   "TripleCLIPLoaderGGUF": {
+    "clip_name1": "city96-6ea2651::clip_name1",
+    "clip_name2": "city96-6ea2651::clip_name2",
+    "clip_name3": "city96-6ea2651::clip_name3",
+    "device": "default"
+   },
+   "UnetLoaderGGUF": {
+    "unet_name": "city96-6ea2651::unet_name"
+   },
+   "UnetLoaderGGUFAdvanced": {
+    "compile_dequant": false,
+    "dequant_dtype": "bfloat16",
+    "dynamic_vram": "off",
+    "mmap_policy": "auto",
+    "model_dtype": "default",
+    "patch_dtype": "bfloat16",
+    "patch_on_device": true,
+    "unet_name": "city96-6ea2651::unet_name"
+   }
+  }
+ }
+}

@@ -7,15 +7,29 @@ Validate the torch dequant kernels against gguf-py's numpy reference implementat
 Runs on CPU by default; set GGUF_TEST_DEVICE=cuda to test on GPU and
 GGUF_TEST_COMPILE=1 to also exercise the torch.compile path.
 """
+import importlib
 import os
 import sys
+import types
 
 import numpy as np
+import pytest
 import torch
 import gguf
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import dequant  # noqa: E402
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load_dequant():
+    """dequant.py with its relative imports (gguf_next/format), without running the pack's __init__: no ComfyUI."""
+    if "gguf_kernels" not in sys.modules:
+        pkg = types.ModuleType("gguf_kernels")
+        pkg.__path__ = [REPO]
+        sys.modules["gguf_kernels"] = pkg
+    return importlib.import_module("gguf_kernels.dequant")
+
+
+dequant = _load_dequant()
 
 DEVICE = os.environ.get("GGUF_TEST_DEVICE", "cpu")
 N_BLOCKS = 257  # odd on purpose
@@ -27,6 +41,8 @@ def random_blocks(qtype, n_blocks, rng):
     return raw, block_size, type_size
 
 def has_numpy_reference(qtype):
+    if qtype not in gguf.GGML_QUANT_SIZES:  # unknown to this gguf-py (Q1_0 with 0.13): the pack's own member
+        return False
     try:
         gguf.quants.dequantize(np.zeros(gguf.GGML_QUANT_SIZES[qtype][1], dtype=np.uint8), qtype)
         return True
@@ -146,6 +162,153 @@ def test_compile_path():
     finally:
         dequant.set_compile_dequant(False)
     assert not dequant._compile_failed, dequant._compile_failed
+
+def test_table_in_chunks_is_bit_identical():
+    """dequantize_table (large tables at load, a few rows at a time) gives dequantize_tensor's bytes for every type
+    and output dtype, NaN payloads included; with compile_dequant on it hands the whole table to dequantize_tensor."""
+    rng = np.random.default_rng(SEED)
+    saved = dequant.TABLE_CHUNK
+    dequant.TABLE_CHUNK = 3 * 256  # 3 rows of 256 per chunk, the last one shorter
+    try:
+        for qtype in dequant.dequantize_functions:
+            block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[qtype]
+            rows, cols = 11, 256
+            raw = rng.integers(0, 256, size=(rows, cols // block_size * type_size), dtype=np.uint8)
+            t = torch.from_numpy(raw).to(DEVICE)
+            t.tensor_type, t.tensor_shape = qtype, torch.Size((rows, cols))
+            for dt, iv in ((torch.float16, torch.int16), (torch.bfloat16, torch.int16), (torch.float32, torch.int32)):
+                ref = dequant.dequantize_tensor(t, dtype=dt)
+                out = dequant.dequantize_table(t, dt)
+                assert out.dtype == ref.dtype and out.shape == ref.shape and out.is_contiguous(), (qtype.name, dt)
+                assert torch.equal(out.view(iv), ref.view(iv)), (qtype.name, dt)
+        sentinel = object()
+        real = dequant.dequantize_tensor
+        dequant.dequantize_tensor = lambda tensor, dtype=None, dequant_dtype=None: sentinel
+        dequant._COMPILE["enabled"] = True
+        try:
+            assert dequant.dequantize_table(t, torch.float16) is sentinel
+        finally:
+            dequant._COMPILE["enabled"] = False
+            dequant.dequantize_tensor = real
+    finally:
+        dequant.TABLE_CHUNK = saved
+
+def _exact_tier_or_skip():
+    import importlib.util
+    if DEVICE != "cuda" or importlib.util.find_spec("triton") is None:
+        pytest.skip("the exact compiled tier runs on CUDA with Triton (GGUF_TEST_DEVICE=cuda)")
+    return dequant.exact_tier
+
+
+def test_exact_tier_bit_identical():
+    """CUDA: every quantized type through dequantize() (the compiled tier, the cast fused) against the eager
+    kernel with a separate cast, bit for bit, on sane/random/special blocks at odd block counts."""
+    ex = _exact_tier_or_skip()
+    tested = []
+    for qtype in dequant.dequantize_functions:
+        if qtype.name in ex.SKIP:
+            continue
+        block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[qtype]
+        fn = dequant.dequantize_functions[qtype]
+        for dt, out in ((None, torch.bfloat16), (None, torch.float16), (torch.float32, torch.float32)):
+            for kind, n in (("sane", 257), ("random", 33), ("special", 1031)):
+                raw = ex.probe_blocks(qtype.name, type_size, kind, n, seed=99).to(DEVICE)
+                ref = fn(raw, block_size, type_size, dt).to(out).reshape(-1)
+                got = dequant.dequantize(raw, qtype, (n * block_size,), dtype=dt, out_dtype=out)
+                assert ex._same_bits(ref, got), (qtype.name, dt, out, kind)
+            assert ex.GATE.state().get((str(raw.device), qtype, dt, out)) is True, (qtype.name, dt, out)
+        tested.append(qtype.name)
+    assert len(tested) >= 20
+    print(f"\nexact compiled tier identical to eager: {', '.join(sorted(tested))}")
+
+
+def test_exact_tier_beside_compile_dequant():
+    """compile_dequant compiles the same block functions with inductor's defaults (not exact). With the exact tier
+    calling the shared function and dynamo routing every wrapper through one helper frame, a session that had used
+    compile_dequant reached dynamo's recompile limit and then ran compile_dequant's code inside the "exact" tier
+    (129 values off on Q4_1, after its probe had passed). Each wrapper now has its own code object and a private
+    copy of the block function, compiled with fullgraph=True."""
+    ex = _exact_tier_or_skip()
+    names = ("Q4_1", "Q5_1")
+    try:
+        dequant.set_compile_dequant(True)
+        for name in names:
+            q = dequant._qt(name)
+            bs, ts = dequant.qtypes.GGML_QUANT_SIZES[q]
+            raw = ex.probe_blocks(name, ts, "random", 129).to(DEVICE)
+            for dt in (None, torch.float16, torch.bfloat16, torch.float32):
+                for _ in range(2):  # the first call per device runs eager
+                    dequant.dequantize(raw, q, (129 * bs,), dtype=dt)
+    finally:
+        dequant.set_compile_dequant(False)
+    # more than dynamo's recompile limit (8) of other exact combinations
+    for name in ("Q4_0", "Q8_0", "Q5_0", "Q4_K"):
+        q = dequant._qt(name)
+        bs, ts = dequant.qtypes.GGML_QUANT_SIZES[q]
+        raw = ex.probe_blocks(name, ts, "sane", 64).to(DEVICE)
+        for dt, out in ((None, None), (None, torch.bfloat16), (torch.float32, None)):
+            dequant.dequantize(raw, q, (64 * bs,), dtype=dt, out_dtype=out)
+    for name in names:
+        q = dequant._qt(name)
+        bs, ts = dequant.qtypes.GGML_QUANT_SIZES[q]
+        fn = dequant.dequantize_functions[q]
+        for dt, out in ((None, None), (None, torch.float16), (None, torch.bfloat16), (torch.float32, None)):
+            for kind, n in (("random", 300), ("sane", 77)):
+                raw = ex.probe_blocks(name, ts, kind, n, seed=5).to(DEVICE)
+                ref = fn(raw, bs, ts, dt)
+                ref = (ref if out is None else ref.to(out)).reshape(-1)
+                got = dequant.dequantize(raw, q, (n * bs,), dtype=dt, out_dtype=out)
+                assert ex._same_bits(ref, got), (name, dt, out, kind)
+            assert ex.GATE.state().get((str(raw.device), q, dt, out)) is True, (name, dt, out)
+
+
+def test_exact_tier_rules(monkeypatch):
+    """Not while torch.compile traces, not with compile_dequant on, not on the CPU; a compile that fails turns its
+    type off (eager, same values), and FAILED_TYPES_LIMIT failing types turn the tier off."""
+    ex = _exact_tier_or_skip()
+    q = dequant._qt("Q4_0")
+    block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[q]
+    fn = dequant.dequantize_functions[q]
+    assert ex.block_fn(q, fn, block_size, type_size, torch.device("cpu"), None, torch.float16) is None
+    monkeypatch.setattr(ex, "is_compiling", lambda: True)
+    assert ex.block_fn(q, fn, block_size, type_size, torch.device(DEVICE), None, torch.float16) is None
+    monkeypatch.setattr(ex, "is_compiling", lambda: False)
+    calls = []
+    real = ex.block_fn
+    monkeypatch.setattr(ex, "block_fn", lambda *a: calls.append(1) or real(*a))
+    raw = ex.probe_blocks("Q4_0", type_size, "sane", 64).to(DEVICE)
+    dequant.set_compile_dequant(True)
+    try:
+        dequant.dequantize(raw, q, (64 * block_size,), dtype=None, out_dtype=torch.float16)
+        assert not calls  # compile_dequant: 0.1.3's own compiled path, the exact tier stays out
+    finally:
+        dequant.set_compile_dequant(False)
+    monkeypatch.setattr(ex, "block_fn", real)
+    # failing compiles: the type is off, results stay the eager kernel's
+    saved = (dict(ex.GATE._state), set(ex._failed), list(ex._off), dict(ex._compiled))
+
+    def broken(*a):
+        raise RuntimeError("no toolchain")
+    monkeypatch.setattr(ex, "_compiled_fn", lambda *a: broken)
+    try:
+        ex.GATE._state.clear()
+        ex._compiled.clear()
+        for name in ("Q4_1", "Q5_0", "Q5_1"):
+            qt = dequant._qt(name)
+            bs, ts = dequant.qtypes.GGML_QUANT_SIZES[qt]
+            raw = ex.probe_blocks(name, ts, "sane", 32).to(DEVICE)
+            ref = dequant.dequantize_functions[qt](raw, bs, ts, None).to(torch.float16).reshape(-1)
+            got = dequant.dequantize(raw, qt, (32 * bs,), dtype=None, out_dtype=torch.float16)
+            assert ex._same_bits(ref, got) and name in ex._failed
+        assert ex._off  # three types failed: the tier is off for the session
+        assert ex.block_fn(q, fn, block_size, type_size, torch.device(DEVICE), None, torch.float16) is None
+    finally:
+        ex.GATE._state.clear()
+        ex.GATE._state.update(saved[0])
+        ex._failed.clear()
+        ex._failed.update(saved[1])
+        ex._off[:] = saved[2]
+        ex._compiled.update(saved[3])
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

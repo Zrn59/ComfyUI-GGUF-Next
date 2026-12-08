@@ -17,7 +17,6 @@ import functools
 import logging
 import types
 
-import gguf
 import torch
 
 import comfy.model_detection
@@ -26,6 +25,7 @@ import comfy.utils
 
 from .dequant import (COMFY_QTYPES, TORCH_COMPATIBLE_QTYPES, dequantize, dequantize_comfy_quant, dequantize_functions,
                       is_quantized)
+from .gguf_next.format import qtypes
 from .ops import GGMLTensor
 
 try:
@@ -52,7 +52,7 @@ def native_dtype(qtype):
     """dtype the kernel returns when no dtype is asked for (what the regular path casts from)."""
     if qtype in COMFY_QTYPES:
         return torch.float32
-    block, size = gguf.GGML_QUANT_SIZES[qtype]
+    block, size = qtypes.GGML_QUANT_SIZES[qtype]
     probe = torch.zeros((1, size), dtype=torch.uint8)
     return dequantize(probe, qtype, (block,), dtype=None).dtype
 
@@ -79,7 +79,7 @@ if QuantizedTensor is not None:
                                              comfy_quant_group=params.quant_group)
                 out = dequantize_comfy_quant(view, dtype=None)
             else:
-                out = dequantize(qdata, qtype, params.orig_shape, dtype=None)
+                out = dequantize(qdata, qtype, params.orig_shape, dtype=None, out_dtype=params.orig_dtype)
             return out.to(params.orig_dtype)
 
         @classmethod
@@ -100,7 +100,7 @@ def to_quantized(t):
     raw = t.as_subclass(torch.Tensor)
     if qtype in TORCH_COMPATIBLE_QTYPES:
         return raw
-    if qtype == gguf.GGMLQuantizationType.BF16: # a plain bf16 view casts to the same values as the BF16 kernel
+    if qtype == qtypes.member("BF16"): # a plain bf16 view casts to the same values as the BF16 kernel
         return raw.view(torch.bfloat16).reshape(t.tensor_shape)
     if not is_quantized(t) or qtype is None:
         return raw
