@@ -31,7 +31,7 @@ def dynamic(_comfy):
 @pytest.fixture
 def fileslice(_comfy):
     f = importlib.import_module("gguf_pack.gguf_next.dynamic.fileslice")
-    mm = importlib.import_module("comfy.memory_management")
+    mm = pytest.importorskip("comfy.memory_management", reason="ComfyUI before comfy-aimdo (v0.12)")
     if not hasattr(mm, "TensorFileSlice"):
         pytest.skip("ComfyUI before file slices (v0.18)")
     return f

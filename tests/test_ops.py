@@ -5,6 +5,7 @@ Integration tests that need a ComfyUI checkout (CPU is fine):
     COMFYUI_PATH=/path/to/ComfyUI python tests/test_ops.py
 """
 import os
+import shutil
 import sys
 import importlib
 
@@ -123,6 +124,8 @@ def test_linear_and_conv_layers(ops, dq):
 
 def test_torch_compile_model(ops, dq):
     # regression: GGMLTensor must stay traceable for TorchCompileModel
+    if sys.platform == "win32" and shutil.which("cl") is None:
+        pytest.skip("torch.compile on the CPU needs MSVC (cl.exe) on Windows")
     torch._dynamo.reset()
     class Net(torch.nn.Module):
         def __init__(self):

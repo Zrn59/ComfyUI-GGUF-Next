@@ -41,6 +41,8 @@ def random_blocks(qtype, n_blocks, rng):
     return raw, block_size, type_size
 
 def has_numpy_reference(qtype):
+    if qtype not in gguf.GGML_QUANT_SIZES:  # unknown to this gguf-py (Q1_0 with 0.13): the pack's own member
+        return False
     try:
         gguf.quants.dequantize(np.zeros(gguf.GGML_QUANT_SIZES[qtype][1], dtype=np.uint8), qtype)
         return True

@@ -52,7 +52,7 @@ def _bits(a, b):
 
 
 def test_gpt_oss_experts_match_comfy(_comfy, ops, dq):
-    go = importlib.import_module("comfy.text_encoders.gpt_oss")
+    go = pytest.importorskip("comfy.text_encoders.gpt_oss", reason="ComfyUI without GPT-OSS (Lens)")
     cfg = go.GptOss20BConfig(hidden_size=H, intermediate_size=I, num_local_experts=E, num_hidden_layers=1)
     ref = go.GptOssExperts(cfg, dtype=torch.float32, ops=importlib.import_module("comfy.ops").mixed_precision_ops({}, torch.float32))
     ours = go.GptOssExperts(cfg, dtype=torch.float32, ops=ops.GGMLOps)
@@ -69,7 +69,7 @@ def test_gpt_oss_experts_match_comfy(_comfy, ops, dq):
 
 
 def test_ming_experts_match_comfy(_comfy, ops, dq):
-    mi = importlib.import_module("comfy.text_encoders.ming_image")
+    mi = pytest.importorskip("comfy.text_encoders.ming_image", reason="ComfyUI without Ming-Image")
     cfg = mi.BailingMoeV2Config(hidden_size=H, moe_intermediate_size=I, num_experts=E, num_experts_per_tok=2, num_hidden_layers=1)
     ref = mi.BailingExperts(cfg, dtype=torch.float32, ops=importlib.import_module("comfy.ops").mixed_precision_ops({}, torch.float32))
     ours = mi.BailingExperts(cfg, dtype=torch.float32, ops=ops.GGMLOps)

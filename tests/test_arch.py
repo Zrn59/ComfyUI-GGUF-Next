@@ -97,7 +97,7 @@ def _gpt_oss_gguf(path):
 
 
 def test_gpt_oss_from_llama_cpp(loader, tmp_path):
-    import comfy.text_encoders.gpt_oss as go
+    go = pytest.importorskip("comfy.text_encoders.gpt_oss", reason="ComfyUI without GPT-OSS (Lens)")
     ops = importlib.import_module("gguf_pack.ops")
     dq = importlib.import_module("gguf_pack.dequant")
     path, arrays, tokens = _gpt_oss_gguf(tmp_path / "gpt-oss-tiny.gguf")
@@ -155,7 +155,7 @@ def _gemma4_mmproj_names(layers=16):
 
 def test_gemma4_vision_tower_names(loader):
     import comfy.ops
-    import comfy.text_encoders.gemma4 as g4
+    g4 = pytest.importorskip("comfy.text_encoders.gemma4", reason="ComfyUI without Gemma 4")
     n, p = 8, 2
     linear = torch.randn(n, p * p * 3)
     conv = linear.reshape(n, p, p, 3).permute(0, 3, 1, 2).contiguous()  # llama.cpp's Gemma4VisionAudioModel
