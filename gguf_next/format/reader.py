@@ -227,9 +227,9 @@ class GGUFFile:
             raise self._error(f"arrays nested deeper than {MAX_NESTING} at byte {off}")
         raw_item, count = self._u32(off), self._u64(off + 4)
         off += 12
-        if count == 0:  # gguf-py doesn't look at an empty array's element type
-            return [vtype], off, _UNSET
         item = self._vtype(raw_item, off - 12)
+        if count == 0:
+            return [vtype, item], off, _UNSET
         scalar = _SCALARS.get(item)
         if scalar is not None:
             self._need(off, count * scalar[0].size)
