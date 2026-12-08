@@ -102,7 +102,7 @@ def mark_dynamic(blocks):
 
 
 # ------------------------------------------------------------------------------------------------- the probe
-# byte offsets of the fp16 scales in one block (ggml-common.h layouts), as bench/corpus.py writes them
+# byte offsets of the fp16 scales in one block (ggml-common.h layouts), as bench/corpus.py (in ComfyUI-GGUF-Next-benchmark) writes them
 SCALES_F16 = {
     "Q4_0": [0], "Q4_1": [0, 2], "Q5_0": [0], "Q5_1": [0, 2], "Q8_0": [0], "Q1_0": [0], "Q2_0": [0],
     "Q2_K": [80, 82], "Q3_K": [108], "Q4_K": [0, 2], "Q5_K": [0, 2], "Q6_K": [208],

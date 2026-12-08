@@ -99,3 +99,34 @@ jobs:
         env:
           COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
         run: python -m pytest -q
+
+  benchmark:
+    # Bit-for-bit comparison against 0.1.3 baseline (PLAN.md G2). Runs bench/compare.py which
+    # executes scenarios in fresh interpreters. Needs bench/ repo and git history for 0.1.3 tag.
+    name: benchmark (compare vs 0.1.3)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: Zrn59/ComfyUI-GGUF-Next-benchmark
+          path: bench
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Checkout ComfyUI
+        run: git clone --depth 1 --branch v0.46.4 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+      - name: Install
+        run: |
+          pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r ../ComfyUI/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          pip install numpy tqdm packaging pytest psutil pyyaml
+          pip install -e .
+          pip install -e bench
+      - name: Compare current code vs 0.1.3
+        env:
+          COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
+        run: python bench/compare.py --scenarios kernels,state_dicts,layers --devices cpu
