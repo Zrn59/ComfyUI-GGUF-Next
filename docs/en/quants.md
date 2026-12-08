@@ -72,6 +72,7 @@ An option on Unet Loader (GGUF/Advanced). Since 0.2 it applies to the model that
 - The model's weights are dequantized in float32 and rounded once to the model's dtype: at most half a unit in the last place from the float32 result, the closest an fp16 or bf16 value can be. On NVIDIA GPUs that is one compiled kernel per weight (the kernels above, checked the same way, compiled in the first steps); on the CPU the regular kernels run in float32.
 - With `dequant_dtype` set, the kernels compute in that dtype, which gives the same values as without `compile_dequant`.
 - Images differ from those of 0.1.3's `compile_dequant` in small details. GGUF Legacy Processing (v0.1.3) brings 0.1.3's behaviour back. It works together with the TorchCompileModel node.
+- GGUF Backend Options' `precise_dequant` does the same for any GGUF model or text encoder, also with `dequant_dtype` set ([models](models.md#gguf-backend-options-and-gguf-inspect-02)).
 
 ### In 0.1.3, and through GGUF Legacy Processing
 

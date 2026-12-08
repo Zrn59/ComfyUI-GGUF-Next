@@ -165,7 +165,7 @@ def test_legacy_node_interface(extra):
     N = extra.GGUFLegacyProcessing
     assert N.INPUT_TYPES() == {"required": {}, "optional": {"model": ("MODEL",), "clip": ("CLIP",)}}
     assert N.RETURN_TYPES == ("MODEL", "CLIP") and N.TITLE == "GGUF Legacy Processing (v0.1.3)"
-    assert extra.NODE_CLASS_MAPPINGS == {"GGUFLegacyProcessing": N}
+    assert extra.NODE_CLASS_MAPPINGS["GGUFLegacyProcessing"] is N
     assert N().apply() == (None, None)
 
 

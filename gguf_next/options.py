@@ -11,7 +11,8 @@ with its model:
   identity (GGUF Legacy Processing gives its clone a new patches_uuid), so ComfyUI loads them anew when it
   switches between them;
 - a layer without a slot (built outside the GGUF loaders, by another pack) and a model passed through GGUF Legacy
-  Processing (v0.1.3) read the process-wide state, which the loaders still write on every run as 0.1.3 did.
+  Processing (v0.1.3) read the process-wide state, which the loaders still write on every run as 0.1.3 did;
+- GGUF Backend Options (M11) sets the opt-ins on a clone (a new patch identity, like the Legacy node).
 
 Imports neither ComfyUI nor the root modules.
 """
@@ -24,6 +25,10 @@ class Options(NamedTuple):
     patch_dtype: object = None    # the same for the LoRA math
     compile_dequant: bool = False  # the precise compiled tier (E5) for this model's dequantization
     legacy: bool = False          # GGUF Legacy Processing (v0.1.3): 0.1.3's process-wide state and processing
+    # GGUF Backend Options (M11), opt-ins that change the bits
+    precise: bool = False         # every layer dequantizes in float32 and rounds once (the precise tier)
+    lora_bypass: bool = False     # plain LoRAs on Linear layers as a side path on the activations
+    lora_reserve: bool = False    # the sampler keeps VRAM free for the LoRA math (nodes_extra.lora_reserve_bytes)
 
 
 DEFAULT = Options()

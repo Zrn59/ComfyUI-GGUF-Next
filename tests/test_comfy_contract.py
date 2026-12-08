@@ -51,6 +51,12 @@ REQUIRED = [
     ("comfy.model_patcher", "ModelPatcher.load", "keywords", ["lowvram_model_memory", "force_patch_weights"]),
     ("comfy.model_patcher", "ModelPatcher.clone", "exists", None),
     ("comfy.model_patcher", "ModelPatcher.model_size", "exists", None),
+    # GGUF Backend Options (M11): the LoRA VRAM reserve's sampling wrapper; GGUF Inspect
+    ("comfy.model_patcher", "ModelPatcher.add_wrapper_with_key", "positional", ["self", "wrapper_type", "key", "wrapper"]),
+    ("comfy.model_patcher", "ModelPatcher.remove_wrappers_with_key", "positional", ["self", "wrapper_type", "key"]),
+    ("comfy.model_patcher", "ModelPatcher.loaded_size", "exists", None),
+    ("comfy.patcher_extension", "WrappersMP.OUTER_SAMPLE", "exists", None),
+    ("comfy.model_management", "current_loaded_models", "exists", None),
     ("nodes", "CLIPLoader", "exists", None),
     ("nodes", "DualCLIPLoader", "exists", None),
     ("folder_paths", "folder_names_and_paths", "exists", None),
@@ -162,6 +168,20 @@ def test_file_slice_contract(_comfy):
         pytest.skip("ComfyUI before file slices (v0.18): GGUF tensors stay unmarked")
     assert file_slice._fields[:4] == ("file_ref", "lock", "offset", "size")
     assert "_comfy_tensor_file_slice" in inspect.getsource(reader)
+
+
+def test_lora_reserve_contract(_comfy):
+    """GGUF Backend Options' LoRA VRAM reserve (M11): an OUTER_SAMPLE wrapper finds the sampling patcher as
+    executor.class_obj.model_patcher, and ComfyUI sizes the load (and the cond batches) by model.memory_required
+    inside outer_sample."""
+    samplers = importlib.import_module("comfy.samplers")
+    ext = importlib.import_module("comfy.patcher_extension")
+    helpers = importlib.import_module("comfy.sampler_helpers")
+    assert "class_obj" in inspect.signature(ext.WrapperExecutor.__init__).parameters
+    sample = inspect.getsource(samplers.CFGGuider.sample)
+    assert "WrappersMP.OUTER_SAMPLE" in sample and "self.outer_sample" in sample
+    assert "prepare_sampling(self.model_patcher" in inspect.getsource(samplers.CFGGuider.outer_sample)
+    assert "memory_required" in inspect.getsource(helpers.estimate_memory)
 
 
 def test_cast_wrapper_forwards_every_parameter(ops):

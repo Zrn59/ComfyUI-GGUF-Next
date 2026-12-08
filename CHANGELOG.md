@@ -129,6 +129,15 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - GGUF text encoders partly loaded onto the GPU no longer leave small parameters on the CPU that the model reads next to GPU activations (GPT-OSS's attention sinks, Gemma 4's vision clip bounds).
 - Internal: the architectures are declared in one registry (`gguf_next/arch/`), shared by the loader and `tools/convert.py`. The state dicts of everything that loaded before are byte for byte 0.1.3's (the 29 synthetic files and 10 of 12 local files; the other two are Gemma 4 E2B with its new vision tower and GPT-OSS), and `bench/e2e.py` finds no other difference.
 
+### M11: GGUF Backend Options and GGUF Inspect
+- New node **GGUF Backend Options** (`bootleg`): opt-in processing for a GGUF model or text encoder that changes its results a little. Off by default; with everything off the model computes as without the node, bit for bit. GGUF Legacy Processing wins over it.
+  - `precise_dequant`: every layer dequantizes in float32 and rounds once, and a weight with LoRAs gets them in float32 before that rounding. What `compile_dequant` does, for any GGUF model or text encoder, extended to patched weights. Anima Q4_K_M: 1–5% slower per step without a LoRA, 7–19% with its turbo LoRA.
+  - `lora_mode` = `bypass`: plain LoRAs on quantized Linear layers run next to the layer instead of being added to the dequantized weight on every call. LoRAs on a slice of a fused weight (q, k, v) work; layers with other patch kinds stay exact. Anima Q4_K_M with its turbo LoRA: 0.578 → 0.475 s/step at 512², 1.640 → 1.603 at 1024². With many tokens (video) it would be slower.
+  - Found on the way: the regular path (0.1.3's and city96's) loses part of a LoRA whose change is below bf16's resolution, since it adds the LoRA to a weight already rounded to bf16. Of Anima's turbo LoRA only 71% arrives in the median layer. Bypass and `precise_dequant` keep it: against the same generation computed in float32, PSNR 21.1 dB with bypass and 23.3 dB with `precise_dequant`, where the regular path gives 16.5 dB (512²). The default stays as it was (bit for bit 0.1.3's).
+  - `lora_vram_reserve`: while the model samples, ComfyUI keeps VRAM free for the LoRA math of its largest patched weight, so it doesn't run out of memory there and silently skip that layer's LoRA. For Anima the loader's dequantization reserve already covers it.
+- New node **GGUF Inspect** (`bootleg`): a text report on a model or text encoder (types and sizes, options in effect and how its results differ from 0.1.3, kernels per type, LoRAs, placement, VRAM reserves), also written to the log. Connect it to Preview Any to read it in the UI.
+- Bench: `layer-options`, `options` and `options-ref` suites and `bench/quality.py` (PSNR of decoded images between variants). Tests: `tests/test_backend.py`.
+
 ## Next 0.1.3
 
 ### Loaders

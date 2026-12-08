@@ -182,6 +182,7 @@ class GGMLLayer(torch.nn.Module):
     """
     comfy_cast_weights = True
     ggml_params = ("weight", "bias") # dequantized by the layer itself (dequantize_bare_tensors leaves them)
+    float32_patching = True # precise_dequant patches this layer's weights in float32 (not MoE banks: twice the VRAM)
     dequant_dtype = None
     patch_dtype = None
     largest_layer = False
@@ -254,28 +255,56 @@ class GGMLLayer(torch.nn.Module):
         """(dequant_dtype, patch_dtype, compile) for this layer: its model's options (gguf_next/options.py), or 0.1.3's
         process-wide state (the class attributes the last loader set, compile None) for a layer outside the GGUF
         loaders and for a model passed through GGUF Legacy Processing (v0.1.3). The loaders' dtype options were
-        GGMLOps.Linear's in 0.1.3, so they still apply to Linear layers only."""
+        GGMLOps.Linear's in 0.1.3, so they still apply to Linear layers only. GGUF Backend Options' precise
+        dequantization: every layer computes in float32 and rounds once, LoRAs in float32 too."""
         slot = self.__dict__.get("_gguf_slot")
         if slot is None or slot.options.legacy:
             return self.dequant_dtype, self.patch_dtype, None
         opts = slot.options
+        if opts.precise:
+            return torch.float32, None, True
         if isinstance(self, GGMLOps.Linear):
             return opts.dequant_dtype, opts.patch_dtype, opts.compile_dequant
         return self.dequant_dtype, self.patch_dtype, opts.compile_dequant
 
-    def get_weight(self, tensor, dtype):
+    def patches_in_float32(self):
+        """GGUF Backend Options' precise_dequant: a patched weight is dequantized and patched in float32 and rounded
+        once, by the caller's cast. Rounded to bf16 first, a weight keeps only part of a LoRA whose change is below
+        bf16's resolution (Anima's turbo LoRA: 71% in the median layer, PLAN.md M11)."""
+        slot = self.__dict__.get("_gguf_slot")
+        return slot is not None and slot.options.precise and not slot.options.legacy and self.float32_patching
+
+    def lora_side_terms(self):
+        """A list to collect the LoRAs this layer applies as a side path on the activations (GGUF Backend Options,
+        lora_mode bypass), or None: the patches go into the weight, as always."""
+        slot = self.__dict__.get("_gguf_slot")
+        if slot is not None and slot.options.lora_bypass and not slot.options.legacy:
+            return []
+        return None
+
+    def get_weight(self, tensor, dtype, bypass=None):
         if tensor is None:
             return
+
+        entries = getattr(tensor, "patches", [])
+        if bypass is not None and entries:
+            # plain LoRAs only, all of them or none (lora_kernels.side_terms): the caller adds them to its output
+            terms = lora_kernels.side_terms(entries, getattr(tensor, "tensor_shape", tensor.shape))
+            if terms is not None:
+                bypass.extend(terms)
+                entries = []
 
         # consolidate and load patches to GPU in async
         patch_list = []
         device = tensor.device
         key = None
-        for patches, key in getattr(tensor, "patches", []): # noqa: B007 - the last key is used below
+        for patches, key in entries: # noqa: B007 - the last key is used below
             patch_list += move_patch_to_device(patches, device)
 
         # dequantize tensor while patches load
         dequant_dtype, patch_dtype, compile = self.options_in_effect()
+        if patch_list and self.patches_in_float32():
+            dtype = torch.float32
         weight = dequantize_tensor(tensor, dtype, dequant_dtype, compile=compile)
 
         # prevent propagating custom tensor class
@@ -293,7 +322,7 @@ class GGMLLayer(torch.nn.Module):
         return weight
 
     @torch_compiler_disable()
-    def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None):
+    def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, bypass=None):
         if input is not None:
             if dtype is None:
                 dtype = getattr(input, "dtype", torch.float32)
@@ -308,7 +337,7 @@ class GGMLLayer(torch.nn.Module):
             bias = s.get_weight(s.bias.to(device), dtype)
             bias = _cast_to(bias, bias_dtype, device, non_blocking=non_blocking, copy=False)
 
-        weight = s.get_weight(s.weight.to(device), dtype)
+        weight = s.get_weight(s.weight.to(device), dtype, bypass=bypass)
         weight = _cast_to(weight, dtype, device, non_blocking=non_blocking, copy=False)
         return weight, bias
 
@@ -371,8 +400,12 @@ class GGMLOps(comfy.ops.manual_cast):
             self.bias = None
 
         def forward_ggml_cast_weights(self, input):
-            weight, bias = self.cast_bias_weight(input)
-            return torch.nn.functional.linear(input, weight, bias)
+            terms = self.lora_side_terms()
+            weight, bias = self.cast_bias_weight(input, bypass=terms)
+            out = torch.nn.functional.linear(input, weight, bias)
+            if terms:
+                out = lora_kernels.add_side_path(out, input, terms)
+            return out
 
     class Conv1d(GGMLLayer, comfy.ops.manual_cast.Conv1d):
         def forward_ggml_cast_weights(self, input):
@@ -520,6 +553,7 @@ class GGMLOps(comfy.ops.manual_cast):
         kept apart instead of copied into one.
         """
         ggml_params = ("weight", "weight_odd", "bias")
+        float32_patching = False
 
         def __init__(self, num_experts, in_features, out_features, bias=True, device=None, dtype=None):
             torch.nn.Module.__init__(self)

@@ -17,7 +17,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M6 Options, exceptions, Legacy node | **done** | see below; E4 not taken (D10) |
 | M7 Dynamic backend: file slices | **done** | see below; dynamic stays opt-in (D11) |
 | M10 Arch registry, MoE text encoders, vision towers | **done** | see below |
-| M11–M13 | pending | |
+| M11 Backend Options, Inspect | **done** | see below |
+| M12–M13 | pending | |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -1066,6 +1067,79 @@ What could still be better:
 - The README still lists GPT-OSS as unsupported (M13). `lcpp.patch`'s arch lists and `convert.py`'s tensor rules from
   the registry: M12.
 
+### M11 — GGUF Backend Options, GGUF Inspect (done 2026-12-08)
+
+What was built:
+- **GGUF Backend Options** (`nodes_extra.py`): three opt-ins, set on a clone with a patch identity of its own (like the
+  Legacy node's), for a MODEL and a CLIP; new fields of `gguf_next/options.Options`. Off by default, and with
+  everything off the clone computes bit for bit as its input. GGUF Legacy Processing wins (`legacy` makes every layer
+  read 0.1.3's state). Models on dynamic VRAM pass through with a warning.
+  - `precise_dequant`: `GGMLLayer.options_in_effect` gives every layer type float32 compute with one rounding
+    (`compile_dequant`'s tier from M6, now for any GGUF model or text encoder, overriding the loader's `dequant_dtype` /
+    `patch_dtype`), and a patched weight is dequantized and patched in float32 and rounded once by the caller's cast
+    (`patches_in_float32`; not MoE banks, where it would double a whole bank's VRAM). The divergence warning stays
+    quiet for it: the user chose it.
+  - `lora_mode` bypass: `get_weight(..., bypass=list)` keeps a quantized Linear weight's patches out of the weight
+    when all of them are plain LoRAs (`lora_kernels.side_terms`: a `LoRAAdapter` without DoRA, mid weight or reshape,
+    `strength_model` 1, no function, numeric strength and alpha, an offset along either dim of the 2-D weight, factors
+    that fit), and `Linear.forward` adds Σ strength·alpha/rank·up(down(x)): down(x) in the activations' dtype, then one
+    `addmm_` per LoRA into the output or its slice, the scale and the sum in cuBLAS's float32 epilogue. All or none per
+    weight, since other patches don't commute with a LoRA kept outside (DoRA normalizes the weight, GLoRA reads it, a
+    set patch replaces it). Conv, Embedding and MoE layers stay exact; saving a model still bakes the LoRAs in.
+  - `lora_vram_reserve`: an `OUTER_SAMPLE` wrapper on the clone puts `memory.lora_reserve_bytes` into
+    `memory_required` while that model samples: the largest patched quantized weight times its dequantized copy (2
+    bytes per element, 4 with `precise_dequant`) plus its largest patch's temporaries, measured on CUDA per kind
+    (`memory.LORA_PEAK_BYTES`: plain LoRA through the fused tail 4.1, DoRA 8.0, LoHa 18.0, diff 4.0; ComfyUI's
+    expression for a LoRA 10), less the loader's dequantization reserve; weights on the side path
+    and hook LoRAs are handled. `memory_required`'s wrapper now reads both reserves (the same value when there is no
+    LoRA reserve, so decisions are unchanged: `bench/e2e.py`).
+- **GGUF Inspect**: a STRING report (also logged, and as `ui.text` for API clients): files, types with counts and
+  sizes, the differences from 0.1.3 (E1, E2, E3, E5, Backend Options, Legacy), dequantization precision and kernel tier
+  per type from the gates' state, LoRA counts (per call, side path), placement, mmap, reserves. An output node that runs
+  on every prompt (`IS_CHANGED` NaN), so nothing downstream of a model is re-executed because of it.
+- Bench: `layer-options` (process suite, `bench/micro.py`), the `options`, `options-ref` and `options-ref-precise`
+  server suites, and `bench/quality.py` (decodes saved latents with the suite's VAE, PSNR per pair).
+- Tests: `tests/test_backend.py` (14 cases); the contract test covers the wrapper API, `current_loaded_models` and
+  `loaded_size`. Also passes against ComfyUI v0.3.68.
+
+Numbers (RTX 3050 Laptop 4 GB; Anima Q4_K_M, its turbo LoRA (rank 32, 508 patches, no offsets), 8 steps):
+| Run | Result | Time |
+|---|---|---|
+| `layer-options`, 1 run (2048×2048, 2048×8192, 8192×2048; Q4_K, Q8_0; rank-32 LoRA) | the LoRA's cost per call, exact → bypass: 1024 tokens −60…−78%; 4096 tokens −27…−32% on the MLP shapes, 2048×2048 +8% / ±0. Error against float32 math per call: the same for both (bf16's rounding of the output dominates; see the turbo LoRA row). `precise_dequant`: about the same speed per layer, error 2.68 → 2.64 × 10⁻³ (Q4_K) | 15 s |
+| `options`, 2 rounds, one side | turbo LoRA 512²: 0.578 → 0.475 s/step with bypass (no LoRA 0.386); 1024²: 1.640 → 1.603 (no LoRA 1.466). Torch peak 1464 → 1435 / 1573 → 1540 MiB. `precise_dequant`: 0.386 → 0.405 s/step at 512², 1.466 → 1.483 at 1024². `lora_vram_reserve`: reserves nothing for Anima (the dequantization reserve, 181 MB for a 32.9M-element Q4_K weight, covers the 101 MB of the largest patched weight): latents bit for bit exact's. Every job identical in both rounds | 9 min |
+| `bench/quality.py` on that run | exact vs bypass: PSNR 17.4 dB (512²), 17.3 dB (1024²); regular vs precise: 34.3 dB, 21.2 dB; with vs without the LoRA: 11.3 dB. The images (decoded and looked at): bypass gives exact's picture (same character, outfit, pose, composition) with other strands and edges; precise the regular picture with smaller changes | 1 min |
+| `options-ref`, 1 round, each image against the same generation in float32 compute (`model_dtype` float32, 3.8–5.1× slower) | with the LoRA: exact 16.5 dB, bypass 21.1 dB at 512²; exact 15.3, bypass 17.9 dB at 1024² (latents 0.33 / 0.17 and 0.49 / 0.35 relative). Without: regular 32.5, precise 33.9 dB at 512²; 22.2, 21.2 dB at 1024² | 8 min |
+| The turbo LoRA on the real weights (448 patched quantized Linear layers) | it changes a weight by 0.36–0.45% of its norm, at bf16's resolution. The exact path (dequantize to bf16, add the LoRA, round) applies 71% of that change in the median layer (p10 51%, p90 90%) and leaves 24–31% of the changed elements as they were: a systematic loss, the same in 0.1.3 and city96. Per call with random inputs it doesn't show: bf16's rounding of the output, 1.6× the LoRA's effect, hides it (median error 1.61 exact, 1.62 bypass) | 1 min |
+| `options-ref-precise`, 1 round (9.99 GiB available, gate lowered to 9.9) | `precise_dequant` with the turbo LoRA (patched in float32, rounded once) against float32 compute: 23.3 dB at 512², 23.5 dB at 1024² (latents 0.16 / 0.18), exact 16.5 / 15.3 dB. Cost: 0.564 → 0.669 s/step at 512², 1.640 → 1.754 at 1024² | 5 min |
+| LoRA peak VRAM per patch kind (CUDA, a 3072×12288 Q4_K and Q8_0 weight, bf16 output) | bytes per weight element beyond the dequantized copy: plain LoRA through the fused tail 4.1, ComfyUI's expression with `patch_dtype` bf16 4.0, DoRA 8.0, LoHa 18.0, diff 4.0. Dequantization alone 0.08–0.12, now that the compiled kernels run (`DEQUANT_PEAK_BYTES` has the eager kernels' 4 and 5.5) | 1 min |
+| Full suite, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 330 passed; then `tests/test_backend.py` with the CUDA Inspect test and the measured reserve constants, 15 passed | 12 min |
+| `bench/e2e.py`, 15 jobs in 4 configurations (0.1.3 cached) | 14 identical, outputs and decisions; `compile_dequant` the intended E5 difference. The reworked `memory_required` wrapper leaves every decision as it was | 3 min |
+
+What could still be better:
+- The default LoRA path loses part of a LoRA below bf16's resolution (the 71% above), in 0.1.3 and city96 alike; the
+  six nodes keep it, bit for bit. `precise_dequant` fixes it for every patch type at 7–19% per step, bypass for plain
+  LoRAs at a gain. Worth stating in the README (M13).
+- The side path costs time per token: the LoRA's cost per call falls by 60–78% at 1024 tokens but not at all on
+  2048×2048 layers at 4096 tokens, and video has 10–100× more tokens. A per-call choice by a cost model (tokens ×
+  (in + 2·out) against in · out · 12 bytes) would always take the cheaper path; not done, since the bits would then
+  depend on the batch size.
+- The side path adds one pass over the output (`addmm_`). Dequantizing into a weight buffer with up's columns appended,
+  and appending down(x) to x, would fold it into the layer's own GEMM.
+- `precise_dequant` costs 1–5% per step on Anima without a LoRA and 7–19% with the turbo LoRA: the float32 versions
+  of the K-quant kernels are 21–32% slower than the native ones (16M elements: Q4_K 0.49 → 0.59 ms, Q5_K 0.59 → 0.73,
+  Q6_K 1.20 → 1.58; Q8_0 0.42 either way), and patched weights are patched in float32. A kernel that computes in
+  float32 only where the native one rounds could close most of the first gap.
+- Not built: a fused dequant-GEMM (the compiled kernels made dequantization 1.3–29× faster and the step is GPU-bound;
+  a fused kernel would mainly save the dequantized weight's VRAM, 2 bytes per element of one layer), and a cache of
+  patched weights (Anima's turbo LoRA patches 2.04 G elements, 3.8 GiB in bf16: more than the GPU, and copying it from
+  RAM every step costs more than recomputing).
+- The dequantization reserve (`DEQUANT_PEAK_BYTES`, measured with the eager kernels) keeps 4–5.5 bytes per element of
+  the largest weight free where the compiled kernels need 2.1: on CUDA about 3.4 bytes per element too much (Anima: 106
+  of 173 MiB). Shrinking it would load more of a large model on the GPU, but changes memory decisions and so the bits
+  (R2): an opt-in memory policy for Backend Options.
+- Backend Options on the dynamic VRAM path (ComfyUI's own LoRA path there), and for Conv layers.
+- Inspect can't show its report on the node without a frontend extension; Preview Any shows it.
+
 ## Context
 
 GGUF-Next v0.1.3 (`310ad73`) is correct (bit-identical to city96 on regular quants, kernels bit-exact with
@@ -1369,3 +1443,4 @@ and the milestone table in PLAN.md.
 | D9 | Kernels first: M8 and M9 run right after M4, before M5; compiled graphs keep the reference ops until M6 | After M3 (2026-12-07) |
 | D10 | E4 not taken: compiled graphs keep 0.1.3's ops, so TorchCompileModel output stays 0.1.3's. Inductor already fuses them as fast as the exact tier (S4, median ratio 1.02) | M6 (2026-12-08) |
 | D11 | The classic path stays the default of the six nodes; the dynamic VRAM path stays opt-in (`dynamic_vram` = on). Under VRAM pressure ComfyUI batches cond and uncond on it where the classic path does not, which changes the whole image (S3, M7) | M7 (2026-12-08) |
+| D12 | GGUF Backend Options = three explicit opt-ins, off by default: precise dequantization (with float32 patching), the LoRA side path, the LoRA VRAM reserve. No automatic LoRA mode (the bits would depend on the batch size); a fused dequant-GEMM and a patched-weight cache not built (M11) | M11 (2026-12-08) |

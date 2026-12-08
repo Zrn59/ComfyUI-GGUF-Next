@@ -249,7 +249,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         """Once per model and setting, when this model computes with its own options where 0.1.3 would have used the
         process-wide ones the last loader set (E1, E2), and when its compile_dequant rounds otherwise than 0.1.3's (E5)."""
         o = self.gguf_options
-        if o.legacy:
+        if o.legacy or o.precise: # GGUF Backend Options' precise_dequant replaces these settings, by the user's choice
             return
         L = GGMLOps.Linear
         checks = (("dequant_dtype", o.dequant_dtype, L.dequant_dtype, "linear"),
@@ -295,6 +295,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         n.mmap_kept = getattr(self, "mmap_kept", False)
         n.gguf_options = getattr(self, "gguf_options", gguf_options.DEFAULT)
         n.move_strays = getattr(self, "move_strays", False)
+        n.gguf_files = getattr(self, "gguf_files", ())
         # shared, as ComfyUI shares hook_backup: the clones share the module (a ComfyUI patcher has none yet)
         n._hook_base = GGUFModelPatcher._hook_state(self) if issubclass(src_cls, GGUFModelPatcher) else {}
         n.gguf_path = getattr(self, "gguf_path", None)
@@ -756,6 +757,7 @@ class CLIPLoaderGGUF:
         dequantize_bare_tensors(clip.cond_stage_model, te_dtype, plain_unquantized=True)
         clip.patcher = GGUFModelPatcher.clone(clip.patcher)
         clip.patcher.move_strays = True
+        clip.patcher.gguf_files = tuple(clip_paths) # for GGUF Inspect
         return clip
 
     def load_clip(self, clip_name, type="stable_diffusion", device="default"):

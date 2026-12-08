@@ -82,6 +82,32 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 - TorchCompileModel gives 0.1.3's results unchanged; nothing to restore there.
 - The dynamic VRAM path (`dynamic_vram` = on) keeps 0.1.3's behaviour: `compile_dequant` there is still one switch for the whole session. The large token embeddings dequantized while a text encoder loads also follow that switch.
 
+## GGUF Backend Options and GGUF Inspect (0.2)
+
+**GGUF Backend Options** (`bootleg` category) takes a MODEL and/or a CLIP from the GGUF loaders and turns on processing that changes the results a little. Everything is off by default; with everything off, the model computes exactly as without the node. Models from other loaders pass through unchanged, and so do GGUF models on the dynamic VRAM path (with a warning). A model that also passes through GGUF Legacy Processing computes as 0.1.3, whatever this node says.
+
+LoRAs on GGUF models, by default (as in 0.1.3 and city96's pack): a weight is dequantized to bf16 and the LoRA is added to it, rounding to bf16 again. A turbo LoRA changes each weight by less than bf16 can resolve (Anima's: about 0.4% of the weight), so that rounding drops part of it: in the median Anima layer only 71% of the LoRA's change arrives (51–90% across layers), and a quarter of the elements it changes stay as they were. `precise_dequant` and `lora_mode` bypass both keep all of it. Against the same generation computed in float32 (`model_dtype` float32), Anima Q4_K_M with its turbo LoRA, 8 steps:
+
+| | 512² | 1024² |
+| --- | --- | --- |
+| default | PSNR 16.5 dB | 15.3 dB |
+| `lora_mode` bypass | 21.1 dB | 17.9 dB |
+| `precise_dequant` | 23.3 dB | 23.5 dB |
+
+The images keep the composition, character and outfit and differ in small details (strands of hair, edges); PSNR is that low because of such small shifts. Without a LoRA, `precise_dequant` changes little (33.9 against 32.5 dB at 512²).
+
+- `precise_dequant`: every layer dequantizes in float32 and rounds once to the compute dtype, and a weight with LoRAs (or other patches) gets them in float32 before that one rounding, whatever the Advanced loader's `patch_dtype` says. What `compile_dequant` does, extended to patched weights, for any GGUF model or text encoder and every layer type (MoE experts take their patches as before: a whole bank in float32 would need twice the VRAM).
+  - It costs time. The float32 versions of the K-quant kernels are 21–32% slower (Q8_0 the same), and patched weights are patched in float32. Anima Q4_K_M without a LoRA: 0.386 → 0.405 s/step at 512², 1.466 → 1.483 at 1024²; with the turbo LoRA 0.564 → 0.669 and 1.640 → 1.754 s/step. A patched layer needs 2 more bytes of VRAM per weight element while it runs. The first step compiles the float32 kernels.
+- `lora_mode`: `exact` (the default) adds the LoRAs to the dequantized weight on every call, as before. `bypass` runs plain LoRAs on quantized Linear layers next to the layer instead: the layer's output plus strength × alpha/rank × up(down(x)). That skips building the LoRA's float32 product, as large as the weight, on every call.
+  - LoRAs on a slice of a fused weight (q, k and v of one projection) work. A weight that also carries another kind of patch (DoRA, LoHa, LoKr, a diff) takes all of them into the weight, as with `exact`. Conv layers, embeddings and MoE experts always stay exact.
+  - The side path costs time per token, the exact path per weight, so bypass pays off with few tokens. At Anima's layer shapes it removes 60–78% of a rank-32 LoRA's cost per call with 1024 tokens (a 512² image); with 4096 tokens (1024²) 27–32% on the MLP layers and nothing on the 2048×2048 ones. With many more tokens (video) it would cost more than it saves.
+  - Anima Q4_K_M with its turbo LoRA, 8 steps on an RTX 3050 Laptop: 0.578 → 0.475 s/step at 512² (the LoRA's cost 0.192 → 0.089 s), 1.640 → 1.603 s/step at 1024² (0.174 → 0.137 s). Torch's peak VRAM 30 MiB lower.
+  - Together with `precise_dequant`: a weight whose patches are all plain LoRAs takes them on the side path, any other patched weight takes its patches in float32.
+- `lora_vram_reserve`: while the model samples, ComfyUI keeps VRAM free for the LoRA math of its largest patched quantized weight: its dequantized copy plus the patch's temporaries, measured per kind: 6 bytes per weight element for a plain LoRA, 12 for other LoRAs (DoRA), 20 for LoHa and the other kinds, 2 more with `precise_dequant`; less what the loader already keeps free for dequantization. Without it, on a nearly full card ComfyUI can run out of memory in that product; it logs the error and runs the layer without the LoRA, which changes the image while the job reports success. The reserve can put less of the model on the GPU and batch fewer conds. Weights whose LoRAs take the bypass path need none. For Anima Q4_K_M with its turbo LoRA the loader's reserve already covers it (181 MB for its largest weight against 101 MB), so nothing changes: the image is bit for bit the same.
+- The CLIP input takes `precise_dequant` and `lora_mode`; text encoding doesn't sample, so there is no reserve.
+
+**GGUF Inspect** (`bootleg` category) takes a MODEL and/or a CLIP and returns a text report, also written to the log: the files; the weights by type with their sizes; how the model's results differ from 0.1.3's and why (exceptions E1–E5, Backend Options, Legacy Processing); how it dequantizes and which kernel runs per type (on NVIDIA GPUs the compiled kernel once it passed its check, or the regular one); its LoRAs (how many weights, how many take their patches on every call, how many take the side path); how much of it sits on the GPU, whether its weights are memory-mapped or copied to RAM, and the VRAM reserves. It runs on every prompt and shows the state at that moment. Connect its output to a Preview Any node to read it in the UI.
+
 ## Dynamic VRAM (0.2)
 
 - With `dynamic_vram` on (Unet Loader (GGUF/Advanced)), ComfyUI's dynamic VRAM loader (comfy-aimdo) moves the weights between disk, RAM and VRAM itself. Since 0.2 it reads each GGUF weight straight from the file, into its pinned RAM buffers or directly to the GPU, as it does for safetensors files. 0.1.3 copied every weight out of the file's memory map, so the page cache held the model a second time next to those buffers.

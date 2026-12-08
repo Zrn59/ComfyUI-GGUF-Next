@@ -60,7 +60,7 @@ def advanced_unet(**changes):
     return {"class_type": "UnetLoaderGGUFAdvanced", "inputs": dict(ADVANCED, unet_name=ANIMA[1], **changes)}
 
 
-def anima(job, unet=None, lora=None, cfg=1.0, size=512, steps=4, seed=42, compile_model=False, legacy=False):
+def anima(job, unet=None, lora=None, cfg=1.0, size=512, steps=4, seed=42, compile_model=False, legacy=False, backend=None):
     wf = {
         "unet": unet or basic_unet(),
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": ANIMA_TE[1], "type": "stable_diffusion", "device": "default"}},
@@ -75,6 +75,10 @@ def anima(job, unet=None, lora=None, cfg=1.0, size=512, steps=4, seed=42, compil
     if legacy:  # GGUF Legacy Processing (v0.1.3), where the side has it: the other side runs 0.1.3's own workflow
         wf["legacy"] = {"class_type": "GGUFLegacyProcessing", "inputs": {"model": model}}
         model = ["legacy", 0]
+    if backend is not None:  # GGUF Backend Options (M11): {"precise_dequant", "lora_mode", "lora_vram_reserve"}
+        inputs = dict({"precise_dequant": False, "lora_mode": "exact", "lora_vram_reserve": False}, **backend)
+        wf["backend"] = {"class_type": "GGUFBackendOptions", "inputs": dict(inputs, model=model)}
+        model = ["backend", 0]
     if compile_model:
         wf["compile"] = {"class_type": "TorchCompileModel", "inputs": {"model": model, "backend": "inductor"}}
         model = ["compile", 0]

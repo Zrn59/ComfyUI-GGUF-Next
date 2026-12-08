@@ -8,6 +8,10 @@ perf_counter); bench/run.py runs the sides in ABBA order over several rounds and
 - layer: GGMLOps.Linear forward at Anima's shapes (2048->2048, 2048->8192, 8192->2048) with 1024 and 4096
   tokens (512² and 1024²), Q4_K / Q5_K / Q6_K / Q8_0 weights, bf16 compute, without and with a rank-32 LoRA
   applied through the pack's GGUFModelPatcher (the LoRA is recomputed on every forward of a quantized layer).
+- layer-options: GGUF Backend Options (M11) at the layer shapes, Q4_K and Q8_0, this pack only: the layer without
+  a LoRA (regular and precise_dequant) and with the rank-32 LoRA (exact, lora_mode bypass, precise_dequant), per call
+  time and the error against float32 math on the exactly dequantized weight (relative to the output, and for a LoRA
+  also relative to the LoRA's effect).
 - load: GGUF file to state dict (loader.gguf_clip_loader / gguf_sd_loader) for the files of the "load" suite,
   cold (file and its mmproj evicted from the page cache) then warm: wall time, the process's anonymous memory
   (RssAnon + VmSwap, sampled every 5 ms) at its peak and with the state dict still alive, bytes read from disk.
@@ -152,6 +156,56 @@ def layer(ctx, args):
     return out
 
 
+def layer_options(ctx, args):
+    import comfy.lora
+    torch, side = ctx.torch, ctx.side
+    extra = side.nodes_extra
+    dev, cpu = torch.device(ctx.device), torch.device("cpu")
+    timer = _timer(torch, ctx.device, 3, 15)
+    out = {}
+    combos = [(q, shape) for q in ("Q4_K", "Q8_0") for shape in LAYER_SHAPES]
+    random.Random(args.seed).shuffle(combos)
+    for qname, (fin, fout) in combos:
+        g = torch.Generator().manual_seed(fin * 7 + fout * 3 + 1)
+        net = torch.nn.Module()
+        net.lin = side.ops.GGMLOps.Linear(fin, fout, bias=True)
+        w = _weight(ctx, qname, (fout, fin), fin + fout)
+        net.lin.weight = torch.nn.Parameter(w, requires_grad=False)
+        bias = torch.randn(fout, generator=g) * 0.01
+        net.lin.bias = torch.nn.Parameter(bias, requires_grad=False)
+        # factors of 0.02: the LoRA changes the weight by about a tenth of its norm, as a turbo LoRA does
+        up, down = torch.randn(fout, 32, generator=g) * 0.02, torch.randn(32, fin, generator=g) * 0.02
+        base = side.nodes.GGUFModelPatcher(net, load_device=dev, offload_device=cpu)
+        lora = base.clone()
+        lora.add_patches(comfy.lora.load_lora({"lin.lora_up.weight": up, "lin.lora_down.weight": down,
+                                               "lin.alpha": torch.tensor(32.0)}, {"lin": "lin.weight"}, log_missing=False), 1.0)
+        variants = {"none": base, "precise": extra.backend_clone(base, precise=True), "lora": lora,
+                    "lora_bypass": extra.backend_clone(lora, lora_bypass=True),
+                    "lora_precise": extra.backend_clone(lora, precise=True)}
+        w32 = side.dequant.dequantize_tensor(side.ops.GGMLTensor(w.to(dev), tensor_type=w.tensor_type, tensor_shape=w.tensor_shape),
+                                             torch.float32, torch.float32)
+        diff32 = up.to(dev) @ down.to(dev)  # alpha / rank = 1
+        for tokens in LAYER_TOKENS:
+            x = torch.randn(tokens, fin, generator=g).to(dev, torch.bfloat16)
+            with torch.no_grad():
+                ref = torch.nn.functional.linear(x.float(), w32, bias.to(dev))
+                ref_lora = torch.nn.functional.linear(x.float(), w32 + diff32, bias.to(dev))
+            for name, p in variants.items():
+                p.patch_model(device_to=dev)
+                try:
+                    with torch.no_grad():
+                        y = net.lin(x).float()
+                        res = timer(lambda x=x: net.lin(x))
+                    r = ref_lora if name.startswith("lora") else ref
+                    res["rel_err"] = ((y - r).norm() / r.norm()).item()
+                    if name.startswith("lora"):
+                        res["rel_err_of_lora"] = ((y - r).norm() / (ref_lora - ref).norm()).item()
+                    out[f"opt/{qname}/{fin}x{fout}/T{tokens}/{name}"] = res
+                finally:
+                    p.unpatch_model(device_to=cpu)
+    return out
+
+
 def _anon_mib():
     """RssAnon + VmSwap of this process in MiB (what the load costs in RAM; file pages of the mmap excluded)."""
     vals = {}
@@ -278,7 +332,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pack", required=True)
     ap.add_argument("--comfy", default=os.environ.get("COMFYUI_PATH"))
-    ap.add_argument("--suite", choices=("micro", "layer", "load", "unload"), required=True)
+    ap.add_argument("--suite", choices=("micro", "layer", "layer-options", "load", "unload"), required=True)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=0, help="case order (bench/run.py passes the round)")
@@ -293,7 +347,7 @@ def main():
     else:  # one thread per physical core, the same in every process
         torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
     t0 = time.time()
-    results = {"micro": micro, "layer": layer, "load": load, "unload": unload}[args.suite](ctx, args)
+    results = {"micro": micro, "layer": layer, "layer-options": layer_options, "load": load, "unload": unload}[args.suite](ctx, args)
     env = {"torch": torch.__version__, "device": args.device, "seconds": round(time.time() - t0, 1),
            "gpu": torch.cuda.get_device_name(0) if args.device == "cuda" else None,
            "tf32_matmul": torch.backends.cuda.matmul.allow_tf32, "matmul_precision": torch.get_float32_matmul_precision(),

@@ -6,7 +6,7 @@ import torch
 
 from . import dequant
 from .dequant import COMFY_QTYPES, is_quantized
-from .ops import GGMLLayer
+from .ops import GGMLLayer, GGMLOps
 
 def storage_is_slow(path):
     """True only when ComfyUI positively detects the file's disk as slow (comfy.storage.fast_storage is False).
@@ -54,17 +54,90 @@ def dequant_reserve_bytes(module_or_tensors):
         tensors = module_or_tensors
     return max((_dequant_peak_bytes(w) for w in tensors), default=0)
 
+def _wrap_memory_required(base_model):
+    """base_model.memory_required plus the reserves below, read on every call (wrapped once)."""
+    if getattr(base_model, "_gguf_memory_required", None) is not None:
+        return
+    orig = base_model.memory_required
+    def memory_required(*args, **kwargs):
+        d = base_model.__dict__
+        return orig(*args, **kwargs) + d.get("_gguf_dequant_reserve", 0) + d.get("_gguf_lora_reserve", 0)
+    base_model._gguf_memory_required = orig
+    base_model.memory_required = memory_required
+
 def reserve_dequant_memory(base_model, reserve_bytes):
     """Make the sampler keep reserve_bytes of VRAM free for dequantization when it decides how much
     of the model to load (comfy.sampler_helpers asks model.model.memory_required)."""
     if reserve_bytes <= 0 or getattr(base_model, "_gguf_dequant_reserve", 0) == reserve_bytes:
         return
-    orig = getattr(base_model, "_gguf_memory_required", None) or base_model.memory_required
-    def memory_required(*args, **kwargs):
-        return orig(*args, **kwargs) + reserve_bytes
-    base_model._gguf_memory_required = orig
+    _wrap_memory_required(base_model)
     base_model._gguf_dequant_reserve = reserve_bytes
-    base_model.memory_required = memory_required
+
+# Peak VRAM while a patched quantized weight takes its patches (ops.GGMLLayer.get_weight), in bytes per element of
+# the weight, next to its dequantized copy; patches are applied one after another, so a weight needs its largest.
+# plain: a plain LoRA's float32 product of the factors, which the fused tail adds in place; lora: ComfyUI's expression
+# (the product, the scaled product, its cast), also for DoRA (8 measured); loha: two float32 products and theirs; diff:
+# the diff in float32; other (LoKr, OFT, GLoRA, ...): as LoHa. Measured on CUDA with a 3072x12288 Q4_K and Q8_0 weight,
+# bf16 output (PLAN.md M11): plain 4.1, DoRA 8.0, LoHa 18.0, diff 4.0.
+LORA_PEAK_BYTES = {"plain": 4, "lora": 10, "loha": 18, "diff": 4, "other": 18}
+
+def _patch_peak(p, fused):
+    """LORA_PEAK_BYTES for one patch tuple (strength, adapter or ("diff", ...), strength_model, offset, function)."""
+    from .gguf_next.kernels import lora as lora_kernels
+    v = p[1] if isinstance(p, (tuple, list)) and len(p) == 5 else None
+    if fused and lora_kernels._plain(p):
+        return LORA_PEAK_BYTES["plain"]
+    kind = type(v).__name__
+    if kind == "LoRAAdapter":
+        return LORA_PEAK_BYTES["lora"]
+    if kind == "LoHaAdapter":
+        return LORA_PEAK_BYTES["loha"]
+    if isinstance(v, (tuple, list)) and v and v[0] == "diff":
+        return LORA_PEAK_BYTES["diff"]
+    return LORA_PEAK_BYTES["other"]
+
+def lora_reserve_bytes(patcher):
+    """VRAM the LoRA math of a model's largest patched quantized weight needs beyond the dequantization reserve the
+    loader made: its dequantized copy (2 bytes per element, 4 with precise_dequant) and the LoRA's temporaries.
+    Counts the patcher's LoRAs and hook LoRAs on quantized weights, except those that take the side path (GGUF
+    Backend Options, lora_mode bypass).
+    In 0.1.3 and by default nothing is reserved for it: on a nearly full card ComfyUI's LoRA code then runs out of
+    memory in the LoRA's matmul, logs it and leaves that layer without the LoRA (PLAN.md M5, e2e-qwen)."""
+    from .gguf_next.kernels import lora as lora_kernels
+    options = patcher.gguf_options
+    fused = options.patch_dtype is None or options.precise
+    dicts = [patcher.patches] + list(getattr(patcher, "hook_patches", {}).values())
+    peak = 0
+    for patches in dicts:
+        for key, plist in patches.items():
+            if not plist:
+                continue
+            path, _, name = key.rpartition(".")
+            module = patcher.model
+            try:
+                for part in path.split(".") if path else ():
+                    module = getattr(module, part)
+            except AttributeError:
+                continue
+            w = getattr(module, name, None)
+            if not is_quantized(w):
+                continue
+            shape = tuple(int(v) for v in getattr(w, "tensor_shape", w.shape))
+            if (options.lora_bypass and name == "weight" and isinstance(module, GGMLOps.Linear)
+                    and lora_kernels.side_terms([(plist, key)], shape) is not None):
+                continue
+            numel = 1
+            for v in shape:
+                numel *= v
+            # the dequantized copy: float32 when precise_dequant patches it in float32 (ops.patches_in_float32)
+            copy = 4 if options.precise and getattr(module, "float32_patching", True) else 2
+            peak = max(peak, int(numel * (copy + max(_patch_peak(p, fused) for p in plist))))
+    return max(0, peak - getattr(patcher.model, "_gguf_dequant_reserve", 0))
+
+def reserve_lora_memory(base_model, reserve_bytes):
+    """Make the sampler keep reserve_bytes more VRAM free (on top of the dequantization reserve); 0 removes it."""
+    _wrap_memory_required(base_model)
+    base_model._gguf_lora_reserve = max(0, int(reserve_bytes))
 
 def annotate_file_path(sd, path):
     """Tell ComfyUI which file the weights come from: its fast-disk check (dynamic VRAM, the

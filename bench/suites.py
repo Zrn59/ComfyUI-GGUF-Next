@@ -57,6 +57,15 @@ def anima_variant(size, advanced=None, compile_model=False, steps=8, cfg=1.0, lo
     return build
 
 
+def anima_options(size, lora=False, cfg=1.0, steps=8, **backend):
+    """Anima through GGUF Backend Options (M11): precise_dequant, lora_mode, lora_vram_reserve."""
+    def build(job_id, seed):
+        import e2e
+        return e2e.anima(job_id, size=size, cfg=cfg, steps=steps, seed=seed, lora=ANIMA_LORA[1] if lora else None,
+                         backend=backend)
+    return build
+
+
 def qwen21(size=1024, steps=8, lora=False, advanced=None, cfg=1.0):
     """image_qwen_image_2_1 template's graph (GGUF UNet, CLIPLoader (GGUF) Qwen3-VL-8B, TextEncodeQwenImage21), cfg 1,
     euler/simple; with the viggle turbo LoRA r256. Speed only: the steps are fixed for both variants. advanced: Unet
@@ -166,6 +175,8 @@ SUITES = {
     # the same cases on CUDA only (when only the GPU kernels changed, e.g. M9's compiled tier)
     "micro-cuda": {"kind": "process", "runs": "micro", "devices": ("cuda",), "rounds": 3, "floor": {"cuda": 0.02, "cpu": 0.05}},
     "layer": {"kind": "process", "devices": ("cuda",), "rounds": 5, "floor": 0.02},
+    # M11: GGUF Backend Options at the layer shapes, this checkout only (--sides .): time and error per option
+    "layer-options": {"kind": "process", "devices": ("cuda",), "rounds": 3, "floor": 0.02},
     # GGUF file -> state dict (M4): the CLIP loader on every local text-encoder family (llama.cpp layouts with their
     # tokenizer arrays, the ComfyUI-layout Gemma 4 12B, mmproj files), the UNet loader on two diffusion models;
     # cold (evicted from the page cache) then warm, one process per side and round
@@ -184,6 +195,56 @@ SUITES = {
         job("anima_512_lora", 1, anima(512, lora=True), 0.02),
         job("anima_1024_cfg4", 1, anima(1024, cfg=4.0)),
         job("anima_1024_cfg4", 2, anima(1024, cfg=4.0))]},
+    # M11: GGUF Backend Options on Anima, this checkout only (--sides .): the turbo LoRA exact and as a side path,
+    # precise dequantization, the LoRA VRAM reserve; same seed per pair, the images compared by bench/quality.py
+    "options": {"kind": "server", "rounds": 2, "minutes": 6, "models": [ANIMA, ANIMA_TE, ANIMA_LORA], "jobs": [
+        job("anima_512_lora", 1, anima(512, lora=True), 0.02),  # cold: text encoder and model load
+        job("anima_512_lora", 2, anima(512, lora=True), 0.02),
+        job("anima_512_lora_bypass", 2, anima_options(512, lora=True, lora_mode="bypass"), 0.02),
+        job("anima_512", 2, anima(512), 0.02),
+        job("anima_512_precise", 2, anima_options(512, precise_dequant=True), 0.02),
+        job("anima_1024_lora", 2, anima(1024, lora=True)),
+        job("anima_1024_lora_bypass", 2, anima_options(1024, lora=True, lora_mode="bypass")),
+        job("anima_1024_lora_reserve", 2, anima_options(1024, lora=True, lora_vram_reserve=True)),
+        job("anima_1024", 2, anima(1024)),
+        job("anima_1024_precise", 2, anima_options(1024, precise_dequant=True))],
+        "quality": [("anima_512_lora#2", "anima_512_lora_bypass#2"), ("anima_1024_lora#2", "anima_1024_lora_bypass#2"),
+                    ("anima_1024_lora#2", "anima_1024_lora_reserve#2"), ("anima_512#2", "anima_512_precise#2"),
+                    ("anima_1024#2", "anima_1024_precise#2"), ("anima_512#2", "anima_512_lora#2")],
+        "vae": ("vae", "qwen_image_vae(1).safetensors")},
+    # M11: the same pairs next to a float32 reference (Unet Loader (GGUF/Advanced), model_dtype float32): how far exact
+    # and bypass, regular and precise dequantization each land from float32 math; one round, quality only
+    "options-ref": {"kind": "server", "rounds": 1, "minutes": 6, "models": [ANIMA, ANIMA_TE, ANIMA_LORA], "jobs": [
+        job("anima_512_lora", 2, anima(512, lora=True), 0.02),
+        job("anima_512_lora_bypass", 2, anima_options(512, lora=True, lora_mode="bypass"), 0.02),
+        job("anima_512_lora_fp32", 2, anima_variant(512, {"model_dtype": "float32"}, lora=True), 0.02),
+        job("anima_512", 2, anima(512), 0.02),
+        job("anima_512_precise", 2, anima_options(512, precise_dequant=True), 0.02),
+        job("anima_512_fp32", 2, anima_variant(512, {"model_dtype": "float32"}), 0.02),
+        job("anima_1024_lora", 2, anima(1024, lora=True)),
+        job("anima_1024_lora_bypass", 2, anima_options(1024, lora=True, lora_mode="bypass")),
+        job("anima_1024_lora_fp32", 2, anima_variant(1024, {"model_dtype": "float32"}, lora=True)),
+        job("anima_1024", 2, anima(1024)),
+        job("anima_1024_precise", 2, anima_options(1024, precise_dequant=True)),
+        job("anima_1024_fp32", 2, anima_variant(1024, {"model_dtype": "float32"}))],
+        "quality": [("anima_512_lora_fp32#2", "anima_512_lora#2"), ("anima_512_lora_fp32#2", "anima_512_lora_bypass#2"),
+                    ("anima_512_fp32#2", "anima_512#2"), ("anima_512_fp32#2", "anima_512_precise#2"),
+                    ("anima_1024_lora_fp32#2", "anima_1024_lora#2"), ("anima_1024_lora_fp32#2", "anima_1024_lora_bypass#2"),
+                    ("anima_1024_fp32#2", "anima_1024#2"), ("anima_1024_fp32#2", "anima_1024_precise#2"),
+                    ("anima_512_lora#2", "anima_512_lora_bypass#2"), ("anima_1024_lora#2", "anima_1024_lora_bypass#2")],
+        "vae": ("vae", "qwen_image_vae(1).safetensors")},
+    # M11: precise_dequant with the turbo LoRA (patched in float32, rounded once) next to exact and the float32 reference
+    "options-ref-precise": {"kind": "server", "rounds": 1, "minutes": 5, "models": [ANIMA, ANIMA_TE, ANIMA_LORA], "jobs": [
+        job("anima_512_lora", 2, anima(512, lora=True), 0.02),
+        job("anima_512_lora_precise", 2, anima_options(512, lora=True, precise_dequant=True), 0.02),
+        job("anima_512_lora_fp32", 2, anima_variant(512, {"model_dtype": "float32"}, lora=True), 0.02),
+        job("anima_1024_lora", 2, anima(1024, lora=True)),
+        job("anima_1024_lora_precise", 2, anima_options(1024, lora=True, precise_dequant=True)),
+        job("anima_1024_lora_fp32", 2, anima_variant(1024, {"model_dtype": "float32"}, lora=True))],
+        "quality": [("anima_512_lora_fp32#2", "anima_512_lora#2"), ("anima_512_lora_fp32#2", "anima_512_lora_precise#2"),
+                    ("anima_1024_lora_fp32#2", "anima_1024_lora#2"), ("anima_1024_lora_fp32#2", "anima_1024_lora_precise#2"),
+                    ("anima_512_lora#2", "anima_512_lora_precise#2"), ("anima_1024_lora#2", "anima_1024_lora_precise#2")],
+        "vae": ("vae", "qwen_image_vae(1).safetensors")},
     # S1: where a step's GPU time goes (steps 3-5 profiled; one side, one round). dequant_dtype leaks between loaders in
     # 0.1.3 (E1), so its jobs come last
     "s1": {"kind": "server", "rounds": 1, "minutes": 5, "profile": True, "models": [ANIMA, ANIMA_TE, ANIMA_LORA], "jobs": [

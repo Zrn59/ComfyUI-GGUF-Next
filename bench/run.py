@@ -8,6 +8,7 @@ Suites (bench/suites.py):
   micro      dequantization of every quantized type, CUDA (16M elements) and CPU (8M)      (bench/micro.py)
   micro-cuda the same on CUDA only, 3 rounds
   layer      GGML Linear forward at Anima's shapes, without and with a rank-32 LoRA         (bench/micro.py)
+  layer-options  the same with GGUF Backend Options (one side): time and error per option   (bench/micro.py)
   load       GGUF file to state dict: every local text encoder, two diffusion models; cold, warm (bench/micro.py)
   unload     a model kept memory-mapped, partly on the GPU: load, unload, reload, unload (bench/micro.py)
   e2e-quick  Anima Q4_K_M: 512² and 1024², with and without the turbo LoRA, cfg 4 at 1024²; 8 steps
@@ -19,6 +20,9 @@ Suites (bench/suites.py):
   minimax    MiniMax H3 Q4_K (11.4 GB), the template's sampling half from a saved conditioning
   s1, s1-te  profiles (one side): Anima sampler steps; whole Gemma 4 12B prompts on the CPU
   s3, s3-vram  the dynamic VRAM path against the classic one, bit for bit (one side); s3-vram under VRAM pressure
+  options    GGUF Backend Options on Anima (one side): turbo LoRA exact and bypass, precise, LoRA reserve;
+             bench/quality.py then compares the decoded images
+  options-ref, options-ref-precise  the same next to a float32-compute run, for bench/quality.py
 Server suites run one fresh server per side and round; the model files are evicted from the page cache first,
 so each server's first job is a cold start; repeated jobs use another seed (warm).
 
