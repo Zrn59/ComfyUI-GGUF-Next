@@ -16,7 +16,8 @@ Approved 2026-12-03. Work happens on branch `next-0.2`, one commit per milestone
 | M5 Classic backend, surgical | **done** | see below |
 | M6 Options, exceptions, Legacy node | **done** | see below; E4 not taken (D10) |
 | M7 Dynamic backend: file slices | **done** | see below; dynamic stays opt-in (D11) |
-| M10–M13 | pending | order since D9: M10–M13 |
+| M10 Arch registry, MoE text encoders, vision towers | **done** | see below |
+| M11–M13 | pending | |
 
 ### M1 — compatibility harness (done 2026-12-03)
 
@@ -995,6 +996,75 @@ What could still be better:
 - comfy-aimdo drops the pages it read from the page cache, so a model that would fit there is read from disk again in
   every job (MiniMax: 11.4 GiB per job instead of 0.6). Faster here even so; on a slow disk it can cost. ComfyUI's
   policy, not the pack's.
+
+### M10 — architecture registry, MoE text encoders, vision towers (done 2026-12-08)
+
+What was built:
+- The architecture registry (`gguf_next/arch/`, data only):
+  - `diffusion.py`: the fingerprints `tools/convert.py` writes the architecture string from and the loader detects it
+    with, moved from `convert.py`, which imports them (it still runs as a script). `IMG_ARCH_LIST`.
+  - `text.py`: one `TextArch` per llama.cpp text-encoder family, the loader's steps in order: tokenizers rebuilt from
+    the metadata (each under a condition on the token table), when the token table is dequantized, tensors dropped,
+    the key map, fix-ups by name, the vision tower (`mmproj` projector types, optional or not, placeholders without
+    one, the `model.` prefix rule). `loader.apply_text_arch` runs a spec; the functions stay in `loader.py`, and
+    every name 0.1.3 defined there is still importable from it. State dicts byte-identical (comparators).
+- `GGMLOps.MoEExperts`, ComfyUI's `ops.MoEExperts` for GGUF banks `[E, out, in]`. GPT-OSS (Lens) and Ming-Image text
+  encoders build their experts with it, which the GGUF layers lacked, so 0.1.3 couldn't build them at all.
+  - The bank stays quantized where ComfyUI put it; an expert's blocks go to the GPU and are dequantized when its tokens
+    run (a GPT-OSS 20B layer: 420 MB of MXFP4 blocks, one expert 4.4 MB).
+  - `weight_odd`: a second bank whose rows go between the first's, llama.cpp's split of GPT-OSS's interleaved gate_up
+    bank kept apart instead of copied into one (6.8 GB at load).
+  - A patch on a bank (a LoRA on experts) is applied to the dequantized bank; the VRAM estimate counts one expert's
+    dequantization; the bank's own parameters are exempt from the loaders' clean-up of stray quantized tensors
+    (`ggml_params`), which dequantized the second bank to float16 at first (12 GiB more for GPT-OSS).
+  - Bit for bit ComfyUI's own op on the same weights (tiny GPT-OSS and Ming-Image expert blocks).
+- GPT-OSS from llama.cpp's GGUFs: the names of ComfyUI's Lens text encoder file (no `model.` prefix, no output head),
+  the split gate/up biases interleaved back, and `tokenizer.json` rebuilt from the GGUF's vocab, merges and control
+  tokens with the o200k pre-tokenizer (the same JSON as the one ComfyUI's file embeds).
+- Vision towers: Qwen3.5's `mmproj` (`qwen3vl_merger`) already loaded through the Qwen3-VL mapping, now checked.
+  Gemma 4's (`gemma4v`) is new: names from gguf-py's tensor map, clip bounds back to scalars, the patch embedding
+  back to its linear layout. The same file's audio tower (`gemma4a`) is left out: mapped the same way, ComfyUI heard
+  unintelligible audio in a speech clip llama.cpp understood from the same file, and the cause wasn't found.
+- An `mmproj` alone in its folder must also match the encoder's width (`clip.vision.projection_dim`): a folder holding
+  two sizes of one model handed the larger model's `mmproj` to the smaller one, which then failed to load (0.1.3 too).
+  The projector type is also read from `clip.vision.projector_type` (files with vision and audio towers).
+- GGUF text encoders loaded partly onto the GPU: ComfyUI's classic patcher loads modules largest first until its
+  budget is spent and leaves the rest where they are; for modules without weight casting (GPT-OSS's attention sinks,
+  Gemma 4's clip bounds and audio scales) that is the CPU, next to activations on the GPU. The CLIP loaders' patchers
+  (`move_strays`) now move those modules' parameters and buffers as well; diffusion models keep the patcher's own
+  placement. Unquantized GGUF tensors assigned to bare parameters become plain tensors in text encoders
+  (`plain_unquantized`): GPT-OSS's conditioning came out as a GGMLTensor, whose `clone()` returns itself.
+- Tests: `tests/test_arch.py`, `tests/test_moe.py`, the partial-load test in `tests/test_classic.py`.
+
+Checks on real files (this laptop, RTX 3050 Laptop 4 GB):
+- gpt-oss-20b MXFP4 (ggml-org) as Lens's text encoder, against ComfyUI's own Lens text encoder
+  (`gpt_oss_20b_nvfp4.safetensors`), each in a real ComfyUI server: the same 435 tensor names and shapes, the same
+  tokenizer (the rebuilt `tokenizer.json` parses to the same object), the same token counts and masks; conditionings
+  within cosine 0.9966 and 0.9979 (per token median 0.999, minimum 0.955; two different prompts: 0.73). The GGUF keeps
+  the published MXFP4 experts, ComfyUI's file re-quantized them to NVFP4. Load 2.5 s, about 8 s per prompt (all 11 GiB
+  streamed from RAM: ComfyUI's planner puts nothing of it on a 4 GB GPU).
+- Qwen3.5-9B Q4_K_M and gemma-4-E2B-it Q4_K_M with Unsloth's `mmproj`, asked through ComfyUI's tokenize/generate (as
+  the TextGenerate node) what a drawn image shows: "The image features a red square and a blue circle." / "The image
+  contains a red square and a blue circle."
+
+Numbers:
+| Run | Result | Time |
+|---|---|---|
+| Full suite, ComfyUI 0.46.4, `GGUF_TEST_DEVICE=cuda GGUF_TEST_COMPILE=1` | 310 passed | 13 min |
+| `bench/compare.py`, CPU, `state_dicts` and `nodes` (29 synthetic files, every text-encoder family) | identical, after the registry and every later change | 1 min |
+| `bench/compare.py --scenarios real_files --real all` (12 local GGUFs, 83 GB) | 10 identical. gemma-4-E2B-it: its 601 tensors identical, plus the 659 of its vision tower (its `mmproj` now loads); gpt-oss-20b: mapped to ComfyUI's names (0.1.3 left llama.cpp's names, which ComfyUI can't build a model from) | 18 min |
+| `bench/e2e.py`, 15 jobs in 4 configurations (0.1.3 cached) | 14 identical, outputs and decisions; `compile_dequant` the intended E5 difference | 2 min |
+| `load`, 3 rounds against M7 (`6cc24a3`) | every case "same", except gemma-4-E2B-it: 2.11 → 2.24 s cold, 1.89 → 2.19 s warm, the vision tower its `mmproj` now adds (`bench/results/load-quiet-20261208-155740-m10-registry.json`) | 4 min |
+
+What could still be better:
+- Gemma 4's audio tower (above).
+- ComfyUI's planner reserves a large offload buffer for a MoE bank (it counts its raw bytes twice, as for a weight cast
+  to float16) and puts none of GPT-OSS on a 4 GB GPU; telling it an expert's cost could keep some layers resident.
+- Ming-Image loads only from GGUFs with ComfyUI tensor names; llama.cpp converts its LLM (Ling 2.0) but not ComfyUI's
+  combined encoder. Not tested on a real file (none exists).
+- No Lens image was generated: the Lens diffusion model wasn't downloaded. The conditioning check above stands in.
+- The README still lists GPT-OSS as unsupported (M13). `lcpp.patch`'s arch lists and `convert.py`'s tensor rules from
+  the registry: M12.
 
 ## Context
 

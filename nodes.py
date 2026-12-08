@@ -84,6 +84,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     mmap_policy = "auto"
     mmap_kept = False # this patcher's load kept the model memory-mapped: restore on unload
     gguf_options = gguf_options.DEFAULT # the loader's options, per model (gguf_next/options.py)
+    move_strays = False # text encoders: see _strays_to
 
     def patch_weight_to_device(self, key, device_to=None, inplace_update=False, return_weight=False, force_cast=False):
         # return_weight / force_cast: ComfyUI's current signature. return_weight=True is how ComfyUI saves a model
@@ -209,8 +210,28 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
             self.mmap_released = True
             self.named_modules_to_munmap = {}
         offload.trim_heap() # weights that went to the GPU left their RAM copies in the heap
+        if self.move_strays and getattr(self.model, "model_lowvram", False):
+            self._strays_to(args[0] if args else kwargs.get("device_to"))
         slot = gguf_options.attach(self.model, GGMLLayer, self.gguf_options)
         self._warn_divergence(slot)
+
+    def _strays_to(self, device):
+        """After a partial load, the parameters and buffers of modules that can't cast their weights on the fly, on
+        the load device. ComfyUI's classic patcher loads modules largest first until its budget is spent, and leaves
+        the rest where they are: for a module without weight casting (Gemma 4's ClippedLinear clip bounds and audio
+        per_dim_scale, GPT-OSS's attention sinks) that is the CPU, next to activations on the GPU. ComfyUI's dynamic
+        patcher moves them all. They are small, and unloading moves the model back as a whole."""
+        if device is None:
+            return
+        for m in self.model.modules():
+            if hasattr(m, "comfy_cast_weights"):
+                continue
+            for p in m._parameters.values():
+                if p is not None and p.device != device:
+                    p.data = p.data.to(device)
+            for name, b in m._buffers.items():
+                if b is not None and b.device != device:
+                    m._buffers[name] = b.to(device)
 
     _torch_device = torch.device # module globals are gone when __del__ -> detach() runs at interpreter exit
 
@@ -273,6 +294,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         n.mmap_released = getattr(self, "mmap_released", False)
         n.mmap_kept = getattr(self, "mmap_kept", False)
         n.gguf_options = getattr(self, "gguf_options", gguf_options.DEFAULT)
+        n.move_strays = getattr(self, "move_strays", False)
         # shared, as ComfyUI shares hook_backup: the clones share the module (a ComfyUI patcher has none yet)
         n._hook_base = GGUFModelPatcher._hook_state(self) if issubclass(src_cls, GGUFModelPatcher) else {}
         n.gguf_path = getattr(self, "gguf_path", None)
@@ -731,8 +753,9 @@ class CLIPLoaderGGUF:
                 embedding_directory = folder_paths.get_folder_paths("embeddings"),
             )
         te_dtype = clip.patcher.model_dtype() or comfy.model_management.text_encoder_dtype(clip.patcher.load_device)
-        dequantize_bare_tensors(clip.cond_stage_model, te_dtype)
+        dequantize_bare_tensors(clip.cond_stage_model, te_dtype, plain_unquantized=True)
         clip.patcher = GGUFModelPatcher.clone(clip.patcher)
+        clip.patcher.move_strays = True
         return clip
 
     def load_clip(self, clip_name, type="stable_diffusion", device="default"):

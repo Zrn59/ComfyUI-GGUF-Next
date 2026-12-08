@@ -1,0 +1,2762 @@
+{
+ "comfyui": "/home/zrn59/AI/ComfyUI",
+ "finished": "2026-12-08 16:02:02",
+ "label": "m10-registry",
+ "machine": {
+  "cpu_governor": "powersave",
+  "gpu": {
+   "clocks.max.sm": "2100",
+   "clocks.sm": "1500",
+   "driver_version": "620.70.06",
+   "memory.used": "26",
+   "name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+   "power.draw": "29.31",
+   "pstate": "P0",
+   "temperature.gpu": "65.47"
+  },
+  "gpu_apps": [
+   "2833, /usr/bin/kwin_wayland, 6 MiB"
+  ],
+  "kernel": "7.3.4+tux.1.1-txos-amd64",
+  "load_avg": [
+   2.85986328125,
+   3.84033203125,
+   3.78369140625
+  ],
+  "mem_available_gib": 11.24,
+  "mem_total_gib": 15.16,
+  "on_ac": true,
+  "power_profile": "",
+  "python": "3.12.8",
+  "swap_used_gib": 6.5,
+  "time": "2026-12-08 15:57:40",
+  "torch": "2.12.1+cu132"
+ },
+ "order": [
+  [
+   "A",
+   "B"
+  ],
+  [
+   "B",
+   "A"
+  ],
+  [
+   "A",
+   "B"
+  ]
+ ],
+ "outputs": {},
+ "pinned_env": {
+  "TORCHINDUCTOR_DETERMINISTIC": "1",
+  "TORCH_DYNAMO_AUTOMATIC_DYNAMIC_LOCAL_PGO": "0"
+ },
+ "rounds": 3,
+ "run_dir": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/bench/load-quiet-20261208-155740-m10-registry",
+ "runs": [
+  {
+   "cool": [
+    65.47,
+    59.22,
+    15.1
+   ],
+   "mem_available_gib": 11.08,
+   "results": {
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+     "anon_end_mib": 1350.91015625,
+     "anon_peak_mib": 1350.91015625,
+     "ms": 1339.3959350069053,
+     "read_mib": 780.92578125,
+     "tensors": 729
+    },
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+     "anon_end_mib": 1351.83984375,
+     "anon_peak_mib": 1351.83984375,
+     "ms": 1044.374693010468,
+     "read_mib": 0.0,
+     "tensors": 729
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+     "anon_end_mib": 1489.94140625,
+     "anon_peak_mib": 1576.4140625,
+     "ms": 1655.3981240140274,
+     "read_mib": 438.76953125,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+     "anon_end_mib": 1490.9375,
+     "anon_peak_mib": 1581.19140625,
+     "ms": 1536.5912209963426,
+     "read_mib": 0.0,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+     "anon_end_mib": 1191.28125,
+     "anon_peak_mib": 1449.78515625,
+     "ms": 1170.8661160082556,
+     "read_mib": 361.5234375,
+     "tensors": 750
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+     "anon_end_mib": 1193.109375,
+     "anon_peak_mib": 1338.0859375,
+     "ms": 943.5639790026471,
+     "read_mib": 0.0,
+     "tensors": 750
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3562.875,
+     "anon_peak_mib": 3594.8671875,
+     "ms": 3390.899102028925,
+     "read_mib": 1825.234375,
+     "tensors": 427
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3538.44140625,
+     "anon_peak_mib": 3633.11328125,
+     "ms": 2391.239807999227,
+     "read_mib": 0.0,
+     "tensors": 427
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 799.73828125,
+     "anon_peak_mib": 930.65625,
+     "ms": 2116.5463409852237,
+     "read_mib": 233.41796875,
+     "tensors": 601
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 797.54296875,
+     "anon_peak_mib": 956.515625,
+     "ms": 1868.2434080401435,
+     "read_mib": 0.0,
+     "tensors": 601
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+     "anon_end_mib": 1923.63671875,
+     "anon_peak_mib": 2026.91015625,
+     "ms": 3789.4106510211714,
+     "read_mib": 1193.375,
+     "tensors": 686
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+     "anon_end_mib": 1923.53515625,
+     "anon_peak_mib": 2108.59375,
+     "ms": 2256.5276820096187,
+     "read_mib": 0.0,
+     "tensors": 686
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3.84765625,
+     "anon_peak_mib": 3.8515625,
+     "ms": 115.56655896129087,
+     "read_mib": 3.8515625,
+     "tensors": 4349
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3.84765625,
+     "anon_peak_mib": 3.8515625,
+     "ms": 106.46112501854077,
+     "read_mib": 0.0,
+     "tensors": 4349
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 0.2578125,
+     "anon_peak_mib": 0.2578125,
+     "ms": 20.754790981300175,
+     "read_mib": 4.0,
+     "tensors": 685
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 0.26171875,
+     "anon_peak_mib": 0.265625,
+     "ms": 16.827757994178683,
+     "read_mib": 0.0,
+     "tensors": 685
+    }
+   },
+   "round": 0,
+   "side": "A",
+   "started": "2026-12-08 15:57:55"
+  },
+  {
+   "cool": [
+    61.66,
+    59.44,
+    10.1
+   ],
+   "mem_available_gib": 11.18,
+   "results": {
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+     "anon_end_mib": 1349.90625,
+     "anon_peak_mib": 1349.90625,
+     "ms": 1433.2843309966847,
+     "read_mib": 760.44140625,
+     "tensors": 729
+    },
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+     "anon_end_mib": 1350.8828125,
+     "anon_peak_mib": 1350.8828125,
+     "ms": 1119.9507029959932,
+     "read_mib": 0.0,
+     "tensors": 729
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+     "anon_end_mib": 1490.95703125,
+     "anon_peak_mib": 1743.2578125,
+     "ms": 1468.0672580143437,
+     "read_mib": 437.3359375,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+     "anon_end_mib": 1490.9140625,
+     "anon_peak_mib": 1702.4375,
+     "ms": 1397.7076029987074,
+     "read_mib": 0.0,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+     "anon_end_mib": 1194.06640625,
+     "anon_peak_mib": 1242.32421875,
+     "ms": 1220.0158850173466,
+     "read_mib": 357.640625,
+     "tensors": 750
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+     "anon_end_mib": 1194.0703125,
+     "anon_peak_mib": 1249.03515625,
+     "ms": 1099.6601359802298,
+     "read_mib": 0.0,
+     "tensors": 750
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3532.3359375,
+     "anon_peak_mib": 3603.390625,
+     "ms": 3441.427748010028,
+     "read_mib": 1808.07421875,
+     "tensors": 427
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3525.9453125,
+     "anon_peak_mib": 3619.8125,
+     "ms": 2373.036144999787,
+     "read_mib": 0.0,
+     "tensors": 427
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 804.6171875,
+     "anon_peak_mib": 943.01953125,
+     "ms": 2300.7054509944282,
+     "read_mib": 238.015625,
+     "tensors": 1260
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 795.953125,
+     "anon_peak_mib": 951.046875,
+     "ms": 2190.0258410023525,
+     "read_mib": 0.0,
+     "tensors": 1260
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+     "anon_end_mib": 1922.16015625,
+     "anon_peak_mib": 2007.94140625,
+     "ms": 3858.706516039092,
+     "read_mib": 1189.484375,
+     "tensors": 686
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+     "anon_end_mib": 1923.17578125,
+     "anon_peak_mib": 2163.12890625,
+     "ms": 2222.630970994942,
+     "read_mib": 0.0,
+     "tensors": 686
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3.78515625,
+     "anon_peak_mib": 3.7890625,
+     "ms": 112.0291689876467,
+     "read_mib": 3.7265625,
+     "tensors": 4349
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3.7890625,
+     "anon_peak_mib": 3.796875,
+     "ms": 103.34625298855826,
+     "read_mib": 0.0,
+     "tensors": 4349
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 0.234375,
+     "anon_peak_mib": 0.23828125,
+     "ms": 32.28393197059631,
+     "read_mib": 4.0,
+     "tensors": 685
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 0.23046875,
+     "anon_peak_mib": 0.23046875,
+     "ms": 19.162141950801015,
+     "read_mib": 0.0,
+     "tensors": 685
+    }
+   },
+   "round": 0,
+   "side": "B",
+   "started": "2026-12-08 15:58:40"
+  },
+  {
+   "cool": [
+    61.88,
+    59.47,
+    15.1
+   ],
+   "mem_available_gib": 11.1,
+   "results": {
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+     "anon_end_mib": 1351.83984375,
+     "anon_peak_mib": 1351.84375,
+     "ms": 1107.5915769906715,
+     "read_mib": 763.51171875,
+     "tensors": 729
+    },
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+     "anon_end_mib": 1351.8125,
+     "anon_peak_mib": 1351.8125,
+     "ms": 813.3702680352144,
+     "read_mib": 0.0,
+     "tensors": 729
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+     "anon_end_mib": 1488.93359375,
+     "anon_peak_mib": 1703.53125,
+     "ms": 1568.1956949993037,
+     "read_mib": 435.29296875,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+     "anon_end_mib": 1490.91796875,
+     "anon_peak_mib": 1687.40625,
+     "ms": 1390.0710399611853,
+     "read_mib": 0.0,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+     "anon_end_mib": 1194.05078125,
+     "anon_peak_mib": 1259.94921875,
+     "ms": 1212.5174579559825,
+     "read_mib": 360.77734375,
+     "tensors": 750
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+     "anon_end_mib": 1194.05078125,
+     "anon_peak_mib": 1284.96875,
+     "ms": 1159.7346750204451,
+     "read_mib": 0.0,
+     "tensors": 750
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3501.16796875,
+     "anon_peak_mib": 3548.734375,
+     "ms": 3457.921219000127,
+     "read_mib": 1797.78515625,
+     "tensors": 427
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3550.9296875,
+     "anon_peak_mib": 3590.65234375,
+     "ms": 2630.6296450202353,
+     "read_mib": 0.0,
+     "tensors": 427
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 802.3046875,
+     "anon_peak_mib": 945.37109375,
+     "ms": 2241.8313650414348,
+     "read_mib": 241.59765625,
+     "tensors": 1260
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 795.296875,
+     "anon_peak_mib": 940.26953125,
+     "ms": 2205.535103974398,
+     "read_mib": 0.0,
+     "tensors": 1260
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+     "anon_end_mib": 1923.44140625,
+     "anon_peak_mib": 2001.96875,
+     "ms": 3803.687378007453,
+     "read_mib": 1193.47265625,
+     "tensors": 686
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+     "anon_end_mib": 1923.359375,
+     "anon_peak_mib": 2009.25390625,
+     "ms": 1929.196214012336,
+     "read_mib": 0.0,
+     "tensors": 686
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 10.0625,
+     "anon_peak_mib": 10.06640625,
+     "ms": 114.82272204011679,
+     "read_mib": 3.7265625,
+     "tensors": 4349
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 4.24609375,
+     "anon_peak_mib": 4.25,
+     "ms": 104.73639500560239,
+     "read_mib": 0.0,
+     "tensors": 4349
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 0.2109375,
+     "anon_peak_mib": 0.21484375,
+     "ms": 26.353621040470898,
+     "read_mib": 4.0,
+     "tensors": 685
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 0.203125,
+     "anon_peak_mib": 0.203125,
+     "ms": 19.347668974660337,
+     "read_mib": 0.0,
+     "tensors": 685
+    }
+   },
+   "round": 1,
+   "side": "B",
+   "started": "2026-12-08 15:59:30"
+  },
+  {
+   "cool": [
+    61.97,
+    59.56,
+    10.1
+   ],
+   "mem_available_gib": 11.06,
+   "results": {
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+     "anon_end_mib": 1351.8515625,
+     "anon_peak_mib": 1351.85546875,
+     "ms": 1353.7147580063902,
+     "read_mib": 790.140625,
+     "tensors": 729
+    },
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+     "anon_end_mib": 1351.8203125,
+     "anon_peak_mib": 1351.8203125,
+     "ms": 1062.4436879879795,
+     "read_mib": 0.0,
+     "tensors": 729
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+     "anon_end_mib": 1489.0,
+     "anon_peak_mib": 1557.8671875,
+     "ms": 1344.3850009934977,
+     "read_mib": 436.8828125,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+     "anon_end_mib": 1490.87109375,
+     "anon_peak_mib": 1581.765625,
+     "ms": 1217.9541239747778,
+     "read_mib": 0.0,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+     "anon_end_mib": 1194.10546875,
+     "anon_peak_mib": 1510.984375,
+     "ms": 974.4302530307323,
+     "read_mib": 361.125,
+     "tensors": 750
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+     "anon_end_mib": 1194.04296875,
+     "anon_peak_mib": 1232.421875,
+     "ms": 935.6532789533958,
+     "read_mib": 0.0,
+     "tensors": 750
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3521.41796875,
+     "anon_peak_mib": 3616.0390625,
+     "ms": 3283.4723909618333,
+     "read_mib": 1801.94140625,
+     "tensors": 427
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3546.1640625,
+     "anon_peak_mib": 3603.96484375,
+     "ms": 2557.679557998199,
+     "read_mib": 0.0,
+     "tensors": 427
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 793.48828125,
+     "anon_peak_mib": 939.41015625,
+     "ms": 2106.3606530078687,
+     "read_mib": 232.69921875,
+     "tensors": 601
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 790.453125,
+     "anon_peak_mib": 914.8984375,
+     "ms": 1888.4669920080341,
+     "read_mib": 0.0,
+     "tensors": 601
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+     "anon_end_mib": 1923.625,
+     "anon_peak_mib": 2008.05859375,
+     "ms": 3796.354033984244,
+     "read_mib": 1221.36328125,
+     "tensors": 686
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+     "anon_end_mib": 1923.4609375,
+     "anon_peak_mib": 2009.59765625,
+     "ms": 1732.4390490539372,
+     "read_mib": 0.0,
+     "tensors": 686
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 10.3203125,
+     "anon_peak_mib": 10.32421875,
+     "ms": 138.66004499141127,
+     "read_mib": 3.7265625,
+     "tensors": 4349
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 4.3984375,
+     "anon_peak_mib": 4.40234375,
+     "ms": 109.02550903847441,
+     "read_mib": 0.0,
+     "tensors": 4349
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 0.21875,
+     "anon_peak_mib": 0.21875,
+     "ms": 28.30829203594476,
+     "read_mib": 4.0,
+     "tensors": 685
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 0.21875,
+     "anon_peak_mib": 0.21875,
+     "ms": 18.080901994835585,
+     "read_mib": 0.0,
+     "tensors": 685
+    }
+   },
+   "round": 1,
+   "side": "A",
+   "started": "2026-12-08 16:00:14"
+  },
+  {
+   "cool": [
+    60.53,
+    59.44,
+    5.0
+   ],
+   "mem_available_gib": 10.95,
+   "results": {
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+     "anon_end_mib": 1352.99609375,
+     "anon_peak_mib": 1352.99609375,
+     "ms": 1343.4722440433688,
+     "read_mib": 756.1484375,
+     "tensors": 729
+    },
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+     "anon_end_mib": 1351.90234375,
+     "anon_peak_mib": 1351.90234375,
+     "ms": 1064.9161519831978,
+     "read_mib": 0.0,
+     "tensors": 729
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+     "anon_end_mib": 1490.9140625,
+     "anon_peak_mib": 1703.82421875,
+     "ms": 1437.3865989618935,
+     "read_mib": 435.09375,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+     "anon_end_mib": 1490.90234375,
+     "anon_peak_mib": 1689.0078125,
+     "ms": 1134.5284160342999,
+     "read_mib": 0.0,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+     "anon_end_mib": 1194.05859375,
+     "anon_peak_mib": 1306.06640625,
+     "ms": 1012.1624369639903,
+     "read_mib": 360.09375,
+     "tensors": 750
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+     "anon_end_mib": 1194.046875,
+     "anon_peak_mib": 1298.58203125,
+     "ms": 728.6254309583455,
+     "read_mib": 0.0,
+     "tensors": 750
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3550.76171875,
+     "anon_peak_mib": 3582.765625,
+     "ms": 2984.2972019687295,
+     "read_mib": 1802.54296875,
+     "tensors": 427
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3539.99609375,
+     "anon_peak_mib": 3635.87109375,
+     "ms": 2367.499608953949,
+     "read_mib": 0.0,
+     "tensors": 427
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 791.19140625,
+     "anon_peak_mib": 913.0546875,
+     "ms": 1933.195820020046,
+     "read_mib": 232.71484375,
+     "tensors": 601
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 789.953125,
+     "anon_peak_mib": 912.8984375,
+     "ms": 1888.728208024986,
+     "read_mib": 0.0,
+     "tensors": 601
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+     "anon_end_mib": 1923.24609375,
+     "anon_peak_mib": 2036.83203125,
+     "ms": 2590.7544439542107,
+     "read_mib": 1259.875,
+     "tensors": 686
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+     "anon_end_mib": 1922.1640625,
+     "anon_peak_mib": 2028.078125,
+     "ms": 1780.0810439512134,
+     "read_mib": 0.0,
+     "tensors": 686
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 4.4453125,
+     "anon_peak_mib": 4.44921875,
+     "ms": 114.22750202473253,
+     "read_mib": 3.7265625,
+     "tensors": 4349
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3.8125,
+     "anon_peak_mib": 3.81640625,
+     "ms": 111.82697699405253,
+     "read_mib": 0.0,
+     "tensors": 4349
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 0.21875,
+     "anon_peak_mib": 0.22265625,
+     "ms": 26.341446035075933,
+     "read_mib": 4.0,
+     "tensors": 685
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 0.21484375,
+     "anon_peak_mib": 0.21484375,
+     "ms": 14.86928598023951,
+     "read_mib": 0.0,
+     "tensors": 685
+    }
+   },
+   "round": 2,
+   "side": "A",
+   "started": "2026-12-08 16:00:52"
+  },
+  {
+   "cool": [
+    60.22,
+    59.22,
+    5.0
+   ],
+   "mem_available_gib": 11.01,
+   "results": {
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+     "anon_end_mib": 1352.9140625,
+     "anon_peak_mib": 1352.9140625,
+     "ms": 1525.657129008323,
+     "read_mib": 771.09375,
+     "tensors": 729
+    },
+    "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+     "anon_end_mib": 1351.8515625,
+     "anon_peak_mib": 1351.8515625,
+     "ms": 1103.5976950079203,
+     "read_mib": 0.0,
+     "tensors": 729
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+     "anon_end_mib": 1490.875,
+     "anon_peak_mib": 1540.9765625,
+     "ms": 1273.9257519715466,
+     "read_mib": 432.1796875,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+     "anon_end_mib": 1489.9609375,
+     "anon_peak_mib": 1558.8828125,
+     "ms": 1250.949959969148,
+     "read_mib": 0.0,
+     "tensors": 902
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+     "anon_end_mib": 1194.02734375,
+     "anon_peak_mib": 1222.08984375,
+     "ms": 1193.1089319987223,
+     "read_mib": 358.92578125,
+     "tensors": 750
+    },
+    "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+     "anon_end_mib": 1194.0234375,
+     "anon_peak_mib": 1251.30859375,
+     "ms": 1053.9186329697259,
+     "read_mib": 0.0,
+     "tensors": 750
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3518.5234375,
+     "anon_peak_mib": 3582.3828125,
+     "ms": 3264.239730022382,
+     "read_mib": 1805.5625,
+     "tensors": 427
+    },
+    "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3546.0234375,
+     "anon_peak_mib": 3571.90625,
+     "ms": 2176.205637981184,
+     "read_mib": 0.0,
+     "tensors": 427
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 799.671875,
+     "anon_peak_mib": 935.953125,
+     "ms": 2183.6464750231244,
+     "read_mib": 242.14453125,
+     "tensors": 1260
+    },
+    "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 798.13671875,
+     "anon_peak_mib": 956.60546875,
+     "ms": 1997.5769709562883,
+     "read_mib": 0.0,
+     "tensors": 1260
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+     "anon_end_mib": 1922.453125,
+     "anon_peak_mib": 2104.52734375,
+     "ms": 4056.012928020209,
+     "read_mib": 1249.2890625,
+     "tensors": 686
+    },
+    "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+     "anon_end_mib": 1923.4453125,
+     "anon_peak_mib": 2073.8828125,
+     "ms": 2040.7241220236756,
+     "read_mib": 0.0,
+     "tensors": 686
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 3.76171875,
+     "anon_peak_mib": 3.765625,
+     "ms": 130.46496297465637,
+     "read_mib": 3.7265625,
+     "tensors": 4349
+    },
+    "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 3.765625,
+     "anon_peak_mib": 3.76953125,
+     "ms": 116.76442000316456,
+     "read_mib": 0.0,
+     "tensors": 4349
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+     "anon_end_mib": 0.1953125,
+     "anon_peak_mib": 0.1953125,
+     "ms": 28.255429991986603,
+     "read_mib": 4.0,
+     "tensors": 685
+    },
+    "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+     "anon_end_mib": 0.1953125,
+     "anon_peak_mib": 0.19921875,
+     "ms": 16.780945006757975,
+     "read_mib": 0.0,
+     "tensors": 685
+    }
+   },
+   "round": 2,
+   "side": "B",
+   "started": "2026-12-08 16:01:28"
+  }
+ ],
+ "sides": [
+  {
+   "label": "6cc24a3",
+   "name": "A",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next/.cache/baseline/6cc24a3",
+   "ref": "6cc24a3"
+  },
+  {
+   "label": ".",
+   "name": "B",
+   "path": "/home/zrn59/code/CumfyUI-GGUF-Next",
+   "ref": "6cc24a3+dirty"
+  }
+ ],
+ "state": "quiet",
+ "suite": "load",
+ "summary": {
+  "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1350.91015625,
+     1351.8515625,
+     1352.99609375
+    ],
+    "B": [
+     1349.90625,
+     1351.83984375,
+     1352.9140625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1351.8515625,
+    "median_B": 1351.83984375,
+    "noise": 0.002224976955595817,
+    "ratio": {
+     "hi": 0.99999,
+     "lo": 0.99926,
+     "n": 3,
+     "per_round": [
+      0.9993,
+      1.0,
+      0.9999
+     ],
+     "ratio": 0.99973
+    },
+    "spread_A": 0.0015430225905442188,
+    "spread_B": 0.002224976955595817,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1350.91015625,
+     1351.85546875,
+     1352.99609375
+    ],
+    "B": [
+     1349.90625,
+     1351.84375,
+     1352.9140625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1351.85546875,
+    "median_B": 1351.84375,
+    "noise": 0.002224970526364456,
+    "ratio": {
+     "hi": 0.99999,
+     "lo": 0.99926,
+     "n": 3,
+     "per_round": [
+      0.9993,
+      1.0,
+      0.9999
+     ],
+     "ratio": 0.99973
+    },
+    "spread_A": 0.0015430181319078234,
+    "spread_B": 0.002224970526364456,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     1339.3959350069053,
+     1353.7147580063902,
+     1343.4722440433688
+    ],
+    "B": [
+     1433.2843309966847,
+     1107.5915769906715,
+     1525.657129008323
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 1343.4722440433688,
+    "median_B": 1433.2843309966847,
+    "noise": 0.29168361292761424,
+    "ratio": {
+     "hi": 1.13561,
+     "lo": 0.81819,
+     "n": 3,
+     "per_round": [
+      1.0701,
+      0.8182,
+      1.1356
+     ],
+     "ratio": 0.99809
+    },
+    "spread_A": 0.010658071324488493,
+    "spread_B": 0.29168361292761424,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     780.92578125,
+     790.140625,
+     756.1484375
+    ],
+    "B": [
+     760.44140625,
+     763.51171875,
+     771.09375
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 780.92578125,
+    "median_B": 763.51171875,
+    "noise": 0.043528064146620846,
+    "ratio": {
+     "hi": 1.01977,
+     "lo": 0.9663,
+     "n": 3,
+     "per_round": [
+      0.9738,
+      0.9663,
+      1.0198
+     ],
+     "ratio": 0.98633
+    },
+    "spread_A": 0.043528064146620846,
+    "spread_B": 0.013951775052568569,
+    "verdict": "same"
+   }
+  },
+  "load/clip/Qwen2.5-VL-7B-Instruct-abliterated.Q4_K_M/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1351.83984375,
+     1351.8203125,
+     1351.90234375
+    ],
+    "B": [
+     1350.8828125,
+     1351.8125,
+     1351.8515625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1351.83984375,
+    "median_B": 1351.8125,
+    "noise": 0.0007166304498589856,
+    "ratio": {
+     "hi": 0.99999,
+     "lo": 0.99929,
+     "n": 3,
+     "per_round": [
+      0.9993,
+      1.0,
+      1.0
+     ],
+     "ratio": 0.99975
+    },
+    "spread_A": 6.068118969806774e-05,
+    "spread_B": 0.0007166304498589856,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1351.83984375,
+     1351.8203125,
+     1351.90234375
+    ],
+    "B": [
+     1350.8828125,
+     1351.8125,
+     1351.8515625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1351.83984375,
+    "median_B": 1351.8125,
+    "noise": 0.0007166304498589856,
+    "ratio": {
+     "hi": 0.99999,
+     "lo": 0.99929,
+     "n": 3,
+     "per_round": [
+      0.9993,
+      1.0,
+      1.0
+     ],
+     "ratio": 0.99975
+    },
+    "spread_A": 6.068118969806774e-05,
+    "spread_B": 0.0007166304498589856,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     1044.374693010468,
+     1062.4436879879795,
+     1064.9161519831978
+    ],
+    "B": [
+     1119.9507029959932,
+     813.3702680352144,
+     1103.5976950079203
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 1062.4436879879795,
+    "median_B": 1103.5976950079203,
+    "noise": 0.2778009018572466,
+    "ratio": {
+     "hi": 1.07236,
+     "lo": 0.76557,
+     "n": 3,
+     "per_round": [
+      1.0724,
+      0.7656,
+      1.0363
+     ],
+     "ratio": 0.94756
+    },
+    "spread_A": 0.01933416255842272,
+    "spread_B": 0.2778009018572466,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1489.94140625,
+     1489.0,
+     1490.9140625
+    ],
+    "B": [
+     1490.95703125,
+     1488.93359375,
+     1490.875
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1489.94140625,
+    "median_B": 1490.875,
+    "noise": 0.0013572147228976272,
+    "ratio": {
+     "hi": 1.00068,
+     "lo": 0.99996,
+     "n": 3,
+     "per_round": [
+      1.0007,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0002
+    },
+    "spread_A": 0.001284656223372878,
+    "spread_B": 0.0013572147228976272,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1576.4140625,
+     1557.8671875,
+     1703.82421875
+    ],
+    "B": [
+     1743.2578125,
+     1703.53125,
+     1540.9765625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1576.4140625,
+    "median_B": 1703.53125,
+    "noise": 0.11874231834608259,
+    "ratio": {
+     "hi": 1.10584,
+     "lo": 0.90442,
+     "n": 3,
+     "per_round": [
+      1.1058,
+      1.0935,
+      0.9044
+     ],
+     "ratio": 1.03029
+    },
+    "spread_A": 0.09258800382593009,
+    "spread_B": 0.11874231834608259,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     1655.3981240140274,
+     1344.3850009934977,
+     1437.3865989618935
+    ],
+    "B": [
+     1468.0672580143437,
+     1568.1956949993037,
+     1273.9257519715466
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 1437.3865989618935,
+    "median_B": 1468.0672580143437,
+    "noise": 0.21637402438922768,
+    "ratio": {
+     "hi": 1.16648,
+     "lo": 0.88628,
+     "n": 3,
+     "per_round": [
+      0.8868,
+      1.1665,
+      0.8863
+     ],
+     "ratio": 0.97147
+    },
+    "spread_A": 0.21637402438922768,
+    "spread_B": 0.20044718075504,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     438.76953125,
+     436.8828125,
+     435.09375
+    ],
+    "B": [
+     437.3359375,
+     435.29296875,
+     432.1796875
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 436.8828125,
+    "median_B": 435.29296875,
+    "noise": 0.011845470453627676,
+    "ratio": {
+     "hi": 0.99673,
+     "lo": 0.9933,
+     "n": 3,
+     "per_round": [
+      0.9967,
+      0.9964,
+      0.9933
+     ],
+     "ratio": 0.99546
+    },
+    "spread_A": 0.008413654977557626,
+    "spread_B": 0.011845470453627676,
+    "verdict": "same"
+   }
+  },
+  "load/clip/Qwen3-VL-32B-Instruct-MiniMax-H3-L0-49-UD-Q2_K_XL/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1490.9375,
+     1490.87109375,
+     1490.90234375
+    ],
+    "B": [
+     1490.9140625,
+     1490.91796875,
+     1489.9609375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1490.90234375,
+    "median_B": 1490.9140625,
+    "noise": 0.0006419090637559803,
+    "ratio": {
+     "hi": 1.00003,
+     "lo": 0.99937,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      0.9994
+     ],
+     "ratio": 0.99979
+    },
+    "spread_A": 4.4540979010718655e-05,
+    "spread_B": 0.0006419090637559803,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1581.19140625,
+     1581.765625,
+     1689.0078125
+    ],
+    "B": [
+     1702.4375,
+     1687.40625,
+     1558.8828125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1581.765625,
+    "median_B": 1687.40625,
+    "noise": 0.08507417078726597,
+    "ratio": {
+     "hi": 1.07668,
+     "lo": 0.92296,
+     "n": 3,
+     "per_round": [
+      1.0767,
+      1.0668,
+      0.923
+     ],
+     "ratio": 1.01964
+    },
+    "spread_A": 0.06816206177827389,
+    "spread_B": 0.08507417078726597,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     1536.5912209963426,
+     1217.9541239747778,
+     1134.5284160342999
+    ],
+    "B": [
+     1397.7076029987074,
+     1390.0710399611853,
+     1250.949959969148
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 1217.9541239747778,
+    "median_B": 1390.0710399611853,
+    "noise": 0.3301132588228495,
+    "ratio": {
+     "hi": 1.14132,
+     "lo": 0.90962,
+     "n": 3,
+     "per_round": [
+      0.9096,
+      1.1413,
+      1.1026
+     ],
+     "ratio": 1.04608
+    },
+    "spread_A": 0.3301132588228495,
+    "spread_B": 0.1055756424028928,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1191.28125,
+     1194.10546875,
+     1194.05859375
+    ],
+    "B": [
+     1194.06640625,
+     1194.05078125,
+     1194.02734375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1194.05859375,
+    "median_B": 1194.05078125,
+    "noise": 0.002365226266770043,
+    "ratio": {
+     "hi": 1.00234,
+     "lo": 0.99995,
+     "n": 3,
+     "per_round": [
+      1.0023,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.00075
+    },
+    "spread_A": 0.002365226266770043,
+    "spread_B": 3.271427029184401e-05,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1449.78515625,
+     1510.984375,
+     1306.06640625
+    ],
+    "B": [
+     1242.32421875,
+     1259.94921875,
+     1222.08984375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1449.78515625,
+    "median_B": 1242.32421875,
+    "noise": 0.14134367969392017,
+    "ratio": {
+     "hi": 0.9357,
+     "lo": 0.83386,
+     "n": 3,
+     "per_round": [
+      0.8569,
+      0.8339,
+      0.9357
+     ],
+     "ratio": 0.87442
+    },
+    "spread_A": 0.14134367969392017,
+    "spread_B": 0.030474633295077585,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     1170.8661160082556,
+     974.4302530307323,
+     1012.1624369639903
+    ],
+    "B": [
+     1220.0158850173466,
+     1212.5174579559825,
+     1193.1089319987223
+    ],
+    "floor": 0.05,
+    "gate": false,
+    "median_A": 1012.1624369639903,
+    "median_B": 1212.5174579559825,
+    "noise": 0.19407543276031686,
+    "ratio": {
+     "hi": 1.24433,
+     "lo": 1.04198,
+     "n": 3,
+     "per_round": [
+      1.042,
+      1.2443,
+      1.1788
+     ],
+     "ratio": 1.15188
+    },
+    "spread_A": 0.19407543276031686,
+    "spread_B": 0.022190981945928508,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     361.5234375,
+     361.125,
+     360.09375
+    ],
+    "B": [
+     357.640625,
+     360.77734375,
+     358.92578125
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 361.125,
+    "median_B": 358.92578125,
+    "noise": 0.008739184850628502,
+    "ratio": {
+     "hi": 0.99904,
+     "lo": 0.98926,
+     "n": 3,
+     "per_round": [
+      0.9893,
+      0.999,
+      0.9968
+     ],
+     "ratio": 0.99501
+    },
+    "spread_A": 0.003958982346832814,
+    "spread_B": 0.008739184850628502,
+    "verdict": "same"
+   }
+  },
+  "load/clip/Qwen3-VL-8B-Instruct-UD-Q4_K_XL/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1193.109375,
+     1194.04296875,
+     1194.046875
+    ],
+    "B": [
+     1194.0703125,
+     1194.05078125,
+     1194.0234375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1194.04296875,
+    "median_B": 1194.05078125,
+    "noise": 0.000785147624110575,
+    "ratio": {
+     "hi": 1.00081,
+     "lo": 0.99998,
+     "n": 3,
+     "per_round": [
+      1.0008,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.00026
+    },
+    "spread_A": 0.000785147624110575,
+    "spread_B": 3.9257124350212805e-05,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     1338.0859375,
+     1232.421875,
+     1298.58203125
+    ],
+    "B": [
+     1249.03515625,
+     1284.96875,
+     1251.30859375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1298.58203125,
+    "median_B": 1251.30859375,
+    "noise": 0.081368800705096,
+    "ratio": {
+     "hi": 1.04264,
+     "lo": 0.93345,
+     "n": 3,
+     "per_round": [
+      0.9334,
+      1.0426,
+      0.9636
+     ],
+     "ratio": 0.97883
+    },
+    "spread_A": 0.081368800705096,
+    "spread_B": 0.02871681208734606,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     943.5639790026471,
+     935.6532789533958,
+     728.6254309583455
+    ],
+    "B": [
+     1099.6601359802298,
+     1159.7346750204451,
+     1053.9186329697259
+    ],
+    "floor": 0.05,
+    "gate": false,
+    "median_A": 935.6532789533958,
+    "median_B": 1099.6601359802298,
+    "noise": 0.2297202958394244,
+    "ratio": {
+     "hi": 1.44645,
+     "lo": 1.16543,
+     "n": 3,
+     "per_round": [
+      1.1654,
+      1.2395,
+      1.4464
+     ],
+     "ratio": 1.27843
+    },
+    "spread_A": 0.2297202958394244,
+    "spread_B": 0.09622613259177167,
+    "verdict": "worse"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/clip/Qwen3.5-9B-Q4_K_M/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     3562.875,
+     3521.41796875,
+     3550.76171875
+    ],
+    "B": [
+     3532.3359375,
+     3501.16796875,
+     3518.5234375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3550.76171875,
+    "median_B": 3518.5234375,
+    "noise": 0.011675531768601588,
+    "ratio": {
+     "hi": 0.99425,
+     "lo": 0.99092,
+     "n": 3,
+     "per_round": [
+      0.9914,
+      0.9942,
+      0.9909
+     ],
+     "ratio": 0.9922
+    },
+    "spread_A": 0.011675531768601588,
+    "spread_B": 0.008858252418561585,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     3594.8671875,
+     3616.0390625,
+     3582.765625
+    ],
+    "B": [
+     3603.390625,
+     3548.734375,
+     3582.3828125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3594.8671875,
+    "median_B": 3582.3828125,
+    "noise": 0.015256954061215366,
+    "ratio": {
+     "hi": 1.00237,
+     "lo": 0.98139,
+     "n": 3,
+     "per_round": [
+      1.0024,
+      0.9814,
+      0.9999
+     ],
+     "ratio": 0.99451
+    },
+    "spread_A": 0.009255818299963272,
+    "spread_B": 0.015256954061215366,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     3390.899102028925,
+     3283.4723909618333,
+     2984.2972019687295
+    ],
+    "B": [
+     3441.427748010028,
+     3457.921219000127,
+     3264.239730022382
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 3283.4723909618333,
+    "median_B": 3441.427748010028,
+    "noise": 0.12383289750796073,
+    "ratio": {
+     "hi": 1.09381,
+     "lo": 1.0149,
+     "n": 3,
+     "per_round": [
+      1.0149,
+      1.0531,
+      1.0938
+     ],
+     "ratio": 1.05345
+    },
+    "spread_A": 0.12383289750796073,
+    "spread_B": 0.05627940005125477,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     1825.234375,
+     1801.94140625,
+     1802.54296875
+    ],
+    "B": [
+     1808.07421875,
+     1797.78515625,
+     1805.5625
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 1802.54296875,
+    "median_B": 1805.5625,
+    "noise": 0.01292228210579238,
+    "ratio": {
+     "hi": 1.00168,
+     "lo": 0.9906,
+     "n": 3,
+     "per_round": [
+      0.9906,
+      0.9977,
+      1.0017
+     ],
+     "ratio": 0.99665
+    },
+    "spread_A": 0.01292228210579238,
+    "spread_B": 0.0056985357748624045,
+    "verdict": "same"
+   }
+  },
+  "load/clip/Qwen3.5-9B-Q4_K_M/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     3538.44140625,
+     3546.1640625,
+     3539.99609375
+    ],
+    "B": [
+     3525.9453125,
+     3550.9296875,
+     3546.0234375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3539.99609375,
+    "median_B": 3546.0234375,
+    "noise": 0.007045744462877652,
+    "ratio": {
+     "hi": 1.0017,
+     "lo": 0.99647,
+     "n": 3,
+     "per_round": [
+      0.9965,
+      1.0013,
+      1.0017
+     ],
+     "ratio": 0.99984
+    },
+    "spread_A": 0.0021815437208065423,
+    "spread_B": 0.007045744462877652,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     3633.11328125,
+     3603.96484375,
+     3635.87109375
+    ],
+    "B": [
+     3619.8125,
+     3590.65234375,
+     3571.90625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3633.11328125,
+    "median_B": 3590.65234375,
+    "noise": 0.013341934950451858,
+    "ratio": {
+     "hi": 0.99634,
+     "lo": 0.98241,
+     "n": 3,
+     "per_round": [
+      0.9963,
+      0.9963,
+      0.9824
+     ],
+     "ratio": 0.99166
+    },
+    "spread_A": 0.008782068581418528,
+    "spread_B": 0.013341934950451858,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     2391.239807999227,
+     2557.679557998199,
+     2367.499608953949
+    ],
+    "B": [
+     2373.036144999787,
+     2630.6296450202353,
+     2176.205637981184
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 2391.239807999227,
+    "median_B": 2373.036144999787,
+    "noise": 0.19149476842001167,
+    "ratio": {
+     "hi": 1.02852,
+     "lo": 0.9192,
+     "n": 3,
+     "per_round": [
+      0.9924,
+      1.0285,
+      0.9192
+     ],
+     "ratio": 0.97897
+    },
+    "spread_A": 0.0795319433910626,
+    "spread_B": 0.19149476842001167,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/clip/gemma-4-E2B-it-Q4_K_M/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     799.73828125,
+     793.48828125,
+     791.19140625
+    ],
+    "B": [
+     804.6171875,
+     802.3046875,
+     799.671875
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 793.48828125,
+    "median_B": 802.3046875,
+    "noise": 0.010771268085441559,
+    "ratio": {
+     "hi": 1.01111,
+     "lo": 1.0061,
+     "n": 3,
+     "per_round": [
+      1.0061,
+      1.0111,
+      1.0107
+     ],
+     "ratio": 1.00931
+    },
+    "spread_A": 0.010771268085441559,
+    "spread_B": 0.00616388334388237,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     930.65625,
+     939.41015625,
+     913.0546875
+    ],
+    "B": [
+     943.01953125,
+     945.37109375,
+     935.953125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 930.65625,
+    "median_B": 943.01953125,
+    "noise": 0.028319230381787044,
+    "ratio": {
+     "hi": 1.02508,
+     "lo": 1.00635,
+     "n": 3,
+     "per_round": [
+      1.0133,
+      1.0063,
+      1.0251
+     ],
+     "ratio": 1.01487
+    },
+    "spread_A": 0.028319230381787044,
+    "spread_B": 0.009987034666732944,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     2116.5463409852237,
+     2106.3606530078687,
+     1933.195820020046
+    ],
+    "B": [
+     2300.7054509944282,
+     2241.8313650414348,
+     2183.6464750231244
+    ],
+    "floor": 0.05,
+    "gate": false,
+    "median_A": 2106.3606530078687,
+    "median_B": 2241.8313650414348,
+    "noise": 0.08704611943038068,
+    "ratio": {
+     "hi": 1.12955,
+     "lo": 1.06432,
+     "n": 3,
+     "per_round": [
+      1.087,
+      1.0643,
+      1.1296
+     ],
+     "ratio": 1.09329
+    },
+    "spread_A": 0.08704611943038068,
+    "spread_B": 0.05221578116743867,
+    "verdict": "worse"
+   },
+   "read_mib": {
+    "A": [
+     233.41796875,
+     232.69921875,
+     232.71484375
+    ],
+    "B": [
+     238.015625,
+     241.59765625,
+     242.14453125
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 232.71484375,
+    "median_B": 241.59765625,
+    "noise": 0.017090009539361996,
+    "ratio": {
+     "hi": 1.04052,
+     "lo": 1.0197,
+     "n": 3,
+     "per_round": [
+      1.0197,
+      1.0382,
+      1.0405
+     ],
+     "ratio": 1.03278
+    },
+    "spread_A": 0.003088543852287033,
+    "spread_B": 0.017090009539361996,
+    "verdict": "same"
+   }
+  },
+  "load/clip/gemma-4-E2B-it-Q4_K_M/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     797.54296875,
+     790.453125,
+     789.953125
+    ],
+    "B": [
+     795.953125,
+     795.296875,
+     798.13671875
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 790.453125,
+    "median_B": 795.953125,
+    "noise": 0.00960188973887604,
+    "ratio": {
+     "hi": 1.01036,
+     "lo": 0.99801,
+     "n": 3,
+     "per_round": [
+      0.998,
+      1.0061,
+      1.0104
+     ],
+     "ratio": 1.00482
+    },
+    "spread_A": 0.00960188973887604,
+    "spread_B": 0.003567853006419191,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     956.515625,
+     914.8984375,
+     912.8984375
+    ],
+    "B": [
+     951.046875,
+     940.26953125,
+     956.60546875
+    ],
+    "floor": 0.02,
+    "gate": false,
+    "median_A": 914.8984375,
+    "median_B": 951.046875,
+    "noise": 0.04767434909954144,
+    "ratio": {
+     "hi": 1.04788,
+     "lo": 0.99428,
+     "n": 3,
+     "per_round": [
+      0.9943,
+      1.0277,
+      1.0479
+     ],
+     "ratio": 1.02306
+    },
+    "spread_A": 0.04767434909954144,
+    "spread_B": 0.017176795307802258,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     1868.2434080401435,
+     1888.4669920080341,
+     1888.728208024986
+    ],
+    "B": [
+     2190.0258410023525,
+     2205.535103974398,
+     1997.5769709562883
+    ],
+    "floor": 0.05,
+    "gate": false,
+    "median_A": 1888.4669920080341,
+    "median_B": 2190.0258410023525,
+    "noise": 0.09495693115791257,
+    "ratio": {
+     "hi": 1.17224,
+     "lo": 1.05763,
+     "n": 3,
+     "per_round": [
+      1.1722,
+      1.1679,
+      1.0576
+     ],
+     "ratio": 1.13132
+    },
+    "spread_A": 0.010847316935659414,
+    "spread_B": 0.09495693115791257,
+    "verdict": "worse"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1923.63671875,
+     1923.625,
+     1923.24609375
+    ],
+    "B": [
+     1922.16015625,
+     1923.44140625,
+     1922.453125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1923.625,
+    "median_B": 1922.453125,
+    "noise": 0.0006664661849687492,
+    "ratio": {
+     "hi": 0.9999,
+     "lo": 0.99923,
+     "n": 3,
+     "per_round": [
+      0.9992,
+      0.9999,
+      0.9996
+     ],
+     "ratio": 0.99957
+    },
+    "spread_A": 0.0002030671258691273,
+    "spread_B": 0.0006664661849687492,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2026.91015625,
+     2008.05859375,
+     2036.83203125
+    ],
+    "B": [
+     2007.94140625,
+     2001.96875,
+     2104.52734375
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2026.91015625,
+    "median_B": 2007.94140625,
+    "noise": 0.05107648730723514,
+    "ratio": {
+     "hi": 1.03324,
+     "lo": 0.99064,
+     "n": 3,
+     "per_round": [
+      0.9906,
+      0.997,
+      1.0332
+     ],
+     "ratio": 1.00677
+    },
+    "spread_A": 0.01419571430498623,
+    "spread_B": 0.05107648730723514,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     3789.4106510211714,
+     3796.354033984244,
+     2590.7544439542107
+    ],
+    "B": [
+     3858.706516039092,
+     3803.687378007453,
+     4056.012928020209
+    ],
+    "floor": 0.05,
+    "gate": false,
+    "median_A": 3789.4106510211714,
+    "median_B": 3858.706516039092,
+    "noise": 0.31814962828194615,
+    "ratio": {
+     "hi": 1.56557,
+     "lo": 1.00193,
+     "n": 3,
+     "per_round": [
+      1.0183,
+      1.0019,
+      1.5656
+     ],
+     "ratio": 1.16894
+    },
+    "spread_A": 0.31814962828194615,
+    "spread_B": 0.06539122604010962,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     1193.375,
+     1221.36328125,
+     1259.875
+    ],
+    "B": [
+     1189.484375,
+     1193.47265625,
+     1249.2890625
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 1221.36328125,
+    "median_B": 1193.47265625,
+    "noise": 0.05444735487048604,
+    "ratio": {
+     "hi": 0.99674,
+     "lo": 0.97716,
+     "n": 3,
+     "per_round": [
+      0.9967,
+      0.9772,
+      0.9916
+     ],
+     "ratio": 0.98847
+    },
+    "spread_A": 0.05444735487048604,
+    "spread_B": 0.0501098095434476,
+    "verdict": "same"
+   }
+  },
+  "load/clip/gemma4-12b-with-proj-ltx-2.5-Q5_K_M/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     1923.53515625,
+     1923.4609375,
+     1922.1640625
+    ],
+    "B": [
+     1923.17578125,
+     1923.359375,
+     1923.4453125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 1923.4609375,
+    "median_B": 1923.359375,
+    "noise": 0.0007128264074767569,
+    "ratio": {
+     "hi": 1.00067,
+     "lo": 0.99981,
+     "n": 3,
+     "per_round": [
+      0.9998,
+      0.9999,
+      1.0007
+     ],
+     "ratio": 1.00014
+    },
+    "spread_A": 0.0007128264074767569,
+    "spread_B": 0.0001401356675738251,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     2108.59375,
+     2009.59765625,
+     2028.078125
+    ],
+    "B": [
+     2163.12890625,
+     2009.25390625,
+     2073.8828125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 2028.078125,
+    "median_B": 2073.8828125,
+    "noise": 0.07419657420975902,
+    "ratio": {
+     "hi": 1.02586,
+     "lo": 0.99983,
+     "n": 3,
+     "per_round": [
+      1.0259,
+      0.9998,
+      1.0226
+     ],
+     "ratio": 1.01603
+    },
+    "spread_A": 0.04881276146598149,
+    "spread_B": 0.07419657420975902,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     2256.5276820096187,
+     1732.4390490539372,
+     1780.0810439512134
+    ],
+    "B": [
+     2222.630970994942,
+     1929.196214012336,
+     2040.7241220236756
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 1780.0810439512134,
+    "median_B": 2040.7241220236756,
+    "noise": 0.2944184113057974,
+    "ratio": {
+     "hi": 1.14642,
+     "lo": 0.98498,
+     "n": 3,
+     "per_round": [
+      0.985,
+      1.1136,
+      1.1464
+     ],
+     "ratio": 1.07935
+    },
+    "spread_A": 0.2944184113057974,
+    "spread_B": 0.1437895273622887,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/unet/LTX-2.5-Distilled-Q4_K_M/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     3.84765625,
+     10.3203125,
+     4.4453125
+    ],
+    "B": [
+     3.78515625,
+     10.0625,
+     3.76171875
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 4.4453125,
+    "median_B": 3.78515625,
+    "noise": 1.6646026831785345,
+    "ratio": {
+     "hi": 0.98376,
+     "lo": 0.84622,
+     "n": 3,
+     "per_round": [
+      0.9838,
+      0.975,
+      0.8462
+     ],
+     "ratio": 0.93281
+    },
+    "spread_A": 1.4560632688927944,
+    "spread_B": 1.6646026831785345,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     3.8515625,
+     10.32421875,
+     4.44921875
+    ],
+    "B": [
+     3.7890625,
+     10.06640625,
+     3.765625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 4.44921875,
+    "median_B": 3.7890625,
+    "noise": 1.6628865979381444,
+    "ratio": {
+     "hi": 0.98377,
+     "lo": 0.84636,
+     "n": 3,
+     "per_round": [
+      0.9838,
+      0.975,
+      0.8464
+     ],
+     "ratio": 0.93287
+    },
+    "spread_A": 1.4547848990342405,
+    "spread_B": 1.6628865979381444,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     115.56655896129087,
+     138.66004499141127,
+     114.22750202473253
+    ],
+    "B": [
+     112.0291689876467,
+     114.82272204011679,
+     130.46496297465637
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 115.56655896129087,
+    "median_B": 114.82272204011679,
+    "noise": 0.21141533663611498,
+    "ratio": {
+     "hi": 1.14215,
+     "lo": 0.82809,
+     "n": 3,
+     "per_round": [
+      0.9694,
+      0.8281,
+      1.1422
+     ],
+     "ratio": 0.97148
+    },
+    "spread_A": 0.21141533663611498,
+    "spread_B": 0.16055876101394437,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     3.8515625,
+     3.7265625,
+     3.7265625
+    ],
+    "B": [
+     3.7265625,
+     3.7265625,
+     3.7265625
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 3.7265625,
+    "median_B": 3.7265625,
+    "noise": 0.033542976939203356,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 0.96755,
+     "n": 3,
+     "per_round": [
+      0.9675,
+      1.0,
+      1.0
+     ],
+     "ratio": 0.98906
+    },
+    "spread_A": 0.033542976939203356,
+    "spread_B": 0.0,
+    "verdict": "same"
+   }
+  },
+  "load/unet/LTX-2.5-Distilled-Q4_K_M/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     3.84765625,
+     4.3984375,
+     3.8125
+    ],
+    "B": [
+     3.7890625,
+     4.24609375,
+     3.765625
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3.84765625,
+    "median_B": 3.7890625,
+    "noise": 0.15228426395939088,
+    "ratio": {
+     "hi": 0.9877,
+     "lo": 0.96536,
+     "n": 3,
+     "per_round": [
+      0.9848,
+      0.9654,
+      0.9877
+     ],
+     "ratio": 0.97923
+    },
+    "spread_A": 0.15228426395939088,
+    "spread_B": 0.1268041237113402,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     3.8515625,
+     4.40234375,
+     3.81640625
+    ],
+    "B": [
+     3.796875,
+     4.25,
+     3.76953125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 3.8515625,
+    "median_B": 3.796875,
+    "noise": 0.15212981744421908,
+    "ratio": {
+     "hi": 0.98772,
+     "lo": 0.96539,
+     "n": 3,
+     "per_round": [
+      0.9858,
+      0.9654,
+      0.9877
+     ],
+     "ratio": 0.97959
+    },
+    "spread_A": 0.15212981744421908,
+    "spread_B": 0.12654320987654322,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     106.46112501854077,
+     109.02550903847441,
+     111.82697699405253
+    ],
+    "B": [
+     103.34625298855826,
+     104.73639500560239,
+     116.76442000316456
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 109.02550903847441,
+    "median_B": 104.73639500560239,
+    "noise": 0.12811369929133568,
+    "ratio": {
+     "hi": 1.04415,
+     "lo": 0.96066,
+     "n": 3,
+     "per_round": [
+      0.9707,
+      0.9607,
+      1.0442
+     ],
+     "ratio": 0.99116
+    },
+    "spread_A": 0.04921648174665421,
+    "spread_B": 0.12811369929133568,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  },
+  "load/unet/anima-turbo-v1.1-Q4_K_M/cold/cpu": {
+   "anon_end_mib": {
+    "A": [
+     0.2578125,
+     0.21875,
+     0.21875
+    ],
+    "B": [
+     0.234375,
+     0.2109375,
+     0.1953125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.21875,
+    "median_B": 0.2109375,
+    "noise": 0.18518518518518517,
+    "ratio": {
+     "hi": 0.96429,
+     "lo": 0.89286,
+     "n": 3,
+     "per_round": [
+      0.9091,
+      0.9643,
+      0.8929
+     ],
+     "ratio": 0.92158
+    },
+    "spread_A": 0.17857142857142858,
+    "spread_B": 0.18518518518518517,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     0.2578125,
+     0.21875,
+     0.22265625
+    ],
+    "B": [
+     0.23828125,
+     0.21484375,
+     0.1953125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.22265625,
+    "median_B": 0.21484375,
+    "noise": 0.2,
+    "ratio": {
+     "hi": 0.98214,
+     "lo": 0.87719,
+     "n": 3,
+     "per_round": [
+      0.9242,
+      0.9821,
+      0.8772
+     ],
+     "ratio": 0.92687
+    },
+    "spread_A": 0.17543859649122806,
+    "spread_B": 0.2,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     20.754790981300175,
+     28.30829203594476,
+     26.341446035075933
+    ],
+    "B": [
+     32.28393197059631,
+     26.353621040470898,
+     28.255429991986603
+    ],
+    "floor": 0.05,
+    "gate": false,
+    "median_A": 26.341446035075933,
+    "median_B": 28.255429991986603,
+    "noise": 0.2867534699722422,
+    "ratio": {
+     "hi": 1.55549,
+     "lo": 0.93095,
+     "n": 3,
+     "per_round": [
+      1.5555,
+      0.931,
+      1.0727
+     ],
+     "ratio": 1.15812
+    },
+    "spread_A": 0.2867534699722422,
+    "spread_B": 0.20988216890726083,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     4.0,
+     4.0,
+     4.0
+    ],
+    "B": [
+     4.0,
+     4.0,
+     4.0
+    ],
+    "floor": 0.1,
+    "gate": true,
+    "median_A": 4.0,
+    "median_B": 4.0,
+    "noise": 0.0,
+    "ratio": {
+     "hi": 1.0,
+     "lo": 1.0,
+     "n": 3,
+     "per_round": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ratio": 1.0
+    },
+    "spread_A": 0.0,
+    "spread_B": 0.0,
+    "verdict": "same"
+   }
+  },
+  "load/unet/anima-turbo-v1.1-Q4_K_M/warm/cpu": {
+   "anon_end_mib": {
+    "A": [
+     0.26171875,
+     0.21875,
+     0.21484375
+    ],
+    "B": [
+     0.23046875,
+     0.203125,
+     0.1953125
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.21875,
+    "median_B": 0.203125,
+    "noise": 0.21428571428571427,
+    "ratio": {
+     "hi": 0.92857,
+     "lo": 0.8806,
+     "n": 3,
+     "per_round": [
+      0.8806,
+      0.9286,
+      0.9091
+     ],
+     "ratio": 0.90587
+    },
+    "spread_A": 0.21428571428571427,
+    "spread_B": 0.17307692307692307,
+    "verdict": "same"
+   },
+   "anon_peak_mib": {
+    "A": [
+     0.265625,
+     0.21875,
+     0.21484375
+    ],
+    "B": [
+     0.23046875,
+     0.203125,
+     0.19921875
+    ],
+    "floor": 0.02,
+    "gate": true,
+    "median_A": 0.21875,
+    "median_B": 0.203125,
+    "noise": 0.23214285714285715,
+    "ratio": {
+     "hi": 0.92857,
+     "lo": 0.86765,
+     "n": 3,
+     "per_round": [
+      0.8676,
+      0.9286,
+      0.9273
+     ],
+     "ratio": 0.90738
+    },
+    "spread_A": 0.23214285714285715,
+    "spread_B": 0.15384615384615385,
+    "verdict": "same"
+   },
+   "ms": {
+    "A": [
+     16.827757994178683,
+     18.080901994835585,
+     14.86928598023951
+    ],
+    "B": [
+     19.162141950801015,
+     19.347668974660337,
+     16.780945006757975
+    ],
+    "floor": 0.05,
+    "gate": true,
+    "median_A": 16.827757994178683,
+    "median_B": 19.162141950801015,
+    "noise": 0.1908522820275337,
+    "ratio": {
+     "hi": 1.13872,
+     "lo": 1.07006,
+     "n": 3,
+     "per_round": [
+      1.1387,
+      1.0701,
+      1.1286
+     ],
+     "ratio": 1.11203
+    },
+    "spread_A": 0.1908522820275337,
+    "spread_B": 0.13394765441632,
+    "verdict": "same"
+   },
+   "read_mib": {
+    "A": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "B": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "floor": 0.1,
+    "gate": null,
+    "median_A": 0.0,
+    "median_B": 0.0,
+    "noise": 0.0,
+    "ratio": null,
+    "spread_A": null,
+    "spread_B": null,
+    "verdict": "n/a"
+   }
+  }
+ }
+}

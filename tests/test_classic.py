@@ -243,3 +243,34 @@ def test_duplicate_install_check_needs_a_registration(nodes):
     assert not hit('original_loader = NODE_CLASS_MAPPINGS["UnetLoaderGGUF"]()')  # comfyui-multigpu
     assert not hit('"UnetLoaderGGUFMultiGPU": UnetLoaderGGUFMultiGPU,')
     assert not hit("class UnetLoaderGGUF:\n")
+
+
+@pytest.mark.skipif(not CUDA, reason="a partial load needs a GPU")
+def test_text_encoder_partial_load_moves_strays(nodes, ops):
+    """A GGUF text encoder loaded partly onto the GPU (M10): ComfyUI's classic patcher leaves modules that can't cast
+    their weights where they are, and code that reads their parameters next to GPU activations fails (GPT-OSS's
+    attention sinks, Gemma 4's clip bounds). With move_strays (set by the CLIP loaders) they go to the GPU as well;
+    without it (diffusion models) the patcher's own placement stays, as in 0.1.3. Unloading moves everything back."""
+    class Clipped(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.lin = ops.GGMLOps.Linear(256, 256)
+            self.register_buffer("bound", torch.tensor(1.0))
+            self.scale = torch.nn.Parameter(torch.ones(4), requires_grad=False)
+
+    for strays in (False, True):
+        net = torch.nn.Sequential(*[Clipped() for _ in range(3)])
+        for m in net:
+            m.lin.load_state_dict({"weight": rand_q((256, 256), Q4_K, ops), "bias": torch.zeros(256)}, strict=False)
+        p = nodes.GGUFModelPatcher(net, load_device=torch.device("cuda"), offload_device=torch.device("cpu"))
+        p.move_strays = strays
+        p.patch_model(device_to=torch.device("cuda"), lowvram_model_memory=1)  # nothing fits: a partial load
+        try:
+            assert getattr(net, "model_lowvram", False)
+            placed = {t.device.type for m in net for t in (m.bound, m.scale)}
+            assert placed == ({"cuda"} if strays else {"cpu"})
+            assert all(m.lin.weight.device.type == "cpu" for m in net)  # the layers themselves stay offloaded
+        finally:
+            p.unpatch_model(device_to=torch.device("cpu"))
+        assert {t.device.type for m in net for t in (m.bound, m.scale)} == {"cpu"}
+    assert nodes.CLIPLoaderGGUF.load_patcher.__code__.co_names.count("move_strays") == 1

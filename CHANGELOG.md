@@ -121,6 +121,14 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone;
 - The classic path stays the default: under VRAM pressure ComfyUI can batch cond and uncond together on the dynamic path where the classic path doesn't, and the image changes (Anima at 1536², cfg 4). Elsewhere, also in a 4 GiB memory limit, both paths give the same image.
 - Reading from the file needs ComfyUI v0.18 or newer. Options on the dynamic path work as in 0.1.3.
 
+### M10: GPT-OSS and Ming-Image text encoders, image inputs for Qwen3.5 and Gemma 4
+- GPT-OSS, Lens's text encoder, loads from llama.cpp's GGUFs (for example ggml-org's gpt-oss-20b MXFP4) through CLIPLoader (GGUF) with type `lens`. Its tokenizer is rebuilt from the file. The conditionings are within cosine 0.997–0.998 of ComfyUI's own Lens text encoder, whose experts are re-quantized to NVFP4; the GGUF keeps the experts as published (MXFP4). It loads in 2.5 s and encodes a prompt in about 8 s on a 4 GB GPU.
+- Ming-Image's and other MoE text encoders load from GGUFs with ComfyUI tensor names. ComfyUI builds their experts with an op the GGUF layers lacked, so 0.1.3 couldn't load them at all. The experts stay quantized and are dequantized one at a time, when their tokens run.
+- Qwen3.5 and Gemma 4 text encoders take image inputs from their `mmproj` (ComfyUI's text generation): both name the red square and blue circle of a test image. Gemma 4's `mmproj` also holds an audio tower, which isn't loaded yet.
+- An `mmproj` alone in its folder is used only if it fits the encoder's width: in a folder with two sizes of one model, 0.1.3 handed the larger model's `mmproj` to the smaller one, which then failed to load.
+- GGUF text encoders partly loaded onto the GPU no longer leave small parameters on the CPU that the model reads next to GPU activations (GPT-OSS's attention sinks, Gemma 4's vision clip bounds).
+- Internal: the architectures are declared in one registry (`gguf_next/arch/`), shared by the loader and `tools/convert.py`. The state dicts of everything that loaded before are byte for byte 0.1.3's (the 29 synthetic files and 10 of 12 local files; the other two are Gemma 4 E2B with its new vision tower and GPT-OSS), and `bench/e2e.py` finds no other difference.
+
 ## Next 0.1.3
 
 ### Loaders

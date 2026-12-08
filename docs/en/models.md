@@ -30,7 +30,10 @@ Checked on real files:
 | `qwen3vl` | Krea 2, FLUX.3, Qwen-Image 2.1, JoyImage, Boogu, MiniMax H3 (32B) | + `mmproj`. The 32B is detected as 32B, not as 8B |
 | `gemma2` | Lumina 2 | norm `−1` fix, sentencepiece tokenizer |
 | `gemma3` | NewBie, LTX-2 | |
-| any, with **ComfyUI tensor names** | Gemma 4 for LTX-2.5, quantized CLIP-L/G and T5 | loaded as-is |
+| `qwen35` | MOSS-Image | Gated DeltaNet fix-ups; optional `mmproj` for image inputs |
+| `gemma4` | Gemma 4 E2B, E4B, 31B in llama.cpp layout | tokenizer rebuilt; optional `mmproj` for image inputs (0.2; its audio tower isn't loaded) |
+| `gpt-oss` | Lens (gpt-oss-20b) | 0.2. The MoE experts stay quantized as published (MXFP4); tokenizer rebuilt from the file |
+| any, with **ComfyUI tensor names** | Gemma 4 for LTX-2.5, quantized CLIP-L/G and T5, Ming-Image (its experts as 3-D tensors, 0.2) | loaded as-is |
 
 Checked on real files:
 
@@ -39,15 +42,18 @@ Checked on real files:
 | Qwen2.5-VL-7B Q4_K_M + mmproj | prompt encoding is bit-identical to upstream |
 | Qwen3-VL-32B UD-Q2_K_XL + mmproj (MiniMax H3) | 902 tensors, no missing or unexpected keys, encoding, MiniMax H3 generation. city96, leejet, Nif00, molbal and ChrisColeTech fail on this file |
 | Gemma 4 12B Q5_K_M (LTX-2.5) | 682 tensors, no missing keys, encoding, LTX-2.5 generation. city96, leejet, Nif00 and ChrisColeTech fail on this file; molbal gives the same encoding |
+| gpt-oss-20b MXFP4 (ggml-org), as Lens's text encoder | the same 435 tensor names and shapes and the same tokenizer as ComfyUI's own Lens encoder file; conditionings within cosine 0.997–0.998 of that file's, whose experts are re-quantized to NVFP4; loads in 2.5 s, about 8 s per prompt on a 4 GB GPU |
+| Qwen3.5-9B Q4_K_M + mmproj, gemma-4-E2B-it Q4_K_M + mmproj (Unsloth) | asked through ComfyUI's text generation what a test image shows, both name its red square and blue circle |
 
 On a 4 GB card the Gemma 4 12B encoder for LTX-2.5 runs only on the CPU, with `--novram` (about 4 minutes per prompt on a laptop CPU). The limit is ComfyUI's encoder code, not the GGUF pack: it pads the prompt to 1024 tokens, keeps the output of all 49 layers and concatenates them. With no weights on the GPU at all that still needs more than 3.7 GB, and `--reserve-vram` does not help. Qwen3-VL-32B for MiniMax H3 runs on the GPU of the same card in the automatic mode, with a 2.8 GB peak.
 
 ### mmproj
 
-Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the encoder.
+Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the encoder; Qwen3.5 and Gemma 4 take one for image inputs.
 
 - The loader compares file names without the quant suffix: `Model.Q4_K_M.gguf` finds `Model.mmproj-f16.gguf`.
-- If no name matches and the folder holds exactly one `mmproj`, it is used only if its `clip.projector_type` fits the encoder.
+- If no name matches and the folder holds exactly one `mmproj`, it is used only if its projector type fits the encoder and, since 0.2, its width too: in a folder with two sizes of one model, 0.1.3 handed the larger model's `mmproj` to the smaller one, which then failed to load.
+- Gemma 4's `mmproj` also holds an audio tower. It isn't loaded: mapped the same way, it gave unintelligible audio in ComfyUI, while llama.cpp understood the same file.
 - Without an `mmproj`, Qwen2.5-VL loads with a warning: text works, image input does not. Qwen3-VL does not load without one.
 
 ## GGUF files
@@ -89,6 +95,6 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 
 ## Limitations
 
-- GPT-OSS (the Lens text encoder) and Ming-Image text encoders (MoE) do not load from any GGUF, in either tensor layout: ComfyUI builds their experts with `ops.MoEExperts`, which only its own quantized formats provide, not the GGUF layers. Planned for 0.2. Qwen3.5 (hybrid linear attention) and Gemma 4 in llama.cpp layout are converted (checked with Unsloth's Qwen3.5-0.8B, Qwen3.5-9B and gemma-4-E2B GGUFs; the vision towers of these two are not mapped yet).
+- Ming-Image's text encoder has no llama.cpp GGUF; it loads from GGUFs with ComfyUI tensor names. Before 0.2, neither it nor GPT-OSS loaded from any GGUF: ComfyUI builds their experts with `ops.MoEExperts`, which the GGUF layers lacked.
 - A file with llama.cpp names and an unknown arch does not load: the loader raises an error instead of returning a model with scrambled weights.
 - Large token embeddings (64k rows or more) are dequantized to fp16 on load, as in upstream. This happens a few thousand rows at a time, so it needs about as much RAM as the fp16 table itself (the Gemma 4 12B of LTX-2.5: 2.0 GB instead of 6.9 GB). Tied-embedding generation goes through ComfyUI's cast path, which can't read quantized data.

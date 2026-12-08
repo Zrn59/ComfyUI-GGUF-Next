@@ -1,6 +1,6 @@
 # (c) City96 || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 # Modified by ComfyUI-GGUF-Next: open architecture detection, more text encoders, comfy-layout passthrough,
-# own GGUF reader (gguf_next/format/reader.py) opened once per file
+# own GGUF reader (gguf_next/format/reader.py) opened once per file, architectures declared in gguf_next/arch/
 import json
 import warnings
 import logging
@@ -16,33 +16,14 @@ from .gguf_next.mappings import register_mapping
 
 _I8 = qtypes.member("I8")
 
-# Architectures we know load correctly. Diffusion models are detected by ComfyUI
-# itself from the tensor names, so unknown arch strings are accepted with a warning
-# instead of being rejected outright (this is what makes new models "just work").
-IMG_ARCH_LIST = {
-    "flux", "flux2", "flux3", "chroma", "chroma_radiance", "sd1", "sd2", "sdxl", "sd3", "aura",
-    "hidream", "hidream_o1", "cosmos", "cosmos_predict2", "anima", "ltxv", "ltxav", "hyvid",
-    "hunyuan_video", "hunyuan_video15", "hunyuan_image", "hydit", "wan", "wan2.1", "wan22",
-    "lumina2", "zimage", "ming_image", "qwen_image", "qwen_image21", "ideogram4", "krea2",
-    "minimax", "minimax_h3", "mochi", "pixart", "cogvideox", "kandinsky5", "omnigen2", "boogu",
-    "longcat_image", "ernie", "ace", "ace15", "lens", "pixeldit", "mage_flow", "moss_image",
-    "joyimage", "seedvr2", "sensenova", "trellis2", "hunyuan3d", "stable_audio", "stable_cascade",
-    "comfy_dit", # generic arch written by `convert.py --arch comfy_dit`
-}
-# llama.cpp text architectures with a known llama.cpp -> HF key mapping
-LLAMA_LIKE_ARCHS = {
-    "llama", "mistral", "mistral3", "qwen2", "qwen2vl", "qwen25vl", "qwen3", "qwen3vl",
-    "gemma2", "gemma3",
-}
-# archs whose Q/K weights were permuted by llama.cpp's LlamaModel converter
-PERMUTED_QK_ARCHS = {"llama", "mistral", "mistral3"}
-GEMMA_ARCHS = {"gemma", "gemma2", "gemma3", "gemma3n", "gemma4"}
-TXT_ARCH_LIST = {"t5", "t5encoder"} | LLAMA_LIKE_ARCHS | {"gemma4", "qwen35", "qwen3next", "gpt-oss", "t5gemma"}
-VIS_TYPE_LIST = {"clip-vision", "mmproj"}
+from .gguf_next.arch.diffusion import IMG_ARCH_LIST, detect_arch
+from .gguf_next.arch.text import (LCPP_KEY_MARKERS, LLAMA_LIKE_ARCHS, PERMUTED_QK_ARCHS, GEMMA_ARCHS, VIS_TYPE_LIST, TXT_ARCH_LIST,
+                                  T5_SD_MAP, LLAMA_SD_MAP, GEMMA3_SD_MAP, GEMMA2_SD_MAP, GEMMA4_SD_MAP, QWEN35_SD_MAP,
+                                  CLIP_VISION_SD_MAP, QWEN3_VISION_SD_MAP, MMPROJ_PROJECTORS, OPTIONAL_MMPROJ_ARCHS, text_arch)
 
-# llama.cpp-style tensor names - if none of these are present the file already
-# uses ComfyUI/HF state dict names and must not be remapped.
-LCPP_KEY_MARKERS = ("blk.", "token_embd.", "output_norm.", "enc.blk.", "v.blk.", "dec.blk.")
+# defined in this module up to 0.1.3: other packs and tools still import them from here
+_REEXPORTED = (LLAMA_LIKE_ARCHS, PERMUTED_QK_ARCHS, GEMMA_ARCHS, T5_SD_MAP, LLAMA_SD_MAP, GEMMA3_SD_MAP, GEMMA2_SD_MAP,
+               GEMMA4_SD_MAP, QWEN35_SD_MAP)
 
 def open_gguf(path):
     """One open GGUF file (the first part of a split model opens all parts). The helpers below take it, or a
@@ -243,8 +224,6 @@ def _sd_loader(reader, path, handle_prefix="model.diffusion_model.", is_text_mod
                 raise ValueError(f"This gguf file is incompatible with llama.cpp!\nConsider using safetensors or a compatible gguf file\n({path})")
         else:
             compat = "sd.cpp" if arch_str is None else arch_str
-            # import here to avoid changes to convert.py breaking regular models
-            from .tools.convert import detect_arch
             try:
                 arch_str = detect_arch(set(val[0] for val in tensors)).arch
             except Exception as e:
@@ -328,52 +307,6 @@ def _sd_loader(reader, path, handle_prefix="model.diffusion_model.", is_text_mod
     }
     return (state_dict, extra)
 
-# for remapping llama.cpp -> original key names
-T5_SD_MAP = {
-    "enc.": "encoder.",
-    ".blk.": ".block.",
-    "token_embd": "shared",
-    "output_norm": "final_layer_norm",
-    "attn_q": "layer.0.SelfAttention.q",
-    "attn_k": "layer.0.SelfAttention.k",
-    "attn_v": "layer.0.SelfAttention.v",
-    "attn_o": "layer.0.SelfAttention.o",
-    "attn_norm": "layer.0.layer_norm",
-    "attn_rel_b": "layer.0.SelfAttention.relative_attention_bias",
-    "ffn_up": "layer.1.DenseReluDense.wi_1",
-    "ffn_down": "layer.1.DenseReluDense.wo",
-    "ffn_gate": "layer.1.DenseReluDense.wi_0",
-    "ffn_norm": "layer.1.layer_norm",
-}
-
-LLAMA_SD_MAP = {
-    "blk.": "model.layers.",
-    "attn_norm": "input_layernorm",
-    "attn_q_norm.": "self_attn.q_norm.",
-    "attn_k_norm.": "self_attn.k_norm.",
-    "attn_v_norm.": "self_attn.v_norm.",
-    "attn_q": "self_attn.q_proj",
-    "attn_k": "self_attn.k_proj",
-    "attn_v": "self_attn.v_proj",
-    "attn_output": "self_attn.o_proj",
-    "ffn_up": "mlp.up_proj",
-    "ffn_down": "mlp.down_proj",
-    "ffn_gate": "mlp.gate_proj",
-    "ffn_norm": "post_attention_layernorm",
-    "token_embd": "model.embed_tokens",
-    "output_norm": "model.norm",
-    "output.weight": "lm_head.weight",
-}
-
-GEMMA3_SD_MAP = LLAMA_SD_MAP.copy()
-GEMMA3_SD_MAP.update({
-    "ffn_norm": "pre_feedforward_layernorm",
-    "post_ffw_norm": "post_feedforward_layernorm",
-    "post_attention_norm": "post_attention_layernorm",
-})
-# Gemma2 shares the 4-norm sandwich layout with Gemma3 (minus q/k norm)
-GEMMA2_SD_MAP = GEMMA3_SD_MAP
-
 def qwen3vl_detection_markers(sd):
     """Placeholder visual tensors so ComfyUI detects a Qwen3-VL text encoder whose mmproj is missing.
     Shapes match ComfyUI's vision config: 1024-wide vision for the 2B/4B, 1152 for the 8B/32B."""
@@ -383,19 +316,6 @@ def qwen3vl_detection_markers(sd):
         return {"visual.deepstack_merger_list.0.norm.weight": torch.zeros(merge_dim)}
     return {"model.visual.deepstack_merger_list.0.norm.weight": torch.zeros(merge_dim),
             "model.visual.merger.linear_fc2.weight": torch.zeros(lm_hidden, merge_dim)}
-
-# Gemma 4, llama.cpp layout -> HF names. The per-layer-input keys must be replaced before the
-# generic ones (sd_map_replace works on substrings, in order). Follows molbal/ComfyUI-GGUF (Apache-2.0).
-GEMMA4_SD_MAP = {
-    "per_layer_token_embd": "model.embed_tokens_per_layer",
-    "per_layer_model_proj": "model.per_layer_model_projection",
-    "per_layer_proj_norm": "model.per_layer_projection_norm",
-    "inp_gate": "per_layer_input_gate",
-    "layer_output_scale.weight": "layer_scalar",
-    "post_norm": "post_per_layer_input_norm",
-    ".proj.": ".per_layer_projection.",
-    **GEMMA3_SD_MAP,
-}
 
 # Gemma 4's own tokenizer.json (ComfyUI ships none, so it's rebuilt from the GGUF vocab and merges).
 GEMMA4_SPECIAL_TOKENS = (
@@ -431,6 +351,42 @@ def gemma4_tokenizer_json(tokens, merges, token_types):
     }
     return _byte_tensor(json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
+# GPT-OSS's tokenizer.json (o200k_harmony), as ComfyUI's Lens text encoder file embeds it: byte-level BPE whose vocab,
+# merges and special tokens the GGUF holds (normal tokens, merges, control tokens; the unused [PAD] slots are left
+# out), with the o200k pre-tokenizer llama.cpp calls "gpt-4o".
+O200K_PATTERN = "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"
+
+def gpt_oss_tokenizer_json(tokens, merges, token_types, pre=None):
+    if not tokens or not merges or not token_types:
+        raise ValueError("GPT-OSS GGUF has no tokenizer vocab/merges")
+    if pre not in (None, "gpt-4o"):
+        raise ValueError(f"GPT-OSS GGUF with pre-tokenizer {pre!r}, expected 'gpt-4o'")
+    data = {
+        "version": "1.0", "truncation": None, "padding": None,
+        "added_tokens": [{"id": i, "content": t, "single_word": False, "lstrip": False, "rstrip": False,
+                          "normalized": False, "special": True}
+                         for i, (t, kind) in enumerate(zip(tokens, token_types)) if kind == 3],
+        "normalizer": None,
+        "pre_tokenizer": {"type": "Sequence", "pretokenizers": [
+            {"type": "Split", "pattern": {"Regex": O200K_PATTERN}, "behavior": "Isolated", "invert": False},
+            {"type": "ByteLevel", "add_prefix_space": False, "trim_offsets": True, "use_regex": False}]},
+        "post_processor": {"type": "ByteLevel", "add_prefix_space": True, "trim_offsets": False, "use_regex": True},
+        "decoder": {"type": "ByteLevel", "add_prefix_space": True, "trim_offsets": True, "use_regex": True},
+        "model": {"type": "BPE", "dropout": None, "unk_token": None, "continuing_subword_prefix": None,
+                  "end_of_word_suffix": None, "fuse_unk": False, "byte_fallback": False, "ignore_merges": True,
+                  "vocab": {t: i for i, (t, kind) in enumerate(zip(tokens, token_types)) if kind == 1},
+                  "merges": [m.split(" ", 1) for m in merges]},
+    }
+    return _byte_tensor(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+def gguf_gpt_oss_tokenizer_loader(path):
+    logging.info("Recreating the GPT-OSS tokenizer from GGUF metadata...")
+    reader = open_gguf(path)
+    return gpt_oss_tokenizer_json(get_list_field(reader, "tokenizer.ggml.tokens", str),
+                                  get_list_field(reader, "tokenizer.ggml.merges", str),
+                                  get_list_field(reader, "tokenizer.ggml.token_type", int),
+                                  pre=get_field(reader, "tokenizer.ggml.pre", str))
+
 def _byte_tensor(data):
     """The bytes as a uint8 tensor: torch.ByteTensor(list(data)) without a Python int per byte (a Gemma 4
     tokenizer.json is ~30 MB)."""
@@ -448,53 +404,6 @@ def gguf_gemma4_tokenizer_loader(path):
     )
     del reader
     return out
-
-# Qwen3.5 (hybrid Gated DeltaNet + full attention), llama.cpp layout -> HF names.
-# Ported from leejet/ComfyUI-GGUF (Apache-2.0).
-QWEN35_SD_MAP = {
-    "attn_qkv": "linear_attn.in_proj_qkv",
-    "attn_gate": "linear_attn.in_proj_z",
-    "ssm_alpha": "linear_attn.in_proj_a",
-    "ssm_beta": "linear_attn.in_proj_b",
-    "ssm_conv1d": "linear_attn.conv1d",
-    "ssm_dt.bias": "linear_attn.dt_bias",
-    "ssm_norm": "linear_attn.norm",
-    "ssm_out": "linear_attn.out_proj",
-    "ssm_a": "linear_attn.A_log",
-    "post_attention_norm": "post_attention_layernorm",
-    **LLAMA_SD_MAP,
-    "blk.": "model.language_model.layers.",
-    "token_embd": "model.language_model.embed_tokens",
-    "output_norm": "model.language_model.norm",
-}
-
-CLIP_VISION_SD_MAP = {
-    "mm.": "visual.merger.mlp.",
-    "v.post_ln.": "visual.merger.ln_q.",
-    "v.patch_embd": "visual.patch_embed.proj",
-    "v.blk.": "visual.blocks.",
-    "ffn_up": "mlp.up_proj",
-    "ffn_down": "mlp.down_proj",
-    "ffn_gate": "mlp.gate_proj",
-    "attn_out.": "attn.proj.",
-    "ln1.": "norm1.",
-    "ln2.": "norm2.",
-}
-
-QWEN3_VISION_SD_MAP = {
-    "mm.0.": "visual.merger.linear_fc1.",
-    "mm.2.": "visual.merger.linear_fc2.",
-    "v.post_ln.": "visual.merger.norm.",
-    "v.position_embd.": "visual.pos_embed.",
-    "v.patch_embd": "visual.patch_embed.proj",
-    "v.blk.": "visual.blocks.",
-    "ffn_up": "mlp.linear_fc1",
-    "ffn_down": "mlp.linear_fc2",
-    "attn_qkv.": "attn.qkv.",
-    "attn_out.": "attn.proj.",
-    "ln1.": "norm1.",
-    "ln2.": "norm2.",
-}
 
 def sd_map_replace(raw_sd, key_map):
     sd = {}
@@ -585,6 +494,16 @@ def qwen35_corrections(sd):
         sd[key] = value
     return sd
 
+def gpt_oss_corrections(sd):
+    # llama.cpp's GptOssModel split the interleaved gate_up expert bank into gate (even rows) and up (odd rows). The
+    # weights stay two banks (GGMLOps.MoEExperts weight / weight_odd, no copy); the biases go back to one, interleaved.
+    for key in [k for k in sd if k.endswith(".mlp.experts.gate_up_proj.bias_odd")]:
+        up = _plain(sd.pop(key)).float()
+        gate_key = key[:-len("_odd")]
+        gate = _plain(sd[gate_key]).float()
+        sd[gate_key] = torch.stack((gate, up), dim=-1).reshape(gate.shape[0], -1)
+    return sd
+
 def strip_quant_suffix(name):
     pattern = r"[-_.]?(?:ud-)?i?q[0-9]_[a-z0-9_\-]{1,8}$"
     match = re.search(pattern, name, re.IGNORECASE)
@@ -595,23 +514,20 @@ def strip_quant_suffix(name):
             name = name[:-len(suffix)]
     return name
 
-# llama.cpp mmproj projector types accepted per text encoder arch
-MMPROJ_PROJECTORS = {
-    "qwen2vl": {"qwen2vl_merger", "qwen2.5vl_merger"},
-    "qwen25vl": {"qwen2vl_merger", "qwen2.5vl_merger"},
-    "qwen3vl": {"qwen3vl_merger"},
-    "qwen35": {"qwen3vl_merger"},
-}
-# text encoders that are mostly used for text only: a missing mmproj is a warning, not an error
-OPTIONAL_MMPROJ_ARCHS = {"qwen3vl", "qwen35"}
-
 def _mmproj_projector(path):
-    try:
-        return get_field(open_gguf(path), "clip.projector_type", str)
-    except Exception:
-        return None
+    return _mmproj_info(path)[0]
 
-def find_mmproj(path, expected_projectors=None):
+def _mmproj_info(path):
+    """(projector type, projection width) of an mmproj file, None where unknown."""
+    try:
+        reader = open_gguf(path)
+        # files with vision and audio towers name each tower's projector (Gemma 4: clip.vision.projector_type)
+        projector = get_field(reader, "clip.projector_type", str) or get_field(reader, "clip.vision.projector_type", str)
+        return projector, get_field(reader, "clip.vision.projection_dim", int)
+    except Exception:
+        return None, None
+
+def find_mmproj(path, expected_projectors=None, expected_dim=None):
     # get name to match w/o quant suffix
     tenc_fname = os.path.basename(path)
     tenc = os.path.splitext(tenc_fname)[0].lower()
@@ -630,13 +546,16 @@ def find_mmproj(path, expected_projectors=None):
             target.append(fname)
 
     # names don't line up (renamed files): fall back to the only mmproj in the folder,
-    # but only if it is the right kind of projector for this text encoder
+    # but only if it is the right kind of projector for this text encoder, and of its size (a folder holding two
+    # sizes of one model, the mmproj of the other: its tower doesn't fit, 0.1.3 failed to load the encoder)
     if len(target) == 0 and len(candidates) == 1:
-        projector = _mmproj_projector(os.path.join(root, candidates[0]))
-        if expected_projectors is None or projector in expected_projectors:
-            target = candidates
-        else:
+        projector, dim = _mmproj_info(os.path.join(root, candidates[0]))
+        if expected_projectors is not None and projector not in expected_projectors:
             logging.warning(f"Ignoring '{candidates[0]}': projector type {projector!r} doesn't match this text encoder")
+        elif expected_dim is not None and dim is not None and dim != expected_dim:
+            logging.warning(f"Ignoring '{candidates[0]}': it projects to {dim}, this text encoder is {expected_dim} wide")
+        else:
+            target = candidates
 
     if len(target) == 0:
         return None, tenc
@@ -647,7 +566,11 @@ def find_mmproj(path, expected_projectors=None):
 def gguf_mmproj_loader(path, arch=None):
     # Reverse version of Qwen2VLVisionModel.modify_tensors
     logging.info("Attempting to find mmproj file for text encoder...")
-    target, tenc = find_mmproj(path, MMPROJ_PROJECTORS.get(arch))
+    try:
+        width = get_field(open_gguf(path), f"{arch}.embedding_length", int) if arch else None
+    except Exception:
+        width = None
+    target, tenc = find_mmproj(path, MMPROJ_PROJECTORS.get(arch), expected_dim=width)
     if target is None:
         if arch in OPTIONAL_MMPROJ_ARCHS:
             logging.warning(f"ComfyUI-GGUF: no mmproj for '{os.path.basename(path)}' (matching:'{tenc}'), text works but image inputs won't")
@@ -657,6 +580,8 @@ def gguf_mmproj_loader(path, arch=None):
 
     logging.info(f"Using mmproj '{os.path.basename(target)}' for text encoder '{os.path.basename(path)}'.")
     vsd, extra = gguf_sd_loader(target, is_text_model=True)
+    if extra["metadata"].get("clip.vision.projector_type") == "gemma4v":
+        return gemma4_mmproj_sd(vsd)
 
     # concat 4D to 5D
     if "v.patch_embd.weight.1" in vsd:
@@ -702,6 +627,61 @@ def gguf_mmproj_loader(path, arch=None):
         vsd = {k: v for k, v in vsd.items() if not re.search(r"\.attn_[qkv]\.", k)}
 
     return vsd
+
+# Gemma 4's vision tower (llama.cpp's "gemma4v" mmproj) -> ComfyUI's names (comfy/text_encoders/gemma4.py), found with
+# gguf-py's tensor map: llama.cpp's v.blk.N.* name -> ComfyUI's, in order (substrings of the name after the block number).
+# Linears with clip bounds (input_max ...) are ComfyUI ClippedLinears: their weight is .linear.weight. The same files
+# hold the audio tower ("gemma4a"); it is left out: mapped the same way, it gave unintelligible audio in ComfyUI while
+# llama.cpp understood the same file (M10), and the cause wasn't found.
+GEMMA4_VISION_MAP = (
+    ("attn_q_norm.", "self_attn.q_norm."), ("attn_k_norm.", "self_attn.k_norm."),
+    ("attn_q.", "self_attn.q_proj."), ("attn_k.", "self_attn.k_proj."), ("attn_v.", "self_attn.v_proj."),
+    ("attn_out.", "self_attn.o_proj."), ("attn_post_norm.", "post_attention_layernorm."),
+    ("ffn_gate.", "mlp.gate_proj."), ("ffn_up.", "mlp.up_proj."), ("ffn_down.", "mlp.down_proj."),
+    ("ffn_post_norm.", "post_feedforward_layernorm."), ("ln1.", "input_layernorm."), ("ln2.", "pre_feedforward_layernorm."),
+)
+GEMMA4_VISION_KEYS = {
+    "v.patch_embd.weight": "vision_model.patch_embedder.input_proj.weight",
+    "v.position_embd.weight": "vision_model.patch_embedder.position_embedding_table",
+    "mm.input_projection.weight": "multi_modal_projector.embedding_projection.weight",
+}
+_CLIP_BOUNDS = (".input_max", ".input_min", ".output_max", ".output_min")
+
+def gemma4_mmproj_sd(vsd):
+    """Reverse llama.cpp's Gemma4VisionAudioModel for the vision tower: names (above); clip bounds stored as [1] are
+    scalars again; the patch embedding goes from the conv layout [n, 3, p, p] back to its linear [n, p * p * 3]."""
+    clipped = {k[:-len(".input_max")] for k in vsd if k.endswith(".input_max")}
+    out, audio = {}, 0
+    for k, v in vsd.items():
+        if k.startswith(("a.", "mm.a.")):
+            audio += 1
+            continue
+        name = GEMMA4_VISION_KEYS.get(k)
+        if name is None:
+            m = re.match(r"v\.blk\.(\d+)\.(.+)$", k)
+            if m is None:
+                logging.warning(f"ComfyUI-GGUF: unknown Gemma 4 mmproj tensor {k}, skipped")
+                continue
+            block, rest = m.groups()
+            for src, dst in GEMMA4_VISION_MAP:
+                if rest.startswith(src):
+                    rest = dst + rest[len(src):]
+                    break
+            else:
+                logging.warning(f"ComfyUI-GGUF: unknown Gemma 4 mmproj tensor {k}, skipped")
+                continue
+            if k.rsplit(".", 1)[0] in clipped and k.endswith(".weight"):
+                rest = rest[:-len("weight")] + "linear.weight"
+            name = f"vision_model.encoder.layers.{block}.{rest}"
+        if k.endswith(_CLIP_BOUNDS):
+            v = torch.Tensor(dequantize_tensor(v, dtype=torch.float32)).reshape(())
+        elif k == "v.patch_embd.weight":
+            v = torch.Tensor(dequantize_tensor(v, dtype=torch.float32))
+            v = v.permute(0, 2, 3, 1).reshape(v.shape[0], -1)
+        out[name] = v
+    if audio:
+        logging.info(f"ComfyUI-GGUF: the mmproj's audio tower ({audio} tensors) is not loaded: audio inputs aren't supported from GGUF yet")
+    return out
 
 def gguf_tokenizer_loader(path, temb_shape):
     # convert gguf tokenizer to spiece
@@ -867,72 +847,66 @@ def gguf_clip_loader(path):
                 sd[k] = dequantize_table(sd[k], dtype=torch.float16)
         return sd
 
-    if arch in {"t5", "t5encoder"}:
-        temb_key = "token_embd.weight"
-        if temb_key in sd and sd[temb_key].shape == (256384, 4096):
-            # non-standard Comfy-Org tokenizer
-            sd["spiece_model"] = gguf_tokenizer_loader(reader, sd[temb_key].shape)
-            # TODO: dequantizing token embed here is janky but otherwise we OOM due to tensor being massive.
-            logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
-        sd = sd_map_replace(sd, T5_SD_MAP)
-    elif arch in LLAMA_LIKE_ARCHS:
-        # TODO: pass model_options["vocab_size"] to loader somehow
-        temb_key = "token_embd.weight"
-        if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
-            if arch in PERMUTED_QK_ARCHS and sd[temb_key].shape[0] == 131072:
-                # non-standard Comfy-Org tokenizer (Mistral Small 3.x / Ministral 3)
-                sd["tekken_model"] = gguf_tekken_tokenizer_loader(reader, sd[temb_key].shape)
-            elif arch in GEMMA_ARCHS:
-                sd["spiece_model"] = gguf_gemma_tokenizer_loader(reader)
-            # See note above for T5.
-            logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
-
-        if arch == "gemma3":
-            sd = sd_map_replace(sd, GEMMA3_SD_MAP)
-            sd = gemma_norm_corrections(sd)
-        elif arch == "gemma2":
-            sd = sd_map_replace(sd, GEMMA2_SD_MAP)
-            sd = gemma_norm_corrections(sd)
-        else:
-            sd = sd_map_replace(sd, LLAMA_SD_MAP)
-
-        if arch in PERMUTED_QK_ARCHS:
-            n_head, n_head_kv = _head_counts(metadata, arch)
-            sd = llama_permute(sd, n_head, n_head_kv) # L3 / Mistral / Ministral
-
-        if arch in {"qwen2vl", "qwen25vl", "qwen3vl"}:
-            vsd = gguf_mmproj_loader(path, arch)
-            if arch == "qwen3vl" and not vsd:
-                # text-only use (Krea 2, FLUX.3 klein, Ideogram 4 prompts) works without the mmproj:
-                # add the two visual tensors ComfyUI detects Qwen3-VL by. Follows molbal/ComfyUI-GGUF.
-                vsd = qwen3vl_detection_markers(sd)
-            elif arch == "qwen3vl":
-                # ComfyUI expects HF layout (model.visual.*) for the 4B/8B variants and a
-                # flat layout (visual.*) for the truncated 32B MiniMax-H3 encoder.
-                hidden = metadata.get("qwen3vl.embedding_length")
-                if hidden in (2560, 4096):
-                    vsd = {f"model.{k}": v for k, v in vsd.items()}
-            sd.update(vsd)
-    elif arch == "gemma4":
-        temb_key = "token_embd.weight"
-        if "tokenizer_json" not in sd:
-            sd["tokenizer_json"] = gguf_gemma4_tokenizer_loader(reader)
-        if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
-            logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
-        sd.pop("rope_freqs.weight", None) # ComfyUI computes Gemma 4's RoPE frequencies itself
-        sd = sd_map_replace(sd, GEMMA4_SD_MAP)
-    elif arch == "qwen35":
-        temb_key = "token_embd.weight"
-        if temb_key in sd and sd[temb_key].shape[0] >= (64 * 1024):
-            logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
-            sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
-        sd = sd_map_replace(sd, QWEN35_SD_MAP)
-        sd = qwen35_corrections(sd)
-        # the vision tower is optional: text-only workflows don't need the mmproj
-        sd.update(gguf_mmproj_loader(path, arch))
-    else:
+    spec = text_arch(arch)
+    if spec is None:
         logging.warning(f"ComfyUI-GGUF: no llama.cpp key mapping for text architecture {arch!r}, loading tensor names as-is")
+        return sd
+    return apply_text_arch(spec, arch, reader, path, sd, metadata)
+
+# Tokenizer blobs rebuilt from GGUF metadata (gguf_next/arch/text.py names them): (reader, token table shape) -> tensor
+TOKENIZERS = {
+    "t5_spiece": lambda reader, shape: gguf_tokenizer_loader(reader, shape),
+    "tekken": lambda reader, shape: gguf_tekken_tokenizer_loader(reader, shape),
+    "gemma_spiece": lambda reader, shape: gguf_gemma_tokenizer_loader(reader),
+    "gemma4_json": lambda reader, shape: gguf_gemma4_tokenizer_loader(reader),
+    "gpt_oss_json": lambda reader, shape: gguf_gpt_oss_tokenizer_loader(reader),
+}
+
+# What llama.cpp's converters changed in the values, undone after the key mapping: (sd, arch, metadata) -> sd
+FIXUPS = {
+    "llama_permute": lambda sd, arch, metadata: llama_permute(sd, *_head_counts(metadata, arch)),
+    "gemma_norms": lambda sd, arch, metadata: gemma_norm_corrections(sd),
+    "qwen35": lambda sd, arch, metadata: qwen35_corrections(sd),
+    "gpt_oss": lambda sd, arch, metadata: gpt_oss_corrections(sd),
+}
+
+def _token_table_holds(when, shape):
+    if shape is None:
+        return False
+    if when == "umt5":
+        return shape == (256384, 4096)
+    if when == "large":
+        return shape[0] >= (64 * 1024)
+    if when == "rows131072":
+        return shape[0] >= (64 * 1024) and shape[0] == 131072
+    raise ValueError(f"unknown token table condition {when!r}")
+
+def apply_text_arch(spec, arch, reader, path, sd, metadata):
+    """A text encoder in llama.cpp's layout as ComfyUI's state dict, by its TextArch (gguf_next/arch/text.py)."""
+    temb_key = "token_embd.weight"
+    shape = tuple(sd[temb_key].shape) if temb_key in sd else None
+    for tok in spec.tokenizers:
+        if (tok.key not in sd) if tok.when == "absent" else _token_table_holds(tok.when, shape):
+            sd[tok.key] = TOKENIZERS[tok.builder](reader, shape)
+    if spec.embed is not None and _token_table_holds(spec.embed, shape):
+        # dequantizing token embed here is janky but otherwise we OOM due to tensor being massive.
+        logging.warning(f"Dequantizing {temb_key} to prevent runtime OOM.")
+        sd[temb_key] = dequantize_table(sd[temb_key], dtype=torch.float16)
+    for key in spec.drop:
+        sd.pop(key, None)
+    if spec.key_map is not None:
+        sd = sd_map_replace(sd, spec.key_map)
+    for name in spec.fixups:
+        sd = FIXUPS[name](sd, arch, metadata)
+    if spec.vision is not None:
+        vsd = gguf_mmproj_loader(path, arch)
+        if not vsd and spec.vision.markers:
+            # text-only use works without the mmproj: add the visual tensors ComfyUI detects the encoder by.
+            # Follows molbal/ComfyUI-GGUF.
+            vsd = qwen3vl_detection_markers(sd)
+        elif vsd and metadata.get(f"{arch}.embedding_length") in spec.vision.model_prefix_hidden:
+            # ComfyUI expects HF layout (model.visual.*) for the 4B/8B variants and a
+            # flat layout (visual.*) for the truncated 32B MiniMax-H3 encoder.
+            vsd = {f"model.{k}": v for k, v in vsd.items()}
+        sd.update(vsd)
     return sd

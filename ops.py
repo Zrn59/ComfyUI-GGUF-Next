@@ -127,18 +127,26 @@ def _dequant_on_copy_torch_function(cls, func, types, args=(), kwargs=None):
 
 _BASE_TORCH_FUNCTION = torch.Tensor.__torch_function__.__func__
 
-def dequantize_bare_tensors(root, dtype):
+def dequantize_bare_tensors(root, dtype, plain_unquantized=False):
     """Dequantize quantized tensors that ended up outside a GGML layer: bare nn.Parameters and
     buffers such as Fibo2's perceiver.latent_queries, scale_shift_table or modulation.
     dequant_on_copy() covers this when the state dict is copied into the model, but ComfyUI's
     dynamic VRAM loader assigns the tensors instead (load_state_dict(assign=True)), which would
-    leave raw quant blocks (e.g. BF16 as uint8 bytes) in the model. Returns the number fixed."""
+    leave raw quant blocks (e.g. BF16 as uint8 bytes) in the model. Returns the number fixed.
+    plain_unquantized: unquantized ones (F32, F16) become plain tensors too, same storage: an assigned GGMLTensor
+    hands its class to everything computed from it (GPT-OSS's router and attention sinks, the text encoder's output),
+    and GGMLTensor.clone() returns the tensor itself."""
     fixed = 0
     for module in root.modules():
-        owned = ("weight", "bias") if isinstance(module, GGMLLayer) else ()
+        owned = module.ggml_params if isinstance(module, GGMLLayer) else ()
         for store, is_param in ((module._parameters, True), (module._buffers, False)):
             for name, t in list(store.items()):
-                if t is None or name in owned or not isinstance(t, GGMLTensor) or not is_quantized(t):
+                if t is None or name in owned or not isinstance(t, GGMLTensor):
+                    continue
+                if not is_quantized(t):
+                    if plain_unquantized:
+                        plain = t.as_subclass(torch.Tensor)
+                        store[name] = torch.nn.Parameter(plain, requires_grad=False) if is_param else plain
                     continue
                 new = dequantize_tensor(t, dtype=dtype)
                 if isinstance(new, GGMLTensor):
@@ -173,6 +181,7 @@ class GGMLLayer(torch.nn.Module):
     This (should) be responsible for de-quantizing on the fly
     """
     comfy_cast_weights = True
+    ggml_params = ("weight", "bias") # dequantized by the layer itself (dequantize_bare_tensors leaves them)
     dequant_dtype = None
     patch_dtype = None
     largest_layer = False
@@ -498,6 +507,104 @@ class GGMLOps(comfy.ops.manual_cast):
         def forward_ggml_cast_weights(self, input):
             weight, bias = self.cast_bias_weight(input)
             return torch.nn.functional.group_norm(input, self.num_groups, weight, bias, self.eps)
+
+    class MoEExperts(GGMLLayer):
+        """
+        A bank of E expert weights, as ComfyUI's ops.MoEExperts takes it (PLAN.md M10): weight [E, out, in] (a GGUF
+        tensor with three dimensions, quantized along `in`), bias [E, out]. GPT-OSS (Lens) and Ming-Image text encoders
+        build their experts with it, and ComfyUI defines it only in its own quantized ops, so 0.1.3 couldn't build them.
+        The bank stays quantized and where ComfyUI put it: an expert's blocks go to the input's device and are
+        dequantized when its tokens run (ComfyUI's moe_experts_forward), so an offloaded bank never needs its whole
+        size in VRAM (a GPT-OSS 20B layer: 420 MB of MXFP4 blocks, one expert 4.4 MB). weight_odd: a second bank whose rows go
+        between weight's (row 2j from weight, 2j + 1 from weight_odd), llama.cpp's split of GPT-OSS's gate_up bank,
+        kept apart instead of copied into one.
+        """
+        ggml_params = ("weight", "weight_odd", "bias")
+
+        def __init__(self, num_experts, in_features, out_features, bias=True, device=None, dtype=None):
+            torch.nn.Module.__init__(self)
+            self.num_experts, self.in_features, self.out_features = num_experts, in_features, out_features
+            self.weight = None
+            self.bias = None
+            self.weight_odd = None
+            self._resident = None
+
+        def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):
+            odd_key = prefix + "weight_odd"
+            odd = state_dict.get(odd_key)
+            rest = {k: v for k, v in state_dict.items() if k != odd_key}
+            self.ggml_load_from_state_dict(rest, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
+            if odd is not None:
+                self.weight_odd = torch.nn.Parameter(odd, requires_grad=False)
+            if self.weight is None:
+                missing_keys.append(prefix + "weight")
+
+        def _save_to_state_dict(self, destination, prefix, keep_vars):
+            if not self.is_ggml_quantized():
+                return torch.nn.Module._save_to_state_dict(self, destination, prefix, keep_vars)
+            # a fake state dict for VRAM estimation (GGMLLayer.ggml_save_to_state_dict): the bank's raw size, and
+            # the dequantization of one expert, not of the whole bank
+            for name in ("weight", "weight_odd", "bias"):
+                t = getattr(self, name)
+                if t is not None:
+                    destination[prefix + name] = torch.zeros_like(t, device=torch.device("meta"))
+            if self.largest_layer:
+                rows = self._rows_per_expert() * (2 if self.weight_odd is not None else 1)
+                destination[prefix + "temp.weight"] = torch.empty(rows, self.in_features, device=torch.device("meta"), dtype=torch.float16)
+
+        def _rows_per_expert(self):
+            shape = getattr(self.weight, "tensor_shape", self.weight.shape)
+            return int(shape[1])
+
+        def is_ggml_quantized(self, *, weight=None, bias=None):
+            return super().is_ggml_quantized(weight=weight, bias=bias) or is_quantized(self.weight_odd)
+
+        @contextlib.contextmanager
+        def bank_resident(self, input):
+            """The bias on the input's device for the duration (expert_linear reuses it). With weight patches (a LoRA
+            on the experts) the whole bank is dequantized and patched once instead."""
+            device, dtype = input.device, input.dtype
+            banks = [self.get_weight(bank.to(device), dtype) if bank is not None and getattr(bank, "patches", []) else bank
+                     for bank in (self.weight, self.weight_odd)]
+            bias = None if self.bias is None else _cast_to(self.get_weight(self.bias.to(device), dtype), dtype, device, copy=False)
+            self._resident = (banks[0], banks[1], bias)
+            try:
+                yield self
+            finally:
+                self._resident = None
+
+        def _expert(self, bank, i, dtype, device=None):
+            rows = self._rows_per_expert()
+            if not isinstance(bank, GGMLTensor):  # dequantized already (patched bank) or a plain tensor
+                return bank[i].to(device=device, dtype=dtype)
+            raw = bank.as_subclass(torch.Tensor)[i]
+            if device is not None:
+                raw = raw.to(device)
+            if not is_quantized(bank):
+                return raw.to(dtype)
+            q = GGMLTensor(raw, tensor_type=bank.tensor_type, tensor_shape=torch.Size((rows, self.in_features)))
+            dequant_dtype, _, compile = self.options_in_effect()
+            return torch.Tensor(dequantize_tensor(q, dtype, dequant_dtype, compile=compile))
+
+        def expert_weight(self, i, dtype=None, device=None):
+            """Expert i's weight [out, in], dequantized."""
+            dtype = dtype or torch.float32
+            first = self._expert(self.weight, i, dtype, device)
+            if self.weight_odd is None:
+                return first
+            odd = self._expert(self.weight_odd, i, dtype, device)
+            return torch.stack((first, odd), dim=1).reshape(-1, self.in_features)
+
+        def expert_linear(self, input, i):
+            """input @ expert i's weight^T (+ its bias), as ComfyUI's MoEExperts.expert_linear."""
+            if self._resident is None:
+                with self.bank_resident(input):
+                    return self.expert_linear(input, i)
+            bank, odd, bias = self._resident
+            weight = self._expert(bank, i, input.dtype, input.device)
+            if odd is not None:
+                weight = torch.stack((weight, self._expert(odd, i, input.dtype, input.device)), dim=1).reshape(-1, self.in_features)
+            return torch.nn.functional.linear(input, weight, None if bias is None else bias[i])
 
 def is_unallocated(t):
     """The placeholder of a large embedding table that hasn't been loaded (GGMLOps.Embedding)."""
