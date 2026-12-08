@@ -117,7 +117,7 @@ jobs:
         run: git clone --depth 1 --branch v0.46.4 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
       - name: Checkout benchmark repo (outside workspace to avoid setuptools conflict)
         run: |
-          git clone https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark ../bench
+          git clone https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark $HOME/bench
       - name: Install main package
         run: |
           pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu
@@ -126,8 +126,8 @@ jobs:
           pip install -e .
       - name: Install benchmark package
         run: |
-          pip install -e ../bench/bench
+          pip install -e $HOME/bench/bench
       - name: Compare current code vs 0.1.3
         env:
           COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
-        run: python ../bench/bench/compare.py --scenarios kernels,state_dicts,layers --devices cpu
+        run: python $HOME/bench/bench/compare.py --scenarios kernels,state_dicts,layers --devices cpu
