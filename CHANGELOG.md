@@ -13,7 +13,7 @@ A ground-up redesign of everything behind the six nodes, milestone by milestone.
 - **`dynamic_vram`** reads GGUF weights straight from the file: LTX-2.5 Q4_K_M, larger than RAM, 13.7 → 8.0 and 18.3 → 9.5 s/step. It stays off by default: under VRAM pressure ComfyUI may batch differently there, which changes the image.
 - **New nodes**: GGUF Legacy Processing (v0.1.3); GGUF Backend Options, opt-in processing that changes results a little (`precise_dequant`, `lora_mode` bypass, `lora_vram_reserve`); GGUF Inspect, a report on a loaded model.
 - **Found**: the default LoRA path, in 0.1.3 and city96's pack alike, loses part of a LoRA whose change is below bf16's resolution (Anima's turbo LoRA: 71% arrives in the median layer). Backend Options' bypass and `precise_dequant` keep all of it; the default stays 0.1.3's.
-- **Tools**: `convert.py` converts one tensor at a time (a 4.2 GB model: 21 → 7.5 s, 4.4 → 0.4 GB, the same bytes) and needs no `fix_5d_tensors.py` step for Wan and HunyuanVideo; the llama.cpp patch is generated from the pack's architecture list.
+- **Tools**: `convert.py` converts one tensor at a time (a 4.2 GB model: 21 → 7.5 s, 4.4 → 0.4 GB, the same bytes) and needs no `fix_5d_tensors.py` step for Wan and HunyuanVideo; the llama.cpp patch is generated from the pack's architecture list. 0-element marker tensors (e.g. Qwen-Image-Edit-2511's `__index_timestep_zero__`) are preserved through quantization with their full shape.
 - **Requirements** unchanged: ComfyUI v0.3.68 or newer, `gguf>=0.13.0`.
 
 The details below are grouped by milestone, in the order they were done.
@@ -177,6 +177,7 @@ The details below are grouped by milestone, in the order they were done.
 
 ### Tools
 - `lcpp.patch` is ported from llama.cpp `b3962` to `v1.1.0`. The image archs and their quantization rules are the same: on a cut-down Anima (`cosmos`) every tensor gets the same type as with the old patch in Q4_0, Q5_0, Q3_K_M, Q4_K_S, Q4_K_M, Q5_K_M and Q8_0, as does the same file written as `comfy_dit` in Q4_0 and Q4_K_M; small SD3 and Wan files keep their 3-dim `pos_embed` / `modulation` tensors; the results load with `gguf_sd_loader`. llama.cpp's `--tensor-type PATTERN=TYPE` and `--tensor-type-file` now work for image models and win over the patch's rules (for example `--tensor-type "mlp\.layer2=q4_0"` keeps the Anima MLP down projection at Q4_0 instead of Q4_1, as asked in [Discussion 1](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/1)); `--pure` turns the rules off. IQ3_XS is refused like the other IQ file types. `tools/README.md` has the new build steps.
+- **0-element tensors preserved**: the patch now skips `GGML_ASSERT(ne>0)` for empty tensors (e.g. Qwen-Image-Edit-2511's `__index_timestep_zero__` with shape `[0,1,1,1]`). `gguf_tensor_info.n_dims` stores the original dimension count through read/write/quantize. `gguf_add_tensor_ex` / `gguf_get_tensor_ndims` API preserves it in `llama-quantize`. The tensor survives quantization with its full shape intact so ComfyUI detects the pipeline correctly.
 
 ## Next 0.1.2
 
