@@ -371,14 +371,12 @@ def ggml_aware_cast_bias_weight(s, *args, **kwargs):
     # comfy.ops.cast_bias_weight's parameters after `s` differ between ComfyUI versions (offloadable, compute_dtype,
     # want_requant came later), so the call is passed on exactly as made: 0.1.3 always passed offloadable, which
     # ComfyUI before v0.3.68 doesn't take
-    if isinstance(s, GGMLLayer) and s.is_ggml_quantized():
+    if isinstance(s, GGMLLayer):
         a = dict(zip(_CAST_PARAMS, args))
         a.update((k, kwargs[k]) for k in _CAST_PARAMS if k in kwargs)
         weight, bias = s.cast_bias_weight(a.get("input"), dtype=a.get("dtype"), device=a.get("device"), bias_dtype=a.get("bias_dtype"))
         return (weight, bias, None) if a.get("offloadable", False) else (weight, bias)
     out = _COMFY_CAST_BIAS_WEIGHT(s, *args, **kwargs)
-    if isinstance(s, GGMLLayer): # unquantized GGUF weights (F32/F16 norms) are still GGMLTensors: hand out plain
-        out = (_plain(out[0]), _plain(out[1])) + tuple(out[2:]) # tensors, fused kernels under torch.compile reject the subclass
     return out
 
 if getattr(comfy.ops.cast_bias_weight, "__name__", "") != "ggml_aware_cast_bias_weight":
