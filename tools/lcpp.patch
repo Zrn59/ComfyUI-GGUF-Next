@@ -15,7 +15,7 @@ diff --git a/ggml/include/gguf.h b/ggml/include/gguf.h
 index b3a1e12..67cbb04 100644
 --- a/ggml/include/gguf.h
 +++ b/ggml/include/gguf.h
-@@ -165,6 +165,10 @@ extern "C" {
+@@ -165,6 +165,12 @@ extern "C" {
      // after changing a tensor's type, the offsets of all tensors with higher indices are immediately recalculated
      //   in such a way that the tensor data remains as one contiguous block (except for padding)
      GGML_API void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggml_type type);
@@ -40,7 +40,7 @@ index 1a57b60..5d845ce 100644
  };
  
  struct gguf_context {
-@@ -1433,6 +1434,25 @@ void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggm
+@@ -1433,6 +1434,49 @@ void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggm
      }
  }
  
@@ -90,7 +90,35 @@ index 1a57b60..5d845ce 100644
  void gguf_set_tensor_data(struct gguf_context * ctx, const char * name, const void * data) {
      const int64_t tensor_id = gguf_find_tensor(ctx, name);
      if (tensor_id < 0) {
-@@ -1531,7 +1550,21 @@ struct gguf_writer_base {
+@@ -1531,7 +1575,7 @@ struct gguf_writer_base {
+     void write_tensor_meta(const struct gguf_tensor_info & info) {
+         write(info.t.name);
+ 
+-        const uint32_t n_dims = ggml_n_dims(&info.t);
++        const uint32_t n_dims = std::max<uint32_t>(ggml_n_dims(&info.t), info.n_dims);
+         write(n_dims);
+ 
+         for (uint32_t j = 0; j < n_dims; ++j) {
+@@ -650,17 +694,18 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
+             if (ok && !seen_tensor_names.insert(name).second) {
+                 GGML_LOG_ERROR("%s: duplicate tensor name '%s' for tensor %" PRIi64 "\n", __func__, info.t.name, i);
+                 ok = false;
+                 break;
+             }
+         }
+         if (!ok) {
+             break;
+         }
+ 
+         // tensor shape
+         {
+             uint32_t n_dims = 0;
+             ok = ok && gr.read(n_dims);
++            info.n_dims = n_dims; // Store original number of dimensions from file
+             if (n_dims > GGML_MAX_DIMS) {
+                 GGML_LOG_ERROR("%s: tensor '%s' has invalid number of dimensions: %" PRIu32 " > %" PRIu32 "\n",
+                     __func__, info.t.name, n_dims, GGML_MAX_DIMS);
+@@ -1555,12 +1600,29 @@ struct gguf_writer_base {
      void write_tensor_meta(const struct gguf_tensor_info & info) {
          write(info.t.name);
  
@@ -120,23 +148,6 @@ index 1a57b60..5d845ce 100644
          write(info.t.type);
          write(info.offset);
      }
-@@ -630,6 +663,7 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
-             }
-             if (ok && !seen_tensor_names.insert(name).second) {
-                 GGML_LOG_ERROR("%s: duplicate tensor name '%s' for tensor %" PRIi64 "\n", __func__, info.t.name, i);
-+                ok = false;
-                 break;
-             }
-         }
-@@ -660,6 +694,7 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
-         // tensor shape
-         {
-             uint32_t n_dims = 0;
-             ok = ok && gr.read(n_dims);
-+            info.n_dims = n_dims; // Store original number of dimensions from file
-             if (n_dims > GGML_MAX_DIMS) {
-                 GGML_LOG_ERROR("%s: tensor '%s' has invalid number of dimensions: %" PRIu32 " > %" PRIu32 "\n",
-                     __func__, info.t.name, n_dims, GGML_MAX_DIMS);
 diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
 index 53889e0..4896057 100644
 --- a/src/llama-arch.cpp
@@ -182,7 +193,7 @@ index 53889e0..4896057 100644
      }
  }
  
-+// ComfyUI-GGUF-Next: image/video diffusion models
++// ComfyUI-GGUF-Next: image/video diffusion models from tools/convert.py
 +bool llm_arch_is_image(const llm_arch & arch) {
 +    switch (arch) {
 +        case LLM_ARCH_FLUX:
@@ -339,7 +350,7 @@ diff --git a/src/llama.cpp b/src/llama.cpp
 index cee6a7d..e144b44 100644
 --- a/src/llama.cpp
 +++ b/src/llama.cpp
-@@ -351,6 +351,9 @@ static std::pair<int, llama_model *> llama_model_load(struct gguf_context * meta
+@@ -351,23 +351,26 @@ static std::pair<int, llama_model *> llama_model_load(struct gguf_context * meta
          if (model->arch == LLM_ARCH_CLIP) {
              throw std::runtime_error("CLIP cannot be used as main model, use it with --mmproj instead");
          }
@@ -349,34 +360,23 @@ index cee6a7d..e144b44 100644
          try {
              model->load_vocab(ml);
          } catch(const std::exception & e) {
-diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
-index a1b2c3d..e4f5g6h 100644
---- a/src/llama-model-loader.h
-+++ b/src/llama-model-loader.h
-@@ -32,17 +32,21 @@ public:
-     struct llama_tensor_weight {
-         uint16_t  idx; // source file index
-         size_t   offs; // tensor data offset in the original file
-+        uint32_t n_dims; // original number of dimensions from GGUF file
+             throw std::runtime_error("error loading model vocabulary: " + std::string(e.what()));
+         }
  
-         ggml_tensor * tensor;
+         model->load_stats(ml);
+         model->print_info();
  
-         llama_tensor_weight(const llama_file * file, uint16_t idx, const struct gguf_context * gguf_ctx, ggml_tensor * tensor) : idx(idx), tensor(tensor), n_dims(0) {
-             const int tensor_idx = gguf_find_tensor(gguf_ctx,  ggml_get_name(tensor));
-             if (tensor_idx < 0) {
-                 throw std::runtime_error(format("tensor '%s' not found in the model", ggml_get_name(tensor)));
-             }
+         if (params.vocab_only) {
+             LLAMA_LOG_INFO("%s: vocab only - skipping tensors\n", __func__);
+             return {0, model_ptr.release()};
+         }
  
-             offs = gguf_get_data_offset(gguf_ctx) + gguf_get_tensor_offset(gguf_ctx, tensor_idx);
-             if (offs + ggml_nbytes(tensor) < offs || offs + ggml_nbytes(tensor) > file->size()) {
-                 throw std::runtime_error(format("tensor '%s' data is not within the file bounds, model is corrupted or incomplete", ggml_get_name(tensor)));
-             }
+         if (!model->load_tensors(ml)) {
+             return {-2, nullptr};
+         }
  
-+            // Store original number of dimensions from GGUF file
-+            n_dims = gguf_get_tensor_ndims(gguf_ctx, ggml_get_name(tensor));
-+        }
-+    };
- }
+         return {0, model_ptr.release()};
+     }
 diff --git a/src/llama-quant.cpp b/src/llama-quant.cpp
 index c1fab89..b7b4b1c 100644
 --- a/src/llama-quant.cpp
@@ -607,20 +607,11 @@ index c1fab89..b7b4b1c 100644
 +    if (llm_arch_is_image(model->arch)) { img_check_ftype(ftype); } // ComfyUI-GGUF-Next
      const std::unordered_map<std::string, std::vector<float>> * values_data = nullptr;
      const std::unordered_map<std::string, std::vector<float>> * activations_data = nullptr;
-     const std::unordered_map<std::string, std::vector<float>> * statistics_data = nullptr;
-@@ -3404,6 +3603,7 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
+     const std::unordered_map<std::string, std::vector<float>> * statistics_data = nullptr.
+@@ -3404,5 +3603,5 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
          uint16_t i_split = params->keep_split ? it->idx : 0;
          if (!ctx_outs[i_split]) { ctx_outs[i_split].reset(gguf_init_empty()); }
-         gguf_add_tensor(ctx_outs[i_split].get(), tensor);
-+        if (llm_arch_is_image(model->arch)) { img_fix_tensor_ndim(ctx_outs[i_split].get(), model->arch, tensor); } // ComfyUI-GGUF-Next
- 
+-        gguf_add_tensor(ctx_outs[i_split].get(), tensor);
++        gguf_add_tensor_ex(ctx_outs[i_split].get(), tensor, it->n_dims);
+         if (llm_arch_is_image(model->arch)) { img_fix_tensor_ndim(ctx_outs[i_split].get(), model->arch, tensor); } // ComfyUI-GGUF-Next
          metadata[i].allows_quantization = tensor_allows_quantization(params, model->arch, tensor);
- 
-@@ -3410,7 +3610,7 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
-         metadata[i].allows_quantization = tensor_allows_quantization(params, model->arch, tensor);
- 
-         if (metadata[i].allows_quantization) { metadata[i].target_type = llama_tensor_get_type(qs, params, tensor, default_type, metadata[i]); }
--        else { metadata[i].target_type = tensor->type; }
-+        else { metadata[i].target_type = tensor->type; }
- 
-         if (metadata[i].allows_quantization && unused_kv_tensors.count(metadata[i].name)) {
