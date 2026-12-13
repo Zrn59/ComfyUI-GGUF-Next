@@ -266,16 +266,16 @@ def _sd_loader(reader, path, handle_prefix="model.diffusion_model.", is_text_mod
                     while len(shape) > 2 and shape[-1] == 1:
                         shape = shape[:-1]
 
-        # add to state dict
+        # add to state dict (view(tuple(shape)), not view(*shape): a 0-d tensor's empty shape is no argument at all)
         if tensor.tensor_type in INTEGER_QTYPES:
             # integer payloads (tokenizer blobs, index tables) - plain tensors, never dequantized
-            state_dict[sd_key] = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(*shape)
+            state_dict[sd_key] = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(tuple(shape))
             if sd_key in RAW_BYTE_TENSOR_KEYS and tensor.tensor_type == _I8 and len(shape) == 1:
                 # GGUF has no U8 type: byte blobs come as I8, ComfyUI expects uint8
                 state_dict[sd_key] = state_dict[sd_key].view(torch.uint8)
         else:
             if tensor.tensor_type in TORCH_NATIVE_DTYPES:
-                torch_tensor = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(*shape)
+                torch_tensor = torch_tensor.view(TORCH_NATIVE_DTYPES[tensor.tensor_type]).view(tuple(shape))
             state_dict[sd_key] = GGMLTensor(torch_tensor, tensor_type=tensor.tensor_type, tensor_shape=shape)
 
             # 1D tensors shouldn't be quantized - this is a fix for BF16 and for

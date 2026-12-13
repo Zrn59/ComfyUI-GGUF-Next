@@ -72,6 +72,16 @@ detect_arch = _arch.detect_arch
 
 FLOAT8 = tuple(getattr(torch, n) for n in ("float8_e4m3fn", "float8_e5m2") if hasattr(torch, n))
 
+# Integer (and bool) tensors are written in a GGUF integer type with every value kept; the loaders hand them out as
+# plain integer tensors. Before, they went through F16 like a float weight: index tables lost values past 2048 and
+# came back as floats. GGUF has no unsigned types: uint8 goes to I16, bool to I8 (0 / 1).
+INTEGER_TYPES = {  # torch dtype -> (GGUF type name, torch dtype the values are written in)
+    torch.int8: ("I8", torch.int8), torch.int16: ("I16", torch.int16), torch.int32: ("I32", torch.int32),
+    torch.int64: ("I64", torch.int64), torch.uint8: ("I16", torch.int16), torch.bool: ("I8", torch.int8),
+}
+_INTEGER_QTYPES = {gguf.GGMLQuantizationType[name]: dtype for name, dtype in INTEGER_TYPES.values()}
+_NUMPY_INT = {torch.int8: np.int8, torch.int16: np.int16, torch.int32: np.int32, torch.int64: np.int64}
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Generate F16 GGUF files from single UNET")
     parser.add_argument("--src", required=True, help="Source model ckpt file.")
@@ -102,12 +112,9 @@ def strip_prefix(state_dict):
     # strip prefix if found
     if prefix is not None:
         logging.info(f"State dict prefix found: '{prefix}'")
-        sd = {}
-        for k, v in state_dict.items():
-            if prefix not in k:
-                continue
-            k = k.replace(prefix, "")
-            sd[k] = v
+        # only keys that start with the prefix, and only that occurrence removed: "model." also occurs inside other
+        # names (cond_stage_model.*, a block's inner_model.*), which a substring test and replace() mangled
+        sd = {k[len(prefix):]: v for k, v in state_dict.items() if k.startswith(prefix)}
     else:
         logging.debug("State dict has no prefix")
         sd = state_dict
@@ -202,6 +209,9 @@ class TensorPlan:
             return self.shape[:-1] + (self.shape[-1] * 2,), np.dtype(np.uint8), self.n_params * 2
         if self.qtype == gguf.GGMLQuantizationType.F16:
             return self.shape, np.dtype(np.float16), self.n_params * 2
+        if self.qtype in _INTEGER_QTYPES:
+            dtype = _INTEGER_QTYPES[self.qtype]
+            return self.shape, np.dtype(_NUMPY_INT[dtype]), self.n_params * dtype.itemsize
         return self.shape, np.dtype(np.float32), self.n_params * 4
 
 def _bf16_supported():
@@ -217,6 +227,12 @@ def plan_tensor(key, old_dtype, shape, model_arch, bf16=True):
     n_params = 1
     for dim_size in shape:
         n_params *= dim_size
+
+    if old_dtype in INTEGER_TYPES:
+        qtype = gguf.GGMLQuantizationType[INTEGER_TYPES[old_dtype][0]]
+        if n_dims > MAX_TENSOR_DIMS:
+            return TensorPlan(key, old_dtype, qtype, nd_storage_shape(shape), tuple(shape), n_params)
+        return TensorPlan(key, old_dtype, qtype, tuple(shape), None, n_params)
 
     if n_dims > MAX_TENSOR_DIMS:
         # llama.cpp handles up to 4 dims: written in F32 (as fix_5d_tensors.py added it back), the shape in the metadata
@@ -277,6 +293,8 @@ def convert_tensor(plan, tensor):
         if nan.any():
             bits = np.where(nan, bits | np.uint16(0x0040), bits)
         return bits.reshape(plan.shape).view(np.uint8)
+    if plan.qtype in _INTEGER_QTYPES:  # the values as they are, no float round trip
+        return tensor.to(_INTEGER_QTYPES[plan.qtype]).contiguous().numpy().reshape(plan.shape)
     if tensor.dtype == torch.bfloat16:
         data = tensor.to(torch.float32).numpy()
     elif tensor.dtype in FLOAT8:  # this is so we don't break torch 2.0.X

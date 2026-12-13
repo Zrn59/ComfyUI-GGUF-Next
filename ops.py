@@ -217,7 +217,7 @@ class GGMLLayer(torch.nn.Module):
 
         # For Linear layer with missing weight
         if self.weight is None and isinstance(self, torch.nn.Linear):
-            v = torch.zeros(self.in_features, self.out_features)
+            v = torch.zeros(self.out_features, self.in_features) # nn.Linear's layout: [out, in]
             self.weight = torch.nn.Parameter(v, requires_grad=False)
             missing_keys.append(prefix+"weight")
 
@@ -331,14 +331,24 @@ class GGMLLayer(torch.nn.Module):
             if device is None:
                 device = input.device
 
+        # ComfyUI's weight/bias functions (ModelPatcher.add_weight_wrapper, LowVramPatch), applied as its own
+        # cast_bias_weight does: after the cast, on a copy, since they may change the tensor in place and an
+        # unquantized weight already in place comes back as the parameter's own storage
+        weight_fns = getattr(s, "weight_function", None) or ()
+        bias_fns = getattr(s, "bias_function", None) or ()
+
         bias = None
         non_blocking = comfy.model_management.device_supports_non_blocking(device)
         if s.bias is not None:
             bias = s.get_weight(s.bias.to(device), dtype)
-            bias = _cast_to(bias, bias_dtype, device, non_blocking=non_blocking, copy=False)
+            bias = _cast_to(bias, bias_dtype, device, non_blocking=non_blocking, copy=bool(bias_fns))
+            for f in bias_fns:
+                bias = f(bias)
 
         weight = s.get_weight(s.weight.to(device), dtype, bypass=bypass)
-        weight = _cast_to(weight, dtype, device, non_blocking=non_blocking, copy=False)
+        weight = _cast_to(weight, dtype, device, non_blocking=non_blocking, copy=bool(weight_fns))
+        for f in weight_fns:
+            weight = f(weight)
         return weight, bias
 
     def forward_comfy_cast_weights(self, input, *args, **kwargs):

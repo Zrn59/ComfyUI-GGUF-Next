@@ -9,8 +9,10 @@ The tools (PLAN.md M12). No ComfyUI needed, except for the loading test at the e
   loader accepts all of them, and an architecture added to it lands in every list of the patch, hunk headers right.
 - tools/convert.py (one tensor at a time) writes the bytes 0.2 M11's converter wrote (tests/reference/convert_m11.py)
   on synthetic models covering its rules: bf16 (with NaN payloads, infinities, subnormals, signed zeros), f32, f16,
-  fp8 and int64 tensors; 1-D, small and bare tensors; high-precision and ignored keys; the prefixes it strips; SDXL's
+  fp8 tensors; 1-D, 0-D, small and bare tensors; high-precision and ignored keys; the prefixes it strips; SDXL's
   rearranged conv weights with their shapes in the metadata; .safetensors and .pt files (zip and legacy).
+- Intended differences from M11: integer and bool tensors keep their values in a GGUF integer type (M11 wrote them
+  as F16), and only keys that start with the prefix lose it (M11 also renamed keys holding it elsewhere).
 - A tensor with more than 4 dims: the old converter left it out of the file (to fix_5d_tensors_<arch>.safetensors);
   now it is written as 4 dims with its shape in the metadata, and the file loads exactly as the old converter's file
   after the old fix_5d_tensors.py; the new fix_5d_tensors.py gives the same from an old raw file (ComfyUI needed).
@@ -163,7 +165,7 @@ def _models(seed=0):
         pre + "small.weight": r(16, 32).bfloat16(),  # 512 elements -> F32
         pre + "guidance_in.scale": r(8, 256).bfloat16(),  # a bare parameter -> F32
         pre + "lora.weight": r(64, 64).to(torch.float8_e4m3fn),  # fp8 -> F16
-        pre + "pos_ids": torch.arange(1200, dtype=torch.int64).reshape(4, 300),
+        # integer tensors: written natively since M11 (test_integer_tensors_keep_their_values), not compared here
         pre + "scalar": torch.tensor(3.5),
         "first_stage_model.decoder.weight": r(4, 4).bfloat16(),  # dropped with the prefix
     }
@@ -294,6 +296,62 @@ def test_5d_file_loads_as_the_old_flow(new, ref, _comfy, tmp_path, monkeypatch):
     assert want["patch_embedding.weight"][1] == (256, 16, 1, 2, 2)
     assert _loaded(loader, str(tmp_path / "new.gguf")) == want
     assert _loaded(loader, str(tmp_path / "new_fixed.gguf")) == want
+
+
+def test_strip_prefix_only_at_the_start(new):
+    sd = {"model.blocks.0.weight": 1, "model.blocks.0.inner_model.proj.weight": 2, "cond_stage_model.t.weight": 3}
+    assert new.strip_prefix(sd) == {"blocks.0.weight": 1, "blocks.0.inner_model.proj.weight": 2}
+    sd = {"model.diffusion_model.a.model.diffusion_model.b": 1, "first_stage_model.decoder.weight": 2}
+    assert new.strip_prefix(sd) == {"a.model.diffusion_model.b": 1}
+
+
+def _int_model():
+    return {
+        "double_blocks.0.img_attn.proj.weight": torch.randn(256, 512).bfloat16(),  # flux fingerprint
+        "double_blocks.0.img_attn.qkv.weight": torch.randn(768, 256).bfloat16(),
+        "pos_ids": torch.arange(5000, dtype=torch.int64).reshape(10, 500) * 3,  # past fp16's exact integers
+        "index": torch.tensor([-7, 2 ** 31 - 1, 0], dtype=torch.int32),
+        "codes": torch.arange(256, dtype=torch.int16).to(torch.uint8),  # 0..255
+        "mask": torch.tensor([[True, False], [False, True]]),
+        "small": torch.tensor([-3, 4], dtype=torch.int8),
+        "scalar": torch.tensor(3.5),  # 0-D
+    }
+
+
+def test_integer_tensors_keep_their_values(new, tmp_path, monkeypatch):
+    from safetensors.torch import save_file
+    sd = _int_model()
+    src = str(tmp_path / "ints.safetensors")
+    save_file(sd, src)
+    _convert(new, src, str(tmp_path / "ints.gguf"), tmp_path, monkeypatch)
+    sys.path.insert(0, REPO)
+    try:
+        reader = importlib.import_module("gguf_next.format.reader")
+    finally:
+        sys.path.remove(REPO)
+    tensors = {t.name: t for t in reader.GGUFFile(str(tmp_path / "ints.gguf")).tensors}
+    want = {"pos_ids": "I64", "index": "I32", "codes": "I16", "mask": "I8", "small": "I8"}
+    for name, qtype in want.items():
+        t = tensors[name]
+        assert t.tensor_type.name == qtype, name
+        assert np.array_equal(t.data.reshape(tuple(sd[name].shape)), sd[name].to(torch.int64).numpy()), name
+    assert tensors["scalar"].tensor_type.name == "F32" and tensors["scalar"].shape == ()
+
+
+def test_integer_and_0d_tensors_load(new, _comfy, tmp_path, monkeypatch):
+    """What the converter writes for integer and 0-D tensors loads, with the same values (a 0-D tensor raised a
+    TypeError in the loader)."""
+    from safetensors.torch import save_file
+    loader = importlib.import_module("gguf_pack.loader")
+    sd = _int_model()
+    src = str(tmp_path / "ints.safetensors")
+    save_file(sd, src)
+    _convert(new, src, str(tmp_path / "ints.gguf"), tmp_path, monkeypatch)
+    got, _ = loader.gguf_sd_loader(str(tmp_path / "ints.gguf"))
+    for name in ("pos_ids", "index", "codes", "mask", "small"):
+        assert type(got[name]) is torch.Tensor and not got[name].is_floating_point(), name
+        assert torch.equal(got[name].to(torch.int64), sd[name].to(torch.int64)), name
+    assert tuple(got["scalar"].shape) == () and float(torch.Tensor(got["scalar"])) == 3.5
 
 
 def test_tools_run_as_scripts(tmp_path):

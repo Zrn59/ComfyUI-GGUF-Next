@@ -289,6 +289,37 @@ def test_dynamic_layout_matches_regular_path(ops, dq):
     bf = ops.GGMLTensor(raw, tensor_type=gguf.GGMLQuantizationType.BF16, tensor_shape=torch.Size((4, 8)))
     assert torch.equal(dynamic.to_quantized(bf).float(), dq.dequantize_tensor(bf, dtype=torch.float32))
 
+def test_cast_applies_weight_functions(ops, dq):
+    # ComfyUI's weight/bias functions (ModelPatcher.add_weight_wrapper, LowVramPatch) on a GGML layer, quantized or
+    # not: applied after the cast as ComfyUI's own cast_bias_weight does, without touching the stored weight
+    import comfy.ops
+    F32 = gguf.GGMLQuantizationType.F32
+    x = torch.randn(2, 256)
+    w, b = torch.randn(4, 256), torch.randn(4)
+    plain = ops.GGMLOps.Linear(256, 4, bias=True)
+    plain.load_state_dict({"weight": ops.GGMLTensor(w.clone(), tensor_type=F32, tensor_shape=w.shape),
+                           "bias": ops.GGMLTensor(b.clone(), tensor_type=F32, tensor_shape=b.shape)}, strict=False)
+    quant = ops.GGMLOps.Linear(256, 4, bias=True)
+    quant.load_state_dict({"weight": make_q(w, gguf.GGMLQuantizationType.Q8_0, ops),
+                           "bias": ops.GGMLTensor(b.clone(), tensor_type=F32, tensor_shape=b.shape)}, strict=False)
+    for lin in (plain, quant):
+        base_w, base_b = comfy.ops.cast_bias_weight(lin, x)
+        lin.weight_function = [lambda t: t.mul_(0)]  # in place, as a LoRA patch may be
+        lin.bias_function = [lambda t: t + 1]
+        try:
+            weight, bias = comfy.ops.cast_bias_weight(lin, x)
+            assert torch.equal(weight, torch.zeros_like(base_w)) and torch.equal(bias, base_b + 1)
+            assert torch.allclose(lin(x), (base_b + 1).expand(2, 4))
+        finally:
+            lin.weight_function, lin.bias_function = [], []
+        assert torch.equal(comfy.ops.cast_bias_weight(lin, x)[0], base_w)  # the stored weight is unchanged
+
+def test_missing_linear_weight_placeholder(ops, dq):
+    lin = ops.GGMLOps.Linear(8, 4, bias=False)
+    missing = []
+    lin._load_from_state_dict({}, "", {}, False, missing, [], [])
+    assert tuple(lin.weight.shape) == (4, 8) and missing == ["weight"]  # nn.Linear's [out, in]
+
 if __name__ == "__main__":
     ops, dq = setup()
     if ops is None:
