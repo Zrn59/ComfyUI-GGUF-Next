@@ -20,10 +20,9 @@
   Anima Q4_K_M, same workflow and seed. Left: city96/ComfyUI-GGUF. Middle: GGUF-Next. Right: the difference, 0 values differ.
 </p>
 
-> **⚠️ Nightly Build — v0.2 (branch `next-0.2`)**  
-> This is a development branch. Full testing has not yet been conducted.  
-> The [benchmark repo](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) contains results for v0.1.0 (Nov 2026); v0.2 benchmarks are in progress.  
-> Use `main` branch for the latest stable release (v0.1.3).
+> **⚠️ `main` is 0.2 in development**, not released yet and not fully tested.  
+> The stable version is **0.1.3**: ComfyUI-Manager and the Comfy Registry install it, or take the [v0.1.3 release](https://github.com/Zrn59/ComfyUI-GGUF-Next/releases/tag/v0.1.3) (`git checkout v0.1.3` in a clone). Manager's nightly and a clone of `main` give 0.2.  
+> The [benchmark repo](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) contains results for v0.1.0 (Nov 2026); v0.2 benchmarks are in progress.
 
 ---
 
