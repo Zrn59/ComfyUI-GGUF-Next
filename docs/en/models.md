@@ -54,7 +54,7 @@ Qwen2.5-VL and Qwen3-VL need an `mmproj-*.gguf` file in the same folder as the e
 - The loader compares file names without the quant suffix: `Model.Q4_K_M.gguf` finds `Model.mmproj-f16.gguf`.
 - If no name matches and the folder holds exactly one `mmproj`, it is used only if its projector type fits the encoder and, since 0.2, its width too: in a folder with two sizes of one model, 0.1.3 handed the larger model's `mmproj` to the smaller one, which then failed to load.
 - Gemma 4's `mmproj` also holds an audio tower. It isn't loaded: mapped the same way, it gave unintelligible audio in ComfyUI, while llama.cpp understood the same file.
-- Without an `mmproj`, Qwen2.5-VL loads with a warning: text works, image input does not. Qwen3-VL does not load without one.
+- Without an `mmproj` the encoder still loads and prompts without an image work; Qwen2.5-VL logs an error, Qwen3-VL, Qwen3.5 and Gemma 4 a warning. An image input then stops the workflow with `MissingMmprojError`, which names the encoder file, the folder the `mmproj` goes in and the projector type it needs. Before 0.2 the encoder ran its vision tower on weights that were never loaded: Qwen-Image-Edit finished with no error and a wrong conditioning (city96's pack stops with `mat1 and mat2 shapes cannot be multiplied`). After adding the file, load the encoder again: free the model cache or restart ComfyUI.
 
 ## GGUF files
 

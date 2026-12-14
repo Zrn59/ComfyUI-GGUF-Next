@@ -22,7 +22,7 @@ import folder_paths
 
 from .ops import GGMLOps, GGMLLayer, GGMLTensor, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
 from .ops import _copy_convrot_attrs, _plain
-from .loader import gguf_sd_loader, gguf_clip_loader
+from .loader import gguf_sd_loader, gguf_clip_loader, guard_missing_vision
 from .dequant import dequantize_tensor, get_compile_dequant, is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
 from .memory import MMAP_POLICIES, annotate_file_path, dequant_reserve_bytes, release_mmap_policy, reserve_dequant_memory
 from . import dynamic
@@ -758,6 +758,8 @@ class CLIPLoaderGGUF:
         clip.patcher = GGUFModelPatcher.clone(clip.patcher)
         clip.patcher.move_strays = True
         clip.patcher.gguf_files = tuple(clip_paths) # for GGUF Inspect
+        # no mmproj: an image input raises a clear error instead of running the vision tower without its weights
+        guard_missing_vision(clip_paths, clip.cond_stage_model)
         return clip
 
     def load_clip(self, clip_name, type="stable_diffusion", device="default"):

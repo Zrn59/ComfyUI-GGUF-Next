@@ -206,6 +206,44 @@ def test_find_mmproj(loader, tmp_path):
     assert loader.find_mmproj(te, exp)[0] is None
 
 
+
+def test_missing_mmproj_refuses_images(loader, tmp_path):
+    # Qwen2.5-VL without its mmproj: prompts still work, but an image raises a clear error naming the file and the
+    # folder, instead of running the vision tower on weights that were never loaded (0.2 logged an error and went on)
+    import comfy.ops
+    from comfy.text_encoders import llama
+    rng = np.random.default_rng(6)
+    m = tiny_llama(rng, 4, 2)
+    d = tmp_path / "te"
+    d.mkdir()
+    te = write_gguf(d / "Qwen2.5-VL-7B-Instruct.Q4_K_M.gguf", "qwen25vl",
+                    {"token_embd.weight": m["emb"], "blk.0.attn_q.weight": m["q"], "output_norm.weight": m["norm"]})
+    sd = loader.gguf_clip_loader(te)
+    assert not any("visual" in k for k in sd)
+    msg = loader.MISSING_MMPROJ[te]
+    for part in ("'Qwen2.5-VL-7B-Instruct.Q4_K_M.gguf'", f"'{d}'", "'qwen2.5-vl-7b-instruct'", "qwen2.5vl_merger"):
+        assert part in msg, (part, msg)
+
+    # ComfyUI's own Qwen2.5-VL text encoder (Qwen-Image, Qwen-Image-Edit), built without allocating weights
+    with torch.device("meta"):
+        model = llama.Qwen25_7BVLI({"num_hidden_layers": 1}, dtype=torch.float16, device="meta",
+                                   operations=comfy.ops.disable_weight_init)
+    assert loader.guard_missing_vision([te], model) == 1
+    with pytest.raises(loader.MissingMmprojError) as err:
+        model.preprocess_embed({"type": "image", "data": torch.rand(1, 56, 56, 3)}, "meta")
+    assert str(err.value) == msg
+    assert model.preprocess_embed({"type": "text"}, "meta") == (None, None)
+    assert not any(mod._forward_pre_hooks for name, mod in model.named_modules() if not name.startswith("visual"))
+
+    # with its mmproj next to it the encoder gets its tower and no guard
+    write_gguf(d / "Qwen2.5-VL-7B-Instruct.mmproj-f16.gguf", "clip", {"v.blk.0.ln1.weight": m["norm"]},
+               kv={"general.type": "mmproj", "clip.projector_type": "qwen2.5vl_merger"})
+    assert any(k.startswith("visual.") for k in loader.gguf_clip_loader(te))
+    assert te not in loader.MISSING_MMPROJ
+    model = torch.nn.Module()
+    model.visual = torch.nn.Identity()
+    assert loader.guard_missing_vision([te], model) == 0
+
 def test_convert_fingerprints(convert):
     # every fingerprint must detect its own arch: none is shadowed by an earlier, looser one
     for cls in convert.arch_list:

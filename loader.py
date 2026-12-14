@@ -563,6 +563,40 @@ def find_mmproj(path, expected_projectors=None, expected_dim=None):
         logging.error(f"Ambiguous mmproj for text encoder '{tenc_fname}', will use first match.")
     return os.path.join(root, target[0]), tenc
 
+class MissingMmprojError(RuntimeError):
+    """An image reached the vision tower of a text encoder that was loaded without its mmproj file."""
+    __module__ = "ComfyUI-GGUF-Next" # ComfyUI names the error by its module: not the pack's folder path
+
+# Text encoders loaded without their mmproj: path -> the message of the MissingMmprojError raised when an image
+# reaches their vision tower. Filled by gguf_mmproj_loader, used by guard_missing_vision (the CLIP loader nodes).
+MISSING_MMPROJ = {}
+
+# the names ComfyUI's text encoders give their vision towers (Qwen2.5-VL, Qwen3-VL, Qwen3.5: visual; Gemma 4: vision_model)
+VISION_TOWER_NAMES = ("visual", "vision_model")
+
+def missing_mmproj_message(path, arch, tenc):
+    projectors = ", ".join(sorted(MMPROJ_PROJECTORS.get(arch, ()))) or "?"
+    return (f"The text encoder '{os.path.basename(path)}' got an image, but it was loaded without its mmproj file, "
+            f"so it has no vision tower weights. Put the mmproj GGUF of this model (projector type: {projectors}) "
+            f"in the same folder as the text encoder, '{os.path.dirname(path)}', with 'mmproj' and '{tenc}' in "
+            f"its name (or as the only mmproj file in that folder), then load the text encoder again (free the "
+            f"model cache or restart ComfyUI). Prompts without an image work without the mmproj.")
+
+def guard_missing_vision(paths, model):
+    """Make the vision towers of a text encoder loaded without its mmproj raise MissingMmprojError when an image
+    reaches them, instead of running on weights that were never loaded. Text-only use is unaffected.
+    Returns the number of towers guarded."""
+    messages = [MISSING_MMPROJ[p] for p in paths if p in MISSING_MMPROJ]
+    if not messages:
+        return 0
+    message = "\n".join(messages)
+    def refuse(module, args):
+        raise MissingMmprojError(message)
+    towers = [m for name, m in model.named_modules() if name.rsplit(".", 1)[-1] in VISION_TOWER_NAMES]
+    for tower in towers:
+        tower.register_forward_pre_hook(refuse)
+    return len(towers)
+
 def gguf_mmproj_loader(path, arch=None):
     # Reverse version of Qwen2VLVisionModel.modify_tensors
     logging.info("Attempting to find mmproj file for text encoder...")
@@ -576,7 +610,9 @@ def gguf_mmproj_loader(path, arch=None):
             logging.warning(f"ComfyUI-GGUF: no mmproj for '{os.path.basename(path)}' (matching:'{tenc}'), text works but image inputs won't")
         else:
             logging.error(f"Error: Can't find mmproj file for '{os.path.basename(path)}' (matching:'{tenc}')! Vision input (e.g. Qwen-Image-Edit) will be broken!")
+        MISSING_MMPROJ[path] = missing_mmproj_message(path, arch, tenc)
         return {}
+    MISSING_MMPROJ.pop(path, None)
 
     logging.info(f"Using mmproj '{os.path.basename(target)}' for text encoder '{os.path.basename(path)}'.")
     vsd, extra = gguf_sd_loader(target, is_text_model=True)
