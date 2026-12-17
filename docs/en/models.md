@@ -114,7 +114,7 @@ The images keep the composition, character and outfit and differ in small detail
 - This pays off on models about as large as RAM. On an RTX 3050 Laptop (4 GB) with 15 GB of RAM, 3 rounds against 0.1.3:
   - LTX-2.5 Q4_K_M (14.6 GiB): 13.7 → 8.0 s/step for a session's first job, 18.3 → 9.5 s/step for the second, with 12.2 → 9.8 GiB of RAM at the peak. The classic path took 12.6–15 and 25–70 s/step on the same jobs.
   - MiniMax H3 Q4_K (10.6 GiB): 8.0 → 5.6 and 8.4 → 6.1 s/step, with 10.9 → 9.8 GiB of RAM. The classic path: 8.8–9.4 s/step.
-  - Every video is the same, bit for bit, on both versions and on the classic path.
+  - The videos are not always bit for bit the classic path's: on a 4 GB GPU the LTX-2.5 latent with `dynamic_vram` differs from it (relative L2 difference 0.39). This is one reason the option is off by default.
 - comfy-aimdo drops what it read from the page cache, so each job reads the model from disk again (MiniMax: 11.4 GiB per job instead of 0.6). On a fast disk that is cheap.
 - Images are the same as on the classic path whenever ComfyUI batches the same way. Under VRAM pressure it can run cond and uncond together on the dynamic path where the classic path runs them one after the other (Anima at 1536², cfg 4, on 4 GB), and then the whole image changes. That is why the classic path stays the default.
 - Reading from the file needs ComfyUI v0.18 or newer; older versions copy from the memory map, as 0.1.3 did. Options on this path work as in 0.1.3 (above).

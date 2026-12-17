@@ -16,7 +16,7 @@ How ComfyUI-GGUF-Next 0.2 is built, what it promises to stay compatible with, an
 
 ### Results
 
-On the six nodes' defaults, 0.2 gives 0.1.3's results bit for bit: images, video, conditionings, and the memory decisions that can change them. Those decisions are how much of a model ComfyUI loads and whether it runs cond and uncond in one batch. Two comparators check this against 0.1.3 extracted from git:
+On the six nodes' defaults, 0.2 gives 0.1.3's results bit for bit: images, video, conditionings, and the memory decisions that can change them. Those decisions are how much of a model ComfyUI loads and whether it runs cond and uncond in one batch. One model can't be compared: 0.1.3 can't run Gemma 4 12B on a 4 GB GPU, and 0.2's conditioning there is 2.5·10⁻³ away from what 0.1.0 gave on the GPU. Two comparators check this against 0.1.3 extracted from git:
 
 - `bench/compare.py` compares every dequantization kernel on every quant type with ordinary and special values, the state dicts of 29 synthetic files and all local model files, layer outputs, 24 LoRA runs over every adapter type, `torch.compile`, hook LoRAs, merging, saving, and what each node hands to ComfyUI.
 - `bench/e2e.py` runs whole generations in a throwaway ComfyUI server per side, 15 jobs in 4 configurations, and compares the latents and the memory decisions.
@@ -114,4 +114,4 @@ RTX 3050 Laptop (4 GB), 15 GB RAM, NVMe, Linux, ComfyUI 0.46.4, torch 2.12. Each
 | Anonymous RAM after switching Anima ↔ Qwen-Image 2.1 | 4.0–5.6 GiB | 2.9 GiB |
 | LTX-2.5 Q4_K_M (14.6 GiB, 15 GiB RAM), `dynamic_vram`, s/step | 13.7 / 18.3 | 8.0 / 9.5 |
 
-Every image and video in these runs was bit for bit 0.1.3's. The first job of a session is slower, because the kernels compile (each type's first step: 0.4–3 s; later sessions use inductor's disk cache). The details are in [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md).
+Every image in these runs was bit for bit 0.1.3's, and so was every video on the classic path. On a 4 GB GPU the LTX-2.5 latent with `dynamic_vram` is not the classic path's (relative L2 difference 0.39). The first job of a session is slower, because the kernels compile (each type's first step: 0.4–3 s; later sessions use inductor's disk cache). The details are in [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md).

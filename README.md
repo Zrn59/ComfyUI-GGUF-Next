@@ -20,9 +20,8 @@
   Anima Q4_K_M, same workflow and seed. Left: city96/ComfyUI-GGUF. Middle: GGUF-Next. Right: the difference, 0 values differ.
 </p>
 
-> **⚠️ `main` is 0.2 in development**, not released yet and not fully tested.  
-> The stable version is **0.1.3**: ComfyUI-Manager and the Comfy Registry install it, or take the [v0.1.3 release](https://github.com/Zrn59/ComfyUI-GGUF-Next/releases/tag/v0.1.3) (`git checkout v0.1.3` in a clone). Manager's nightly and a clone of `main` give 0.2.  
-> The [benchmark repo](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) contains results for v0.1.0 (Nov 2026); v0.2 benchmarks are in progress.
+> **0.1.3 stays available**: pick it in ComfyUI-Manager's version list, or take the [v0.1.3 release](https://github.com/Zrn59/ComfyUI-GGUF-Next/releases/tag/v0.1.3) (`git checkout v0.1.3` in a clone). To reproduce an image made with 0.1.3, use the GGUF Legacy Processing node.  
+> The [benchmark repo](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) contains results for v0.1.0 (Nov 2026); 0.2's measurements against 0.1.3 are below.
 
 ---
 
@@ -32,7 +31,7 @@ GGUF loader nodes for ComfyUI. This is a fork of [city96/ComfyUI-GGUF](https://g
 
 ## What's new in 0.2
 
-Measured on an RTX 3050 Laptop (4 GB) with 15 GB of RAM, ComfyUI 0.46.4, against 0.1.3 on the same machine: medians of 3 or more rounds, the two versions alternating. Every image, video and conditioning in these runs was bit for bit 0.1.3's.
+Measured on an RTX 3050 Laptop (4 GB) with 15 GB of RAM, ComfyUI 0.46.4, against 0.1.3 on the same machine: medians of 3 or more rounds, the two versions alternating. Every image and conditioning in these runs was bit for bit 0.1.3's, and so was every video on the default classic path. Two exceptions: on a 4 GB GPU the LTX-2.5 latent with `dynamic_vram` is not the classic path's (relative L2 difference 0.39), one reason the option is off by default, and Gemma 4 12B, which 0.1.3 can't run on a 4 GB GPU, can't be compared: its conditioning on the GPU is 2.5·10⁻³ away from what 0.1.0 gave on the GPU.
 
 | | 0.1.3 | 0.2 |
 | --- | --- | --- |
@@ -48,7 +47,7 @@ Measured on an RTX 3050 Laptop (4 GB) with 15 GB of RAM, ComfyUI 0.46.4, against
 - **Faster dequantization** on NVIDIA GPUs: every quant type's kernel is compiled into one fused kernel that gives the same bits, 1.3–29× faster per type. The first steps of a session compile them (0.4–3 s per type; later sessions use inductor's disk cache).
 - **LoRAs** cost a third less per step, with the same bits (Anima's turbo LoRA: 0.30 → 0.19–0.21 s per step).
 - **Text encoders load 4.5–20× faster** from the file: the pack reads GGUF files with its own reader instead of gguf-py's.
-- **Fewer out-of-memory errors on 4 GB**: Qwen-Image 2.1 at 1024² runs its second job of a session, which ran out of VRAM in 0.1.3, and Gemma 4 12B (LTX-2.5's text encoder) encodes on the GPU.
+- **Fewer out-of-memory errors on 4 GB**: Qwen-Image 2.1 Turbo Q4_K_M at 1024² runs its second job of a session (the sd.cpp Q4_0 file still needs `--reserve-vram 1`), which ran out of VRAM in 0.1.3, and Gemma 4 12B (LTX-2.5's text encoder) encodes on the GPU.
 - **Saving and merging GGUF models work** (ModelSave, CheckpointSave, CLIPSave, the merge nodes); in 0.1.3 they failed.
 - **New text encoders**: GPT-OSS (Lens) from llama.cpp's GGUFs, Ming-Image from GGUFs with ComfyUI tensor names, and image input for Qwen3.5 and Gemma 4 through their `mmproj` files.
 - **`dynamic_vram` reads GGUF weights straight from the file**, as ComfyUI does for safetensors, instead of copying them out of the memory map.
@@ -239,7 +238,7 @@ Model list, quant types and speed: [docs/en/models.md](docs/en/models.md), [docs
 
 Fixed in 0.2, measured against 0.1.3 with 4 GB of VRAM and 15 GB of RAM:
 
-- **Qwen-Image 2.1 at 1024² ran out of VRAM** in the second job of a session, and with the viggle LoRA r256 lost the LoRA on 6–7 layers in every run. Now every job runs. On a nearly full card ComfyUI can still run out of memory in a LoRA's math and leave that layer without it (here: 4 layers in 1 of 3 runs). GGUF Backend Options' `lora_vram_reserve` keeps VRAM free for that math, and `lora_mode` bypass doesn't need it.
+- **Qwen-Image 2.1 at 1024² ran out of VRAM** in the second job of a session, and with the viggle LoRA r256 lost the LoRA on 6–7 layers in every run. Now every job runs with the Turbo Q4_K_M file; the sd.cpp Q4_0 file still needs `--reserve-vram 1`. On a nearly full card ComfyUI can still run out of memory in a LoRA's math and leave that layer without it (here: 4 layers in 1 of 3 runs). GGUF Backend Options' `lora_vram_reserve` keeps VRAM free for that math, and `lora_mode` bypass doesn't need it.
 - **Gemma 4 12B, LTX-2.5's text encoder, ran out of VRAM on a 4 GB GPU.** It encodes there now (104 s for the load and the first prompt).
 - **RAM grew with every switch between models** (Anima and Qwen-Image 2.1: 4.0–5.6 GiB after the Anima jobs). Now 2.9 GiB every time.
 - **Saving or merging a GGUF model failed**, **hook (scheduled) LoRAs skipped quantized weights**, and **`dequant_dtype` set on one Advanced loader changed other GGUF models**. All three work as expected now; GGUF Legacy Processing brings back 0.1.3's results where they differ.
