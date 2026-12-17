@@ -158,6 +158,7 @@ The details below are grouped by milestone, in the order they were done.
 - Tensors with more than 4 dimensions (the patch embedding of Wan and HunyuanVideo) go into the file as 4 dimensions with their shape in the metadata, so there is no `fix_5d_tensors.py` step any more. The quantized model loads exactly as before (checked through llama-quantize).
 - `tools/fix_5d_tensors.py`, for files converted before 0.2, failed on every file with NumPy 2.5 or newer; it works again. `fix_5d_tensors.py` and `read_tensors.py` read with the pack's own reader.
 - `tools/lcpp.patch` is generated: `tools/lcpp_patch.py` fills `tools/lcpp.patch.in` from the architecture table in `gguf_next/arch/lcpp.py`. The result is byte for byte the previous patch and builds against llama.cpp v1.1.0; Anima quantized with it to Q4_K_M gets every tensor's type of the published file. The tests check that the patch knows every architecture `convert.py` writes. `.gitattributes` keeps the patch LF on Windows checkouts.
+- torch 2.16 and newer load an old-format checkpoint (saved before torch 1.6, or with `_use_new_zipfile_serialization=False`) only with `weights_only=False`, which can run code from the file. `convert.py` doesn't do that: it stops with an error that says how to re-save the file. Zip checkpoints and safetensors convert as before.
 
 ## Next 0.1.3
 

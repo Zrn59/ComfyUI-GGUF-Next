@@ -202,11 +202,31 @@ def _convert(module, src, dst, workdir, monkeypatch, arch=None):
         return f.read()
 
 
+def _torch_loads_legacy_safely():
+    """torch 2.16 and newer refuse a pre-zipfile checkpoint with weights_only=True."""
+    import io
+    import pickle
+    buf = io.BytesIO()
+    torch.save({"x": torch.zeros(1)}, buf, _use_new_zipfile_serialization=False)
+    buf.seek(0)
+    try:
+        torch.load(buf, weights_only=True)
+    except pickle.UnpicklingError:
+        return False
+    return True
+
+
 @pytest.mark.parametrize("model", ["flux", "sdxl", "cosmos", "qwen_pt", "qwen_legacy_pt"])
 def test_convert_writes_the_same_bytes(new, ref, model, tmp_path, monkeypatch):
     sd, suffix, opts = _models()[model]
     src = str(tmp_path / f"{model}{suffix}")
     _save(sd, src, opts)
+    if model == "qwen_legacy_pt" and not _torch_loads_legacy_safely():
+        # neither converter can read it safely: the new one stops with an explanation and leaves no file
+        with pytest.raises(RuntimeError, match="old-format PyTorch checkpoint"):
+            _convert(new, src, str(tmp_path / "new.gguf"), tmp_path, monkeypatch)
+        assert not os.path.exists(tmp_path / "new.gguf") and not os.path.exists(tmp_path / "new.gguf.part")
+        return
     want = _convert(ref, src, str(tmp_path / "ref.gguf"), tmp_path, monkeypatch)
     got = _convert(new, src, str(tmp_path / "new.gguf"), tmp_path, monkeypatch)
     assert got == want

@@ -16,6 +16,7 @@ keeps it as it is (the patch leaves tensors that are not 2D unquantized) and cop
 """
 import os
 import gguf
+import pickle
 import torch
 import logging
 import argparse
@@ -122,7 +123,17 @@ def strip_prefix(state_dict):
     return sd
 
 def _load_torch(path, mmap):
-    state_dict = torch.load(path, map_location="cpu", weights_only=True, mmap=mmap)
+    try:
+        state_dict = torch.load(path, map_location="cpu", weights_only=True, mmap=mmap)
+    except pickle.UnpicklingError as e:
+        if "zipfile" not in str(e):
+            raise
+        # torch 2.16+ reads pre-zipfile checkpoints only with weights_only=False, which can run code from the file
+        raise RuntimeError(f"{path} is an old-format PyTorch checkpoint (saved before torch 1.6 or with "
+                           f"_use_new_zipfile_serialization=False), which torch {torch.__version__} won't load "
+                           "safely. If the file comes from a source you trust, load it with "
+                           "torch.load(path, weights_only=False), save it again with torch.save and convert that "
+                           "file.") from e
     for subkey in ["model", "module"]:
         if subkey in state_dict:
             state_dict = state_dict[subkey]
