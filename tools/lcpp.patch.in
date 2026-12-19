@@ -255,18 +255,7 @@ index 72ad1b0..fcb70b2 100644
      switch (model->arch) {
          // these models do not use RoPE
          case LLM_ARCH_CLIP:
-+        case LLM_ARCH_FLUX:
-+        case LLM_ARCH_SD1:
-+        case LLM_ARCH_SDXL:
-+        case LLM_ARCH_SD3:
-+        case LLM_ARCH_AURA:
-+        case LLM_ARCH_LTXV:
-+        case LLM_ARCH_HYVID:
-+        case LLM_ARCH_WAN:
-+        case LLM_ARCH_HIDREAM:
-+        case LLM_ARCH_COSMOS:
-+        case LLM_ARCH_LUMINA2:
-{{generic_cases}}
+{{arch_cases}}
          case LLM_ARCH_GPT2:
          case LLM_ARCH_GPTJ:
          case LLM_ARCH_MPT:
@@ -316,25 +305,7 @@ index c1fab89..b7b4b1c 100644
 +// image archs that share one generic rule set
 +static bool img_arch_is_generic(llm_arch arch) {
 +    switch (arch) {
-+        case LLM_ARCH_FLUX2:
-+        case LLM_ARCH_FLUX3:
-+        case LLM_ARCH_CHROMA:
-+        case LLM_ARCH_HIDREAM_O1:
-+        case LLM_ARCH_QWEN_IMAGE:
-+        case LLM_ARCH_QWEN_IMAGE21:
-+        case LLM_ARCH_MINIMAX:
-+        case LLM_ARCH_IDEOGRAM4:
-+        case LLM_ARCH_KREA2:
-+        case LLM_ARCH_MOCHI:
-+        case LLM_ARCH_PIXART:
-+        case LLM_ARCH_HYDIT:
-+        case LLM_ARCH_KANDINSKY5:
-+        case LLM_ARCH_BOOGU:
-+        case LLM_ARCH_OMNIGEN2:
-+        case LLM_ARCH_MOSS_IMAGE:
-+        case LLM_ARCH_ACE:
-+        case LLM_ARCH_ERNIE_IMAGE:
-+        case LLM_ARCH_COMFY_DIT:
+{{generic_cases}}
 +            return true;
 +        default:
 +            return false;

@@ -159,18 +159,19 @@ SAFETENSORS_DTYPES = {
     "F8_E4M3": getattr(torch, "float8_e4m3fn", None), "F8_E5M2": getattr(torch, "float8_e5m2", None),
 }
 
-def _load_file_order(f):
+def _load_file_order(header):
     """Tensor names in the order safetensors.torch.load_file returns them, which was the order of the converter's
     output before M12: their order in the file where load_file reads with get_tensors (safetensors 0.8), by name
-    before (keys())."""
+    before (keys()). Taken from the header, not the JSON's own key order, which the format doesn't fix."""
+    names = [k for k in header if k != "__metadata__"]
     try:
         import inspect
         import safetensors.torch
-        if "get_tensors" in inspect.getsource(safetensors.torch.load_file) and hasattr(f, "offset_keys"):
-            return list(f.offset_keys())
+        if "get_tensors" in inspect.getsource(safetensors.torch.load_file):
+            return sorted(names, key=lambda k: tuple(header[k]["data_offsets"]))
     except (ImportError, OSError, TypeError):
         pass
-    return list(f.keys())
+    return sorted(names)
 
 class Source:
     """A checkpoint read one tensor at a time. `tensors`: {name (prefix stripped): (dtype, shape)} in the file's order,
@@ -192,8 +193,7 @@ class Source:
             header_len = struct.unpack("<Q", self._file.read(8))[0]
             header = json.loads(self._file.read(header_len).decode("utf-8"))
             self._data_offset = 8 + header_len
-            raw_keys = [k for k in header.keys() if k != "__metadata__"]
-            self._handles = strip_prefix({k: k for k in raw_keys})
+            self._handles = strip_prefix({k: k for k in _load_file_order(header)})  # name -> name in the file
             self.tensors = {}
             for k, name in self._handles.items():
                 info = header[name]

@@ -382,3 +382,34 @@ def test_tools_run_as_scripts(tmp_path):
     res = subprocess.run([sys.executable, os.path.join(REPO, "tools", "lcpp_patch.py"), "--check"], capture_output=True,
                          text=True, cwd=tmp_path)
     assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_banned_key_moves_on_to_the_next_arch(new):
+    """Qwen-Image-Edit-2511 has the key that marks a diffusers-format Flux (attn.norm_added_k): detection goes on to
+    Qwen-Image instead of refusing the file. A diffusers Flux, which no other architecture matches, is still refused."""
+    qwen_edit = {"txt_norm.weight", "transformer_blocks.0.img_mod.1.weight", "transformer_blocks.0.attn.norm_added_k.weight"}
+    assert new.detect_arch(qwen_edit).arch == "qwen_image"
+    with pytest.raises(AssertionError, match="not allowed for conversion"):
+        new.detect_arch({"transformer_blocks.0.attn.norm_added_k.weight", "x_embedder.weight"})
+    with pytest.raises(AssertionError, match="Unknown model architecture"):
+        new.detect_arch({"something.unknown.weight"})
+
+
+def _zero_element_model():
+    sd = {f"transformer_blocks.{i}.img_mod.1.weight": torch.randn(128, 256).bfloat16() for i in range(2)}
+    sd["txt_norm.weight"] = torch.randn(256).bfloat16()
+    sd["__index_timestep_zero__"] = torch.zeros(0, 1, 1, 1).bfloat16()  # Qwen-Image-Edit-2511's 0-element marker
+    return sd
+
+
+def test_zero_element_tensor_is_kept(new, _comfy, tmp_path, monkeypatch):
+    """A 0-element tensor is written with its full shape and no data, and loads with that shape."""
+    from safetensors.torch import save_file
+    src = str(tmp_path / "edit.safetensors")
+    save_file(_zero_element_model(), src)
+    _convert(new, src, str(tmp_path / "edit.gguf"), tmp_path, monkeypatch)
+    loader = importlib.import_module("gguf_pack.loader")
+    got, _ = loader.gguf_sd_loader(str(tmp_path / "edit.gguf"))
+    marker = got["__index_timestep_zero__"]
+    assert tuple(marker.shape) == (0, 1, 1, 1) and marker.numel() == 0
+    assert tuple(got["txt_norm.weight"].shape) == (256,)
