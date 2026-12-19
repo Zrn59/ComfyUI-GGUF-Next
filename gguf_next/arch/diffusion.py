@@ -216,18 +216,23 @@ def is_model_arch(model, state_dict):
             matched = True
             invalid = any(key in state_dict for key in model.keys_banned)
             break
-    assert not invalid, "Model architecture not allowed for conversion! (i.e. reference VS diffusers format)"
-    return matched
+    return matched, invalid
 
 def detect_arch(state_dict, fallback=None):
     model_arch = None
+    banned_match = False
     for arch in arch_list:
-        if is_model_arch(arch, state_dict):
+        matched, invalid = is_model_arch(arch, state_dict)
+        if matched:
+            if invalid:
+                banned_match = True
+                continue
             model_arch = arch()
             break
     if model_arch is None and fallback:
         # unknown model: write it anyway, ComfyUI detects the model from the tensor names
         logging.warning(f"Unknown model architecture, using user supplied arch '{fallback}'")
         model_arch = _simple_arch(fallback, [])()
+    assert model_arch is not None or not banned_match, "Model architecture not allowed for conversion! (i.e. reference VS diffusers format)"
     assert model_arch is not None, "Unknown model architecture! (use --arch <name> to force one)"
     return model_arch

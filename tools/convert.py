@@ -17,6 +17,8 @@ keeps it as it is (the patch leaves tensors that are not 2D unquantized) and cop
 import os
 import gguf
 import pickle
+import json
+import struct
 import torch
 import logging
 import argparse
@@ -186,14 +188,27 @@ class Source:
             self.tensors = {k: (v.dtype, tuple(v.shape)) for k, v in self._handles.items()}
             self._get = lambda tensor: tensor
         else:
-            from safetensors import safe_open
-            self._file = safe_open(path, framework="pt")
-            self._handles = strip_prefix({k: k for k in _load_file_order(self._file)})  # name -> name in the file
+            self._file = open(path, "rb")
+            header_len = struct.unpack("<Q", self._file.read(8))[0]
+            header = json.loads(self._file.read(header_len).decode("utf-8"))
+            self._data_offset = 8 + header_len
+            raw_keys = [k for k in header.keys() if k != "__metadata__"]
+            self._handles = strip_prefix({k: k for k in raw_keys})
             self.tensors = {}
             for k, name in self._handles.items():
-                sl = self._file.get_slice(name)
-                self.tensors[k] = (SAFETENSORS_DTYPES.get(sl.get_dtype()), tuple(int(d) for d in sl.get_shape()))
-            self._get = self._file.get_tensor
+                info = header[name]
+                self.tensors[k] = (SAFETENSORS_DTYPES.get(info["dtype"]), tuple(int(d) for d in info["shape"]))
+            def _read_tensor(name):
+                info = header[name]
+                start, end = info["data_offsets"]
+                self._file.seek(self._data_offset + start)
+                raw = self._file.read(end - start)
+                dt = SAFETENSORS_DTYPES.get(info["dtype"])
+                shape = tuple(int(d) for d in info["shape"])
+                if len(raw) == 0:
+                    return torch.empty(shape, dtype=dt)
+                return torch.frombuffer(bytearray(raw), dtype=dt).reshape(shape)
+            self._get = _read_tensor
 
     def read(self, name):
         return self._get(self._handles[name])
@@ -298,6 +313,9 @@ def convert_tensor(plan, tensor):
     """The bytes 0.1.3 wrote for this tensor: gguf.quants.quantize of the array it made from the torch tensor. A
     bfloat16 tensor written as BF16 is copied instead of going through float32 and back, with the same bits: bf16
     values round to themselves, and gguf-py's conversion only sets the quiet bit of signaling NaNs."""
+    if plan.n_params == 0:
+        _, np_dtype, _ = plan.writer_info()
+        return np.empty(plan.shape, dtype=np_dtype)
     if plan.qtype == gguf.GGMLQuantizationType.BF16 and tensor.dtype == torch.bfloat16:
         bits = tensor.contiguous().view(torch.int16).numpy().view(np.uint16)
         nan = (bits & 0x7FFF) > 0x7F80
@@ -384,9 +402,9 @@ def convert_file(path, dst_path=None, interact=True, overwrite=False, arch=None)
             else:
                 writer.write_ti_data_to_file()
                 for p in tqdm(plans):
-                    data = convert_tensor(p, src.read(p.key))
                     shape_str = f"{{{', '.join(str(n) for n in reversed(p.shape))}}}"
                     tqdm.write(f"{f'%-{max_name_len + 4}s' % f'{p.key}'} {p.old_dtype} --> {p.qtype.name}, shape = {shape_str}")
+                    data = convert_tensor(p, src.read(p.key))
                     writer.write_tensor_data(data)
                     del data
             writer.close()
