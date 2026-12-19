@@ -1,5 +1,14 @@
 # Changelog
 
+## Next 0.2.1
+
+Fixes for converting Qwen-Image-Edit-2511 and for building the llama.cpp patch, from [PR #4](https://github.com/Zrn59/ComfyUI-GGUF-Next/pull/4) by cynodesmus. The nodes compute as in 0.2.0.
+
+- **Qwen-Image and Qwen-Image-Edit checkpoints were refused by `convert.py`** (Qwen-Image 2.1 was not) with "Model architecture not allowed for conversion": they have `transformer_blocks.0.attn.norm_added_k.weight`, the key that marks a diffusers-format Flux, and Flux is checked first. A banned key now moves detection on to the next architecture; a diffusers Flux, which nothing else matches, is still refused. The loader uses the same detection for sd.cpp GGUFs without architecture metadata: Qwen-Image files are now named as such in the log instead of being handed to ComfyUI's own detection, with the same tensors.
+- **`convert.py` reads safetensors files with plain reads instead of a memory map.** On Windows, mapping a 40+ GB checkpoint could end the process at the commit limit (reported in the PR). On Linux a 4.2 GB model converts in 13–20 s instead of 16–28 s, with 0.6–0.7 GB of resident memory instead of 1.5–3.4 GB (which counted the mapped file), and the output is byte for byte the same. The tensors keep `load_file`'s order; where several empty tensors share an offset, safetensors' own order changed from run to run, this one is stable.
+- **`tools/lcpp.patch` for llama.cpp v1.1.0**: according to the PR, 0.2.0's patch didn't build, because the `n_dims` it used was missing from `llama_tensor_weight`, and 0-element tensors (Qwen-Image-Edit-2511's `__index_timestep_zero__`) hit asserts and a division by zero when written. Both are fixed. The PR's author built it with MSVC on Windows and quantized Qwen-Image-Edit-2511 to Q5_K_M and Q2_K with it; it was not built here.
+- Tests: the banned-key detection, 0-element tensors through the converter and the loader.
+
 ## Next 0.2.0
 
 A ground-up redesign of everything behind the six nodes, milestone by milestone. How it is built and what it stays compatible with: [docs/en/architecture.md](docs/en/architecture.md); the plan and every measurement: `PLAN.md`. Measured on an RTX 3050 Laptop (4 GB) with 15 GB of RAM against 0.1.3; in every run the images and conditionings were bit for bit 0.1.3's, and so were the videos on the default classic path. Exceptions: on a 4 GB GPU the LTX-2.5 latent with `dynamic_vram` is not the classic path's (relative L2 difference 0.39); Gemma 4 12B, which 0.1.3 can't run on a 4 GB GPU, can't be compared: its conditioning on the GPU is 2.5·10⁻³ away from what 0.1.0 gave on the GPU.
