@@ -293,7 +293,11 @@ How to run the tests and the full list of checks: [docs/en/testing.md](docs/en/t
 
 For 0.2, Zrn59 set the goals of the redesign, decided the questions its plan left open (which 0.1.3 behaviours to fix and how to keep them reachable, how to benchmark, which ComfyUI versions to support) and started each milestone. Claude wrote the plan, the code, the tests and the benchmarks, one milestone at a time.
 
-Commits are authored by Zrn59, with Claude as co-author.
+Commits are authored by Zrn59, with Claude as co-author, apart from those merged from contributors' pull requests.
+
+### Contributors
+
+- **[cynodesmus](https://github.com/cynodesmus)**, who helped the project grow from its first weeks. Suggested `--tensor-type` overrides for image models in `lcpp.patch` ([Discussion #1](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/1), done in 0.1.3), reported the Qwen-Image-Edit-2511 conversion problems and the low-RAM case for `convert.py` ([Discussion #2](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/2)), and fixed them in [PR #4](https://github.com/Zrn59/ComfyUI-GGUF-Next/pull/4) (0.2.1), together with the llama.cpp v1.1.0 build of the patch.
 
 ## License
 

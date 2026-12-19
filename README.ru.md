@@ -293,7 +293,11 @@ git clone https://github.com/Zrn59/ComfyUI-GGUF-Next ComfyUI\custom_nodes\ComfyU
 
 Для 0.2 Zrn59 поставил цели переделки, решил вопросы, которые её план оставил открытыми (какие особенности 0.1.3 исправить и как оставить их доступными, как замерять, какие версии ComfyUI поддерживать), и запускал каждую веху. Claude написал план, код, тесты и бенчмарки, веха за вехой.
 
-Автор коммитов — Zrn59, Claude указан соавтором.
+Автор коммитов — Zrn59, Claude указан соавтором, кроме коммитов, влитых из pull request'ов контрибьюторов.
+
+### Контрибьюторы
+
+- **[cynodesmus](https://github.com/cynodesmus)**, который помогал проекту расти с первых недель. Предложил переопределения `--tensor-type` для моделей изображений в `lcpp.patch` ([Discussion #1](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/1), сделано в 0.1.3), сообщил о проблемах конвертации Qwen-Image-Edit-2511 и о нехватке RAM в `convert.py` ([Discussion #2](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions/2)) и исправил их в [PR #4](https://github.com/Zrn59/ComfyUI-GGUF-Next/pull/4) (0.2.1) вместе со сборкой патча на llama.cpp v1.1.0.
 
 ## Лицензия
 
