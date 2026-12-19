@@ -40,7 +40,26 @@ index 1a57b60..5d845ce 100644
  };
  
  struct gguf_context {
-@@ -1433,6 +1434,49 @@ void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggm
+@@ -650,17 +651,18 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
+             if (ok && !seen_tensor_names.insert(name).second) {
+                 GGML_LOG_ERROR("%s: duplicate tensor name '%s' for tensor %" PRIi64 "\n", __func__, info.t.name, i);
+                 ok = false;
+                 break;
+             }
+         }
+         if (!ok) {
+             break;
+         }
+ 
+         // tensor shape
+         {
+             uint32_t n_dims = 0;
+             ok = ok && gr.read(n_dims);
++            info.n_dims = n_dims; // Store original number of dimensions from file
+             if (n_dims > GGML_MAX_DIMS) {
+                 GGML_LOG_ERROR("%s: tensor '%s' has invalid number of dimensions: %" PRIu32 " > %" PRIu32 "\n",
+                     __func__, info.t.name, n_dims, GGML_MAX_DIMS);
+@@ -1433,6 +1435,49 @@ void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggm
      }
  }
  
@@ -90,35 +109,7 @@ index 1a57b60..5d845ce 100644
  void gguf_set_tensor_data(struct gguf_context * ctx, const char * name, const void * data) {
      const int64_t tensor_id = gguf_find_tensor(ctx, name);
      if (tensor_id < 0) {
-@@ -1531,7 +1575,7 @@ struct gguf_writer_base {
-     void write_tensor_meta(const struct gguf_tensor_info & info) {
-         write(info.t.name);
- 
--        const uint32_t n_dims = ggml_n_dims(&info.t);
-+        const uint32_t n_dims = std::max<uint32_t>(ggml_n_dims(&info.t), info.n_dims);
-         write(n_dims);
- 
-         for (uint32_t j = 0; j < n_dims; ++j) {
-@@ -650,17 +694,18 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
-             if (ok && !seen_tensor_names.insert(name).second) {
-                 GGML_LOG_ERROR("%s: duplicate tensor name '%s' for tensor %" PRIi64 "\n", __func__, info.t.name, i);
-                 ok = false;
-                 break;
-             }
-         }
-         if (!ok) {
-             break;
-         }
- 
-         // tensor shape
-         {
-             uint32_t n_dims = 0;
-             ok = ok && gr.read(n_dims);
-+            info.n_dims = n_dims; // Store original number of dimensions from file
-             if (n_dims > GGML_MAX_DIMS) {
-                 GGML_LOG_ERROR("%s: tensor '%s' has invalid number of dimensions: %" PRIu32 " > %" PRIu32 "\n",
-                     __func__, info.t.name, n_dims, GGML_MAX_DIMS);
-@@ -1555,12 +1600,29 @@ struct gguf_writer_base {
+@@ -1531,12 +1576,27 @@ struct gguf_writer_base {
      void write_tensor_meta(const struct gguf_tensor_info & info) {
          write(info.t.name);
  
@@ -131,23 +122,44 @@ index 1a57b60..5d845ce 100644
 +            // Write metadata but skip the dimension assertion; tensor data is empty
 +        }
 +
+-        const uint32_t n_dims = ggml_n_dims(&info.t);
 +        const uint32_t n_dims = info.n_dims;
          write(n_dims);
  
          for (uint32_t j = 0; j < n_dims; ++j) {
              write(info.t.ne[j]);
          }
- 
 +        // ComfyUI-GGUF-Next: only assert positive dims for non-empty tensors
 +        if (num_elements > 0) {
 +            for (uint32_t j = 0; j < n_dims; ++j) {
 +                GGML_ASSERT(info.t.ne[j] > 0);
 +            }
 +        }
-+
          write(info.t.type);
          write(info.offset);
      }
+@@ -1625,6 +1685,10 @@ struct gguf_writer_buf final : public gguf_writer_base {
+ 
+         GGML_ASSERT(ggml_is_contiguous(&info.t));
+         const size_t nbytes = ggml_nbytes(&info.t);
++        if (nbytes == 0) {
++            pad(alignment);
++            return;
++        }
+ 
+         if (info.t.buffer && ggml_backend_buffer_is_host(info.t.buffer)) {
+             GGML_ASSERT(info.t.data != NULL && "tensor not allocated");
+@@ -1690,6 +1754,10 @@ struct gguf_writer_file final : public gguf_writer_base {
+ 
+         GGML_ASSERT(ggml_is_contiguous(&info.t));
+         const size_t nbytes = ggml_nbytes(&info.t);
++        if (nbytes == 0) {
++            pad(alignment);
++            return;
++        }
+ 
+         if (info.t.buffer && ggml_backend_buffer_is_host(info.t.buffer)) {
+             GGML_ASSERT(info.t.data != NULL && "tensor not allocated");
 diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
 index 53889e0..4896057 100644
 --- a/src/llama-arch.cpp
@@ -285,6 +297,23 @@ index fedc879..6cd5a37 100644
  bool llm_arch_supports_sm_tensor(const llm_arch & arch);
  bool llm_arch_supports_rs_rollback(const llm_arch & arch);
  bool llm_arch_supports_mixed_batch(const llm_arch & arch);
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+index ed59079..ac5edc7 100644
+--- a/src/llama-model-loader.h
++++ b/src/llama-model-loader.h
+@@ -30,6 +30,7 @@ struct llama_model_loader {
+     struct llama_tensor_weight {
+         uint16_t  idx; // source file index
+         size_t   offs; // tensor data offset in the original file
++        uint32_t n_dims;
+ 
+         ggml_tensor * tensor;
+ 
+@@ -40,3 +41,4 @@ struct llama-model_loader {
+             }
+ 
++            n_dims = gguf_get_tensor_ndims(gguf_ctx, ggml_get_name(tensor));
+             offs = gguf_get_data_offset(gguf_ctx) + gguf_get_tensor_offset(gguf_ctx, tensor_idx);
 diff --git a/src/llama-model.cpp b/src/llama-model.cpp
 index 72ad1b0..fcb70b2 100644
 --- a/src/llama-model.cpp
@@ -376,7 +405,7 @@ index cee6a7d..e144b44 100644
          }
  
          return {0, model_ptr.release()};
-     }
+     } catch (const std::exception & err) {
 diff --git a/src/llama-quant.cpp b/src/llama-quant.cpp
 index c1fab89..b7b4b1c 100644
 --- a/src/llama-quant.cpp
@@ -607,11 +636,45 @@ index c1fab89..b7b4b1c 100644
 +    if (llm_arch_is_image(model->arch)) { img_check_ftype(ftype); } // ComfyUI-GGUF-Next
      const std::unordered_map<std::string, std::vector<float>> * values_data = nullptr;
      const std::unordered_map<std::string, std::vector<float>> * activations_data = nullptr;
-     const std::unordered_map<std::string, std::vector<float>> * statistics_data = nullptr.
-@@ -3404,5 +3603,5 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
+     const std::unordered_map<std::string, std::vector<float>> * statistics_data = nullptr;
+@@ -3404,7 +3603,8 @@ static void llama_model_quantize_impl(const std::string & fname_inp, const std::
          uint16_t i_split = params->keep_split ? it->idx : 0;
          if (!ctx_outs[i_split]) { ctx_outs[i_split].reset(gguf_init_empty()); }
 -        gguf_add_tensor(ctx_outs[i_split].get(), tensor);
 +        gguf_add_tensor_ex(ctx_outs[i_split].get(), tensor, it->n_dims);
-         if (llm_arch_is_image(model->arch)) { img_fix_tensor_ndim(ctx_outs[i_split].get(), model->arch, tensor); } // ComfyUI-GGUF-Next
++        if (llm_arch_is_image(model->arch)) { img_fix_tensor_ndim(ctx_outs[i_split].get(), model->arch, tensor); } // ComfyUI-GGUF-Next
+ 
          metadata[i].allows_quantization = tensor_allows_quantization(params, model->arch, tensor);
+ 
+         if (metadata[i].allows_quantization) { metadata[i].target_type = llama_tensor_get_type(qs, params, tensor, default_type, metadata[i]); }
+@@ -3550,6 +3750,7 @@
+             if (!quantize) {
+                 new_size = tensor_size;
+                 LLAMA_LOG_INFO("size = %.2f MiB\n", tensor_size/1024.0/1024.0);
+ 
++                if (tensor_size > 0) {
+                 // copy in slabs of whole rows, so that each slab can be validated
+                 const size_t row_size   = ggml_row_size(tensor->type, tensor->ne[0]);
+@@ -3560,4 +3761,5 @@
+                     const size_t size = std::min(slab_size, tensor_size - offs);
+                     fout.write((const char *) load_range(offs, size), size);
+                 }
++                }
+             } else {
+@@ -3610,14 +3812,16 @@
+             total_size_org += tensor_size;
+             total_size_new += new_size;
+ 
++            if (new_size > 0) {
+             // update the gguf metadata as we go
+             gguf_set_tensor_type(ctx_outs[cur_split].get(), metadata[i].name.c_str(), new_type);
+             GGML_ASSERT(gguf_get_tensor_size(ctx_outs[cur_split].get(), gguf_find_tensor(ctx_outs[cur_split].get(), metadata[i].name.c_str())) == new_size);
+ 
+             // tensor data is already written, add the padding
+             zeros(fout, GGML_PAD(new_size, align) - new_size);
+ 
+             // unmap the tensor to free memory
+             if (ml.use_mmap) { ml.unmap_weight(weight); }
++            }
+         }
+     }
