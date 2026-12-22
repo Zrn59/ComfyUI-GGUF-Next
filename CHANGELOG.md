@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (main)
+
+- **Apple GPUs (MPS): dequantization in Metal.** On a Mac the eager kernels split every block into strided views and convert, shift and multiply them in separate passes, several reads and writes of each weight per step: Anima Q8_0 at 1024² ran about 1.5 s/step slower than its BF16 file on an M4. `gguf_next/kernels/metal.py` dequantizes Q8_0, Q4_0, Q4_1, Q5_0, Q5_1, Q2_K, Q3_K, Q4_K, Q5_K and Q6_K in one Metal kernel each, writing fp16 or, for a bf16 model, bf16 directly. Each value is computed with the eager kernel's operations and roundings, and each (type, output) runs only after a probe on the device matched the eager kernel bit for bit; otherwise, or if the shaders don't compile, the eager kernels stay.
+  - Checked on an M4 (16 GB, macOS 15.7, torch 2.15, ComfyUI Desktop 0.48): bit for bit with the eager kernels on the probes, on about 500,000 random and special-value blocks per type and on every tensor of Anima Q8_0, in fp16 and bf16. One 3072×12288 weight dequantizes in 1.4–2.4 ms instead of 11–55 ms. Anima Q8_0 at 1024² in ComfyUI runs within about 0.2 s/step of the BF16 file (about 19.5 s/step, alternating runs) and loads 2.2 instead of 4.0 GB.
+  - Not checked yet: a whole image compared bit for bit with 0.2.1's on the Mac, other Apple chips, other macOS versions.
+  - Other quant types (IQ, TQ, MXFP4, NVFP4, Q8_K) keep the eager kernels on MPS. The compiled exact tier stays CUDA-only: inductor's Metal kernels include torch's `c10/metal` headers, which ComfyUI Desktop's torch doesn't ship.
+- `tests/mps_bench.py` times the eager and Metal kernels on a Mac with a bit check, and one linear layer with a plain weight against a quantized one.
+
 ## Next 0.2.1
 
 Fixes for converting Qwen-Image-Edit-2511 and for building the llama.cpp patch, from [PR #4](https://github.com/Zrn59/ComfyUI-GGUF-Next/pull/4) by cynodesmus. The nodes compute as in 0.2.0.
