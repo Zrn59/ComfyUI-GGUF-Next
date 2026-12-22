@@ -9,6 +9,7 @@ from tqdm import tqdm
 
 from .gguf_next.format import iq_tables, qtypes
 from .gguf_next.kernels import dequant_compat as exact_tier
+from .gguf_next.kernels import metal as metal_tier
 from .gguf_next.classic.offload import trim_heap as _trim_heap # the chunks' temporaries are heap allocations
 
 try:
@@ -241,8 +242,16 @@ def dequantize(data, qtype, oshape, dtype=None, out_dtype=None, compile=None):
 
     legacy_compiled = _COMPILE["enabled"] if compile is None else False
     if not legacy_compiled:
-        # CUDA: 0.1.3's kernel compiled exactly (gguf_next/kernels/dequant_compat.py), the cast fused into it;
-        # None while torch.compile traces, on the CPU, or where its check against the eager kernel failed
+        # Apple GPUs: Q8_0 / Q4_0 / Q5_0 in one Metal kernel with the eager kernel's bits (gguf_next/kernels/metal.py)
+        metal = metal_tier.block_fn(qtype, dequantize_functions[qtype], block_size, type_size, blocks, dtype)
+        if metal is not None:
+            try:
+                out = metal(blocks).reshape(oshape)
+                return out if out_dtype is None else out.to(out_dtype)
+            except Exception as e:
+                metal_tier.GATE.disable(blocks.device, qtype, reason=e)
+        # CUDA and MPS: 0.1.3's kernel compiled exactly (gguf_next/kernels/dequant_compat.py), the cast fused into
+        # it; None while torch.compile traces, on the CPU, or where its check against the eager kernel failed
         exact = exact_tier.block_fn(qtype, dequantize_functions[qtype], block_size, type_size, blocks.device, dtype, out_dtype)
         if exact is not None:
             exact_tier.mark_dynamic(blocks) # one graph for every tensor size

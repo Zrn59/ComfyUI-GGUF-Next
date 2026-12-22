@@ -315,3 +315,77 @@ if __name__ == "__main__":
         if name.startswith("test_") and callable(fn):
             fn()
             print(f"ok  {name}")
+
+
+def _metal_emulated(name, blocks):
+    """gguf_next/kernels/metal.py's kernels line by line in numpy: one value per index i, the same byte offsets,
+    nibble and bit picks, and fp16 arithmetic (numpy rounds a float16 product once, as half multiplication does)."""
+    raw = blocks.cpu().numpy()
+    n = raw.shape[0] * 32
+    i = np.arange(n)
+    type_size = {"Q8_0": 34, "Q4_0": 18, "Q5_0": 22}[name]
+    blk = raw.reshape(-1)[(i >> 5)[:, None] * type_size + np.arange(type_size)[None, :]]  # each value's block
+    d = (blk[:, 0].astype(np.uint16) | (blk[:, 1].astype(np.uint16) << 8)).view(np.float16)
+    j = i & 31
+    rows = np.arange(n)
+    if name == "Q8_0":
+        q = blk[rows, 2 + j].view(np.int8).astype(np.int32)
+    elif name == "Q4_0":
+        b = blk[rows, 2 + (j & 15)].astype(np.uint32)
+        q = np.where(j < 16, b & 15, b >> 4).astype(np.int32) - 8
+    else:
+        qh = (blk[:, 2].astype(np.uint32) | (blk[:, 3].astype(np.uint32) << 8) |
+              (blk[:, 4].astype(np.uint32) << 16) | (blk[:, 5].astype(np.uint32) << 24))
+        b = blk[rows, 6 + (j & 15)].astype(np.uint32)
+        lo = np.where(j < 16, b & 15, b >> 4)
+        q = (lo | (((qh >> j.astype(np.uint32)) & 1) << 4)).astype(np.int32) - 16
+    with np.errstate(all="ignore"):
+        out = d * q.astype(np.float16)
+    return torch.from_numpy(out.reshape(-1, 32).copy())
+
+
+@pytest.mark.parametrize("name", ["Q8_0", "Q4_0", "Q5_0"])
+def test_metal_kernel_math(name):
+    """The Metal kernels' indexing and arithmetic, emulated on the CPU, give the eager kernel's bits on sane, random
+    and special-value blocks (the Metal code itself runs only on a Mac, behind its own probe)."""
+    metal = importlib.import_module("gguf_kernels.gguf_next.kernels.metal")
+    assert metal.KERNELS[name] in metal.SOURCE
+    q = dequant._qt(name)
+    block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[q]
+    fn = dequant.dequantize_functions[q]
+    for kind, n in (("sane", 67), ("random", 64), ("special", 131)):
+        blocks = metal.probe_blocks(name, type_size, kind, n)
+        ref = fn(blocks, block_size, type_size, None)
+        got = _metal_emulated(name, blocks)
+        assert metal._same_bits(ref, got), (name, kind)
+
+
+def test_metal_tier_plumbing(monkeypatch):
+    """The probe and the launch with a stand-in for the compiled Metal library: a matching kernel passes, a wrong one
+    is turned off. Off the Mac, block_fn never picks the tier."""
+    metal = importlib.import_module("gguf_kernels.gguf_next.kernels.metal")
+    q = dequant._qt("Q8_0")
+    block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[q]
+    fn = dequant.dequantize_functions[q]
+    assert metal.block_fn(q, fn, block_size, type_size, torch.zeros(4, type_size, dtype=torch.uint8), None) is None
+
+    class Lib:
+        def __init__(self, wrong):
+            self.wrong = wrong
+
+        def gguf_q8_0(self, out, blocks, threads):
+            assert threads == [out.numel()]
+            got = _metal_emulated("Q8_0", blocks)
+            out.copy_(-got if self.wrong else got)
+
+    saved = (list(metal._lib), dict(metal._refs), dict(metal.GATE._state))
+    try:
+        metal._refs["Q8_0"] = (fn, block_size, type_size)
+        for wrong, ok in ((False, True), (True, False)):
+            metal._lib[:] = [Lib(wrong)]
+            metal.GATE._state.clear()
+            assert metal.GATE.allowed(torch.device("cpu"), q) is ok
+    finally:
+        metal._lib[:] = saved[0]
+        metal._refs.clear(); metal._refs.update(saved[1])
+        metal.GATE._state.clear(); metal.GATE._state.update(saved[2])
