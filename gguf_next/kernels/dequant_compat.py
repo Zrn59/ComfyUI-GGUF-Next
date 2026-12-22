@@ -5,10 +5,8 @@ compiled by inductor with emulate_precision_casts, which rounds every intermedia
 kernel instead of 5-20 elementwise ones, with the same bits. The cast to the caller's dtype (0.1.3: a separate
 .to() after the kernel) is compiled into the same kernel. S4: identical on all 25 quantized types, 1.2-32x faster.
 
-CUDA (and ROCm, whose devices are "cuda" in torch) with Triton, and Apple GPUs (MPS), where inductor writes Metal
-shaders; there the probe decides type by type whether the compiled kernel gives the eager bits. Not on the CPU:
-inductor's C++ backend doesn't round intermediate fp16/bf16 results as eager does (Q4_K and Q5_K differ). On MPS,
-Q8_0 / Q4_0 / Q5_0 use hand-written Metal kernels first (metal.py).
+CUDA (and ROCm, whose devices are "cuda" in torch) only: on the CPU, inductor's C++ backend doesn't round
+intermediate fp16/bf16 results as eager does (Q4_K and Q5_K differ), so the CPU keeps the eager kernels.
 
 - Gate (dispatch.Gate): a (device, type, compute dtype, output dtype) runs compiled only after its probe, sane,
   random and special-value blocks at three block counts, matched the eager kernel bit for bit. The probe's eager
@@ -84,15 +82,10 @@ def _compiled_fn(qtype, dtype, out_dtype):
     return c
 
 
-def _device_supported(device):
-    """CUDA with Triton, or MPS (inductor's Metal backend); the probe then decides per type."""
-    return (device.type == "cuda" and HAS_TRITON) or device.type == "mps"
-
-
 def block_fn(qtype, fn, block_size, type_size, device, dtype, out_dtype):
     """The exact compiled function for this call (called as f(blocks, block_size, type_size, dtype, out_dtype)),
     or None: the eager kernel."""
-    if is_compiling() or not _device_supported(device) or _off or getattr(qtype, "name", None) in SKIP:
+    if is_compiling() or device.type != "cuda" or not HAS_TRITON or _off or getattr(qtype, "name", None) in SKIP:
         return None
     if qtype.name in _failed:
         return None

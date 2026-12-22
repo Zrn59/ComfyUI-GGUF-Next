@@ -349,7 +349,7 @@ def test_metal_kernel_math(name):
     """The Metal kernels' indexing and arithmetic, emulated on the CPU, give the eager kernel's bits on sane, random
     and special-value blocks (the Metal code itself runs only on a Mac, behind its own probe)."""
     metal = importlib.import_module("gguf_kernels.gguf_next.kernels.metal")
-    assert metal.KERNELS[name] in metal.SOURCE
+    assert f"GGUF_KERNELS({name.lower()})" in metal.SOURCE
     q = dequant._qt(name)
     block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[q]
     fn = dequant.dequantize_functions[q]
@@ -362,21 +362,33 @@ def test_metal_kernel_math(name):
 
 def test_metal_tier_plumbing(monkeypatch):
     """The probe and the launch with a stand-in for the compiled Metal library: a matching kernel passes, a wrong one
-    is turned off. Off the Mac, block_fn never picks the tier."""
+    is turned off, a bf16 output that fails falls back to the half kernel. Off the Mac, block_fn never picks the
+    tier."""
     metal = importlib.import_module("gguf_kernels.gguf_next.kernels.metal")
     q = dequant._qt("Q8_0")
     block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[q]
     fn = dequant.dequantize_functions[q]
-    assert metal.block_fn(q, fn, block_size, type_size, torch.zeros(4, type_size, dtype=torch.uint8), None) is None
+    blocks = torch.zeros(4, type_size, dtype=torch.uint8)
+    assert metal.block_fn(q, fn, block_size, type_size, blocks, None, torch.bfloat16) is None
+    assert set(metal.TYPES) <= {k.name for k in dequant.dequantize_functions}
+    for name in metal.TYPES:  # each type's kernels are instantiated (gguf_<type>_f16 / _bf16)
+        assert f"GGUF_KERNELS({name.lower()})" in metal.SOURCE
 
     class Lib:
         def __init__(self, wrong):
             self.wrong = wrong
 
-        def gguf_q8_0(self, out, blocks, threads):
+        def _q8(self, out, blocks, threads, bf16):
             assert threads == [out.numel()]
             got = _metal_emulated("Q8_0", blocks)
-            out.copy_(-got if self.wrong else got)
+            got = -got if self.wrong else got
+            out.copy_(got.to(torch.bfloat16) if bf16 else got)
+
+        def gguf_q8_0_f16(self, out, blocks, threads):
+            self._q8(out, blocks, threads, False)
+
+        def gguf_q8_0_bf16(self, out, blocks, threads):
+            self._q8(out, blocks, threads, True)
 
     saved = (list(metal._lib), dict(metal._refs), dict(metal.GATE._state))
     try:
@@ -384,8 +396,28 @@ def test_metal_tier_plumbing(monkeypatch):
         for wrong, ok in ((False, True), (True, False)):
             metal._lib[:] = [Lib(wrong)]
             metal.GATE._state.clear()
-            assert metal.GATE.allowed(torch.device("cpu"), q) is ok
+            assert metal.GATE.allowed(torch.device("cpu"), q, "f16") is ok
+            assert metal.GATE.allowed(torch.device("cpu"), q, "bf16") is ok
     finally:
         metal._lib[:] = saved[0]
         metal._refs.clear(); metal._refs.update(saved[1])
         metal.GATE._state.clear(); metal.GATE._state.update(saved[2])
+
+
+@pytest.mark.skipif(not (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()), reason="needs an Apple GPU")
+def test_metal_kernels_on_mps():
+    """On a Mac: every Metal kernel, half and bfloat16 output, is the eager kernel bit for bit on sane, random and
+    special-value blocks, at block counts large enough to use the whole GPU."""
+    metal = importlib.import_module("gguf_kernels.gguf_next.kernels.metal")
+    assert metal._library() is not None, "the Metal source doesn't compile"
+    dev = torch.device("mps")
+    for name in metal.TYPES:
+        q = dequant._qt(name)
+        block_size, type_size = dequant.qtypes.GGML_QUANT_SIZES[q]
+        fn = dequant.dequantize_functions[q]
+        for kind, n in (("sane", 20011), ("random", 20000), ("special", 10007)):
+            blocks = metal.probe_blocks(name, type_size, kind, n, seed=7).to(dev)
+            ref = fn(blocks, block_size, type_size, None)
+            for out, dtype in metal.OUTPUTS.items():
+                want = ref if out == "f16" else ref.to(dtype)
+                assert metal._same_bits(want, metal.run(name, blocks, block_size, out)), (name, kind, out)

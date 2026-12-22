@@ -1,8 +1,8 @@
 # ComfyUI-GGUF-Next || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 """
-Dequantization on an Apple GPU (MPS): the eager kernels, the Metal kernels (gguf_next/kernels/metal.py) and the
-compiled exact tier (inductor's Metal backend), checked bit for bit against the eager kernels and timed; then one
-linear layer: a BF16/FP16 weight against a quantized one dequantized on every call, as ComfyUI runs it.
+Dequantization on an Apple GPU (MPS): the eager kernels and the Metal kernels (gguf_next/kernels/metal.py), checked
+bit for bit against the eager kernels and timed ("compiled" is the CUDA tier, "-" on a Mac); then one linear layer: a
+BF16/FP16 weight against a quantized one dequantized on every call, as ComfyUI runs it.
 
     python tests/mps_bench.py                 (needs no ComfyUI; prints a table and writes mps_bench.json)
     python tests/mps_bench.py --quick         (fewer types and rounds)
@@ -73,8 +73,8 @@ def bench_dequant(dq, metal, exact, name, out_dtype, rows, cols, dev, rounds, sy
 
     ref = eager()
     entry = {"type": name, "out": str(out_dtype).replace("torch.", ""), "eager_ms": round(timed(eager, rounds, sync), 3)}
-    m = metal.block_fn(q, fn, block_size, type_size, blocks, None)
-    _tier(entry, "metal", None if m is None else (lambda: m(blocks).to(out_dtype)), ref, rounds, sync, exact._same_bits)
+    m = metal.block_fn(q, fn, block_size, type_size, blocks, None, out_dtype)
+    _tier(entry, "metal", None if m is None else (lambda: m(blocks)), ref, rounds, sync, exact._same_bits)
     c = exact.block_fn(q, fn, block_size, type_size, dev, None, out_dtype)
     _tier(entry, "compiled", None if c is None else (lambda: c(blocks, block_size, type_size, None, out_dtype)),
           ref, rounds, sync, exact._same_bits)
@@ -140,7 +140,7 @@ def main():
 
     print("\n== one linear layer, 4096 tokens, ms: plain weight vs quantized weight dequantized per call")
     for cdt in (torch.float16, torch.bfloat16):
-        for name in ("Q8_0", "Q4_0", "Q4_K", "Q6_K"):
+        for name in ("Q8_0", "Q4_0", "Q5_0", "Q4_K", "Q5_K", "Q6_K"):
             entry = bench_linear(dq, exact, name, cdt, rows, cols, 4096, dev, rounds, sync)
             report["linear"].append(entry)
             print(f"{entry['compute']:9} {name:5} plain {entry['plain_ms']:7.2f}   dequant + linear {entry['quant_ms']:7.2f}"
