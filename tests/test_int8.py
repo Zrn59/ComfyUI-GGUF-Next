@@ -6,12 +6,13 @@ tensor cores, Triton and comfy_kitchen; the CPU path is tested wherever oneDNN m
     COMFYUI_PATH=/path/to/ComfyUI python -m pytest tests/test_int8.py
 """
 import importlib
+import os
 
 import gguf
 import pytest
 import torch
 
-from test_ops import make_q
+from test_ops import REPO, make_q
 
 Q = gguf.GGMLQuantizationType
 ROWS, COLS, TOKENS = 128, 1024, 96
@@ -249,6 +250,22 @@ def test_cpu_layer(ops, options, cpu, name, dtype):
     bias = lin.bias.to(torch.float32)
     assert rel(out[:, ::2].float() - bias, ref[:, ::2].float() - bias) < 0.06  # the small tokens too
     assert packed is not None and torch.equal(lin(x), out) and state.packed is packed
+
+
+@pytest.mark.parametrize("isa", ["AVX2", "AVX512_CORE"])
+def test_cpu_without_vnni_is_refused(int8, _comfy, isa):
+    """oneDNN held back to instruction sets whose INT8 products saturate: the check says no for the wrong values, not
+    just for the speed. In a process of its own, oneDNN reads the limit once."""
+    import subprocess
+    import sys
+    if int8.unsupported(torch.device("cpu")) or torch.backends.cpu.get_cpu_capability() not in ("AVX2", "AVX512"):
+        pytest.skip("needs an x86 CPU and oneDNN")
+    code = ("import sys, types, importlib; p = types.ModuleType('gk'); p.__path__ = [sys.argv[1]]; sys.modules['gk'] = p; "
+            "dq = importlib.import_module('gk.dequant'); i = importlib.import_module('gk.gguf_next.kernels.int8'); "
+            "print(i._probe_cpu(dq.regular_hadamard(256, 'cpu')))")
+    out = subprocess.run([sys.executable, "-W", "ignore", "-c", code, REPO], capture_output=True, text=True, check=True,
+                         env=dict(os.environ, ONEDNN_MAX_CPU_ISA=isa)).stdout
+    assert "off the float product" in out
 
 
 def test_cpu_keeps_ram_free(ops, options, int8, cpu, monkeypatch, caplog):

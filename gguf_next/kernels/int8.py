@@ -316,18 +316,17 @@ def linear_cpu(x, packed, h, bias):
 
 
 def _probe_cpu(h):
-    """None when INT8 is right and clearly faster than fp32 on this CPU."""
+    """None when INT8 is right and clearly faster than fp32 on this CPU. Without VNNI, oneDNN adds pairs of INT8
+    products in 16 bits, which saturates near the ends of the range: values that are there after the rotation show
+    it."""
     gen = torch.Generator().manual_seed(7)
-    weight = torch.randn((1024, 4 * GROUP), generator=gen) * 0.02
-    weight[::3] = weight[::3].sign() * 0.02  # rows at the ends of the INT8 range: a 16-bit saturation would show
-    scale = row_scales(weight, h)
-    packed = pack_cpu(weight, scale, h)
-    x = torch.randn((512, 4 * GROUP), generator=gen)
-    x[::5] = x[::5].sign()
-    ref = torch.nn.functional.linear(x, weight)
-    err = float((linear_cpu(x, packed, h, None) - ref).norm() / ref.norm())
-    if err > MAX_ERROR:
-        return f"INT8 is {err:.1%} off the float product"
+    weight, x = torch.randn((1024, 4 * GROUP), generator=gen) * 0.02, torch.randn((512, 4 * GROUP), generator=gen)
+    for w, y in ((rotated(weight.sign(), h), rotated(x.sign(), h)), (weight, x)):
+        packed = pack_cpu(w, row_scales(w, h), h)
+        ref = torch.nn.functional.linear(y, w)
+        err = float((linear_cpu(y, packed, h, None) - ref).norm() / ref.norm())
+        if err > MAX_ERROR:
+            return f"INT8 is {err:.1%} off the float product, a CPU without VNNI or AMX"
 
     def best(f):
         times = []
