@@ -288,7 +288,7 @@ Still open:
 - **A model larger than RAM on the regular path** stays slow in its second job of a session (LTX-2.5: 25–70 s/step, as in 0.1.3). `dynamic_vram` runs it at 9.5 s/step.
 - **Ideogram 4 on 4 GB** ran out of VRAM in v0.1.0 and was not re-tested since. If it still happens, start ComfyUI with `--reserve-vram 1`.
 - **Windows**: CI runs the tests there on the CPU; nothing was measured on Windows, and INT8 on a Windows GPU wasn't tried.
-- **AMD GPUs and M5 Macs**: INT8 compute there has never run on the hardware itself. Each kernel is checked on the device before it is used, and INT8 is used only if it measures faster.
+- **AMD GPUs and M5 Macs**: INT8 compute there has never run on the hardware itself (the Mac kernels pass their tests on a virtual M1). Each kernel is checked on the device before it is used, and INT8 is used only if it measures faster.
 
 ## What it does not do
 

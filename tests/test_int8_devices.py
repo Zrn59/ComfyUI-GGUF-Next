@@ -122,6 +122,18 @@ def test_layer_on_a_mac(ops, options, int8, dq, name):  # noqa: F811
     assert all(f[1] < 0.02 for f in found), found  # dtype, INT8, the Mac's float math, the layer's own check
 
 
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs a Mac")
+def test_gain_on_a_mac(ops, int8):  # noqa: F811
+    device = torch.device("mps")
+    if int8.unsupported(device):
+        pytest.skip(int8.unsupported(device))
+    check = int8.Gain(*ops._int8_probe_tools)
+    check.enough(device, "dense", "Q4_K")
+    gain = check.state()[("mps", "dense")]
+    print(f"INT8 is {gain:.2f} times as fast as float on this Mac")
+    assert gain > 0
+
+
 # --------------------------------------------------------------------------------------------------- without Triton
 def test_without_triton(ops, options, int8, gpu, monkeypatch):  # noqa: F811
     """As on most Windows machines: the weight through fp16 and comfy_kitchen's quantizer."""

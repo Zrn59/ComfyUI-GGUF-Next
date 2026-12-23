@@ -360,6 +360,15 @@ def test_metal_kernel_math(name):
         assert metal._same_bits(ref, got), (name, kind)
 
 
+def test_metal_same():
+    metal = importlib.import_module("gguf_kernels.gguf_next.kernels.metal")
+    nan = torch.tensor([0x7fc0, 0x3f80], dtype=torch.int16).view(torch.bfloat16)
+    other = torch.tensor([0x7fc1, 0x3f80], dtype=torch.int16).view(torch.bfloat16)
+    assert metal.same(nan, other) and not metal._same_bits(nan, other)
+    assert not metal.same(nan, torch.tensor([1.0, 1.0], dtype=torch.bfloat16)) and not metal.same(nan, nan.half())
+    assert not metal.same(torch.tensor([0.0]), torch.tensor([-0.0]))
+
+
 def _difference(got, eager, cpu):
     """Where a Metal kernel and the eager one disagree on the Mac, next to the eager kernel on the CPU."""
     g, e, c = (t.contiguous().cpu().view(torch.int16) for t in (got, eager, cpu))
@@ -431,4 +440,4 @@ def test_metal_kernels_on_mps():
             for out, dtype in metal.OUTPUTS.items():
                 want = ref if out == "f16" else ref.to(dtype)
                 got = metal.run(name, blocks, block_size, out)
-                assert metal._same_bits(want, got), (name, kind, out, _difference(got, want, fn(blocks.cpu(), block_size, type_size, None).to(dtype)))
+                assert metal.same(want, got), (name, kind, out, _difference(got, want, fn(blocks.cpu(), block_size, type_size, None).to(dtype)))

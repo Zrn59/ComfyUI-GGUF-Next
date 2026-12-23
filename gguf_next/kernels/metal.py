@@ -13,7 +13,8 @@ it (contraction into fused multiply-adds is off). With a bfloat16 output, the ha
 eager's .to(torch.bfloat16) rounds it, in the same kernel.
 
 - Gate (dispatch.Gate): a (device, type, output) runs here only after a probe of sane, random and special-value
-  blocks (inf, NaN, signed zero, subnormal and extreme scales) matched the eager kernel on that device bit for bit;
+  blocks (inf, NaN, signed zero, subnormal and extreme scales) matched the eager kernel on that device bit for bit
+  (a NaN counts as any other: which bits it carries through the cast to bfloat16 differs between Macs);
   a bfloat16 output that doesn't match falls back to the half kernel and eager's cast. If the shaders don't compile
   (torch without torch.mps.compile_shader), MPS keeps the eager kernels.
 - The kernels cover the native fp16 precision (no compute dtype, or float16). Other compute dtypes (the precise tier
@@ -221,6 +222,12 @@ def disable(device, qtype, reason=""):
         GATE.disable(device, qtype, out, reason=reason)
 
 
+def same(a, b):
+    """Bit for bit, except that two NaNs are the same."""
+    nan = a.isnan() & b.isnan()
+    return a.dtype == b.dtype and _same_bits(a.masked_fill(nan, 0), b.masked_fill(nan, 0))
+
+
 def _probe(device, qtype, out):
     fn, block_size, type_size = _refs[qtype.name]
     for kind, n in (("sane", 67), ("random", 64), ("special", 131)):
@@ -228,7 +235,7 @@ def _probe(device, qtype, out):
         ref = fn(blocks, block_size, type_size, None)
         if out != "f16":
             ref = ref.to(OUTPUTS[out])
-        if not _same_bits(ref, run(qtype.name, blocks, block_size, out)):
+        if not same(ref, run(qtype.name, blocks, block_size, out)):
             return f"{kind} blocks differ from the eager kernel"
     return None
 
