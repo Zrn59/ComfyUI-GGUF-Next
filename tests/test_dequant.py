@@ -360,6 +360,16 @@ def test_metal_kernel_math(name):
         assert metal._same_bits(ref, got), (name, kind)
 
 
+def _difference(got, eager, cpu):
+    """Where a Metal kernel and the eager one disagree on the Mac, next to the eager kernel on the CPU."""
+    g, e, c = (t.contiguous().cpu().view(torch.int16) for t in (got, eager, cpu))
+    off = g != e
+    nan = got.cpu().isnan() & eager.cpu().isnan()
+    show = [tuple(f"{int(t[i]) & 0xffff:04x}" for t in (g, e, c)) for i in map(tuple, (off & ~nan).nonzero()[:6].tolist())]
+    return (f"{int(off.sum())} of {off.numel()} differ, {int((off & nan).sum())} of them NaN in both; Metal is the CPU's in "
+            f"{int((g == c)[off].sum())}, eager on MPS in {int((e == c)[off].sum())}; (metal, eager, cpu): {show}")
+
+
 def test_metal_tier_plumbing(monkeypatch):
     """The probe and the launch with a stand-in for the compiled Metal library: a matching kernel passes, a wrong one
     is turned off, a bf16 output that fails falls back to the half kernel. Off the Mac, block_fn never picks the
@@ -420,4 +430,5 @@ def test_metal_kernels_on_mps():
             ref = fn(blocks, block_size, type_size, None)
             for out, dtype in metal.OUTPUTS.items():
                 want = ref if out == "f16" else ref.to(dtype)
-                assert metal._same_bits(want, metal.run(name, blocks, block_size, out)), (name, kind, out)
+                got = metal.run(name, blocks, block_size, out)
+                assert metal._same_bits(want, got), (name, kind, out, _difference(got, want, fn(blocks.cpu(), block_size, type_size, None).to(dtype)))

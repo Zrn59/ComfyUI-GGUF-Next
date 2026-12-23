@@ -104,16 +104,22 @@ def test_when_a_mac_can(_comfy, monkeypatch, int8):  # noqa: F811
 
 
 @pytest.mark.skipif(not torch.backends.mps.is_available(), reason="needs a Mac")
-@pytest.mark.parametrize("name", ["Q4_K", "Q8_0"])
-def test_layer_on_a_mac(ops, options, int8, name):  # noqa: F811
+@pytest.mark.parametrize("name", ["Q4_K", "Q8_0", "IQ4_NL"])
+def test_layer_on_a_mac(ops, options, int8, dq, name):  # noqa: F811
     device = torch.device("mps")
     if int8.unsupported(device):
         pytest.skip(int8.unsupported(device))
-    w, x = blocks_weight(ops, name), tokens(device)
-    ref = layer(ops, options, w, device)(x)
-    lin = layer(ops, options, w, device, int8=True)
-    out = lin(x)
-    assert "_gguf_int8" in lin.__dict__ and not torch.equal(out, ref) and rel(out, ref) < 0.03
+    w = blocks_weight(ops, name)
+    dense = torch.Tensor(dq.dequantize_tensor(w, dtype=torch.float32))
+    bias = torch.arange(ROWS) * 0.01
+    found = []
+    for dtype in (torch.float16, torch.bfloat16):
+        x = tokens(device, dtype=dtype)
+        exact = torch.nn.functional.linear(x.cpu().float(), dense, bias)  # not the Mac's own float math
+        in_float = rel(layer(ops, options, w, device)(x).cpu(), exact)
+        lin = layer(ops, options, w, device, int8=True)
+        found.append((str(dtype), rel(lin(x).cpu(), exact), in_float, lin.__dict__["_gguf_int8"].error))
+    assert all(f[1] < 0.02 for f in found), found  # dtype, INT8, the Mac's float math, the layer's own check
 
 
 # --------------------------------------------------------------------------------------------------- without Triton
