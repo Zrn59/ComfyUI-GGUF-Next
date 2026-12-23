@@ -198,7 +198,7 @@ def weight_rows(weight, dtype):
 
 _int8_probe_tools = (
     lambda kind, blocks, shape: dequantize(blocks, qtypes.member(kind), shape, dtype=None, out_dtype=torch.float16, compile=False),
-    _int8_probe_blocks, lambda device: regular_hadamard(int8_kernels.GROUP, device))
+    _int8_probe_blocks)
 INT8_GATE = int8_kernels.make_gate(*_int8_probe_tools)
 INT8_GAIN = int8_kernels.Gain(*_int8_probe_tools)
 
@@ -495,15 +495,15 @@ class GGMLOps(comfy.ops.manual_cast):
                                        logging.INFO if slot.options.int8 == "auto" else logging.WARNING)
                 return None
             terms = lora_kernels.side_terms(getattr(weight, "patches", []), shape)
-            kind = int8_kernels.kind_of(name, device)
-            if terms is None or (kind not in int8_kernels.CONVROT and shape[1] % int8_kernels.GROUP):
+            if terms is None:
                 return None
             state = self.__dict__.get("_gguf_int8")
             if state is None or state.device != device:
                 state = int8_kernels.LayerState(device)
             if state.error is not None and not state.error <= slot.options.int8_max_error:
                 return None
-            if not INT8_GATE.allowed(device, kind):
+            kind = next((k for k in int8_kernels.kinds_of(name, device) if INT8_GATE.allowed(device, k)), None)
+            if kind is None or (kind not in int8_kernels.CONVROT and shape[1] % int8_kernels.GROUP):
                 return None
             if slot.options.int8 == "auto" and not on_cpu and not INT8_GAIN.enough(device, kind, name):
                 return None
@@ -544,10 +544,9 @@ class GGMLOps(comfy.ops.manual_cast):
                     self.keep_scale(state, slot, weight.comfy_scale.to(weight.device, torch.float32).reshape(-1).expand(shape[0]))
                 codes = data.view(torch.int8).reshape(shape) if kind == "INT8_CR" else int8_kernels.unpack4(data, shape)
                 return int8_kernels.linear(input, codes, state.scale, bias, getattr(weight, "convrot_groupsize", 0))
-            if state.scale is None:
-                self.keep_scale(state, slot, int8_kernels.row_scales(
-                    weight_rows(weight, torch.float16), regular_hadamard(int8_kernels.GROUP, weight.device)))
-            if kind == "dense":
+            if state.scale is None and kind != "kitchen":
+                self.keep_scale(state, slot, int8_kernels.row_scales(weight_rows(weight, torch.float16)))
+            if kind in ("dense", "kitchen"):
                 data = _plain(dequantize_tensor(weight, dtype=torch.float16, compile=False))
             return int8_kernels.multiply(input, data, kind, shape, state.scale, state.inv_scale, bias)
 
@@ -567,7 +566,7 @@ class GGMLOps(comfy.ops.manual_cast):
                                            "remaining layers compute in float", logging.INFO if auto else logging.WARNING)
                     return None
                 dense = _plain(dequantize_tensor(weight, dtype=torch.float32, compile=False))
-                state.packed = int8_kernels.pack_cpu(dense, int8_kernels.row_scales(dense, h), h)
+                state.packed = int8_kernels.pack_cpu(dense, int8_kernels.row_scales(dense))
             return int8_kernels.linear_cpu(input, state.packed, h, bias)
 
     class Conv1d(GGMLLayer, comfy.ops.manual_cast.Conv1d):

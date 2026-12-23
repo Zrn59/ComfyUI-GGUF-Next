@@ -43,7 +43,7 @@ def gpu(int8):
 def cpu(int8, ops, dq, monkeypatch):
     """The CPU with its INT8 path allowed even where it isn't faster than fp32 (a CI machine)."""
     device = torch.device("cpu")
-    reason = int8.unsupported(device) or int8._probe_cpu(dq.regular_hadamard(256, device))
+    reason = int8.unsupported(device) or int8._probe_cpu()
     if reason and "times as fast" not in reason:
         pytest.skip(reason)
     monkeypatch.setattr(ops, "INT8_GATE", int8.Gate("INT8 compute", lambda device, kind: None))
@@ -93,9 +93,9 @@ def test_kernel_matches_plain_torch(int8, ops, dq, gpu, kind):
         source = torch.Tensor(t.data).to(gpu)
         weight = torch.Tensor(dq.dequantize_tensor(t.to(gpu), dtype=torch.float16))
     h = dq.regular_hadamard(256, gpu)
-    scale = int8.row_scales(weight, h)
+    scale = int8.row_scales(weight)
     codes = int8.rotate_quantize(source, kind, (rows, COLS), 1 / scale)
-    want = (int8.rotated(weight, h) / scale[:, None]).round().clamp(-127, 127)
+    want = (torch.matmul(weight.float().reshape(-1, 256), h).reshape(weight.shape) / scale[:, None]).round().clamp(-127, 127)
     diff = (codes.float() - want).abs()
     assert codes.shape == (rows, COLS) and codes.dtype == torch.int8
     assert diff.max() <= 1 and (diff > 0).float().mean() < 0.02  # fp32 inside the kernel, fp16 in the reference
@@ -105,7 +105,7 @@ def test_kernel_matches_plain_torch(int8, ops, dq, gpu, kind):
 def test_row_of_zeros(int8, dq, gpu):
     w = torch.zeros(4, 512, device=gpu, dtype=torch.float16)
     w[1] = 0.5
-    scale = int8.row_scales(w, dq.regular_hadamard(256, gpu))
+    scale = int8.row_scales(w)
     codes = int8.rotate_quantize(w, "dense", (4, 512), 1 / scale)
     assert torch.isfinite(scale).all() and not codes[0].any() and codes[1].any()
 
@@ -265,8 +265,8 @@ def test_cpu_without_vnni_is_refused(int8, _comfy, isa):
     if int8.unsupported(torch.device("cpu")) or torch.backends.cpu.get_cpu_capability() not in ("AVX2", "AVX512"):
         pytest.skip("needs an x86 CPU and oneDNN")
     code = ("import sys, types, importlib; p = types.ModuleType('gk'); p.__path__ = [sys.argv[1]]; sys.modules['gk'] = p; "
-            "dq = importlib.import_module('gk.dequant'); i = importlib.import_module('gk.gguf_next.kernels.int8'); "
-            "print(i._probe_cpu(dq.regular_hadamard(256, 'cpu')))")
+            "i = importlib.import_module('gk.gguf_next.kernels.int8'); "
+            "print(i._probe_cpu())")
     out = subprocess.run([sys.executable, "-W", "ignore", "-c", code, REPO], capture_output=True, text=True, check=True,
                          env=dict(os.environ, ONEDNN_MAX_CPU_ISA=isa)).stdout
     assert "off the float product" in out
@@ -288,11 +288,10 @@ def test_cpu_keeps_ram_free(ops, options, int8, cpu, monkeypatch, caplog):
     assert len([r for r in caplog.records if "not enough free RAM" in r.getMessage()]) == 1
 
 
-def test_cpu_engine_setting_is_restored(int8, dq, cpu):
+def test_cpu_engine_setting_is_restored(int8, cpu):
     before = torch.backends.quantized.engine
-    h = dq.regular_hadamard(256, cpu)
     w = torch.randn(8, 256)
-    int8.pack_cpu(w, int8.row_scales(w, h), h)
+    int8.pack_cpu(w, int8.row_scales(w))
     assert torch.backends.quantized.engine == before
 
 
@@ -354,8 +353,9 @@ def test_a_launch_failure_falls_back(ops, options, int8, gpu, monkeypatch, caplo
         lin(x)
     monkeypatch.setattr(int8, "linear", fails(RuntimeError("launch")))
     with caplog.at_level("WARNING"):
-        assert torch.equal(lin(x), ref) and torch.equal(lin(x), ref)
-    assert list(gate.state().values()) == [False] and len([r for r in caplog.records if "launch" in r.getMessage()]) == 1
+        assert all(torch.equal(lin(x), ref) for _ in range(4))
+    assert {k[1]: ok for k, ok in gate.state().items()} == {k: False for k in int8.kinds_of("Q4_K", gpu)}  # each way once
+    assert len([r for r in caplog.records if "launch" in r.getMessage()]) == len(gate.state())
 
 
 def test_warns_with_torch_compile(ops, options, _comfy, caplog):

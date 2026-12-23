@@ -11,6 +11,7 @@ from .gguf_next.format import iq_tables, qtypes
 from .gguf_next.kernels import dequant_compat as exact_tier
 from .gguf_next.kernels import metal as metal_tier
 from .gguf_next.kernels.dispatch import is_oom, retry_oom
+from .gguf_next.kernels.rotation import fp32_products_crash, rotate
 from .gguf_next.classic.offload import trim_heap as _trim_heap # the chunks' temporaries are heap allocations
 
 try:
@@ -151,7 +152,7 @@ def dequantize_comfy_quant(tensor, dtype=None):
     raw = tensor.data
     scale = tensor.comfy_scale.to(device=raw.device, dtype=torch.float32)
     group = getattr(tensor, "convrot_groupsize", 0)
-    h = regular_hadamard(group, raw.device) if group else None
+    h = regular_hadamard(group, raw.device) if group and not fp32_products_crash(raw.device) else None
     out = torch.empty((out_f, in_f), dtype=dtype or torch.float32, device=raw.device)
     rows = max(1, CONVROT_CHUNK // in_f)
     for r0 in range(0, out_f, rows):
@@ -159,6 +160,8 @@ def dequantize_comfy_quant(tensor, dtype=None):
         w = _decode_convrot_rows(qtype, raw, scale, out_f, in_f, getattr(tensor, "comfy_quant_group", 0), r0, r1)
         if h is not None:
             w = torch.matmul(w.reshape(r1 - r0, in_f // group, group), h).reshape(r1 - r0, in_f)
+        elif group: # the same up to fp32 rounding
+            w = rotate(w, group)
         out[r0:r1] = w
     return out
 

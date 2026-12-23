@@ -327,7 +327,8 @@ def _int8_lines(device, model=None, max_error=0.03):
     if device.type == "cuda" and device.index is None:
         device = torch.device(device.type, torch.cuda.current_device())
     found = {k[1]: ok for k, ok in INT8_GATE.state().items() if k[0] == str(device)}
-    names = {"dense": "other types (dequantized to fp16 first)", "cpu": "all types (the INT8 weights are kept in RAM)"}
+    names = {"dense": "other types (dequantized to fp16 first)", "kitchen": "types dequantized to fp16 first, by comfy_kitchen",
+             "cpu": "all types (the INT8 weights are kept in RAM)"}
     summary = None if model is None else int8_summary(model, max_error)
     return ([summary] if summary else []) + ([f"{names.get(kind, kind)}: " + ("on" if ok else "off, its check failed") for kind, ok in found.items()] or [
         "decided on first use"])

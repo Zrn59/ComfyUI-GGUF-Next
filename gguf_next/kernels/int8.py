@@ -16,12 +16,15 @@ one scale per row loses less. The row scales s depend only on the weight and are
   together store the group back to front. A K-quant block is 256 values, one group.
 - Types with a decoder in the kernel (FUSED) take one pass over the blocks. The others are dequantized to fp16 by the
   usual kernels first ("dense").
+- Without Triton (Windows, mostly), or where its kernels fail, comfy_kitchen's own quantizer turns the dequantized
+  weight into INT8 ("kitchen").
 - Gate (dispatch.Gate): a (device, type) runs only after its codes matched the same steps in plain torch on that
   device, and int8_linear came out close to the float product. Otherwise the layer computes in float.
 - Every layer is also checked on the model's own activations at its first call (layer_error): a layer that is further
   off than the option int8_max_error allows computes in float from then on.
 - comfy_kitchen has the product for NVIDIA GPUs and, on ROCm, for AMD's with matrix cores (RDNA3 and RDNA4: RX 7000 and
-  9000). Without Triton (Windows, mostly) its own quantizer turns the dequantized weight into INT8.
+  9000). RDNA4 gets no fp32 matrix products from here (rotation.py), and not the comfy_kitchen versions whose product
+  is now and then wrong there (AMD_FAULTY).
 - As the default ("auto"), a GPU also has to prove that INT8 is AUTO_GAIN times as fast as float math there (gain), with
   the unpacking counted on both sides: the ratio of INT8 to fp16 throughput differs from chip to chip (2x on RTX 30xx
   and RX 9000, 1x on RX 7000, none on a GTX 16xx).
@@ -30,7 +33,10 @@ one scale per row loses less. The row scales s depend only on the weight and are
   than the product, so the INT8 weight is kept in RAM, in oneDNN's layout: one byte per value, as long as RAM_FLOOR
   (as the default, AUTO_SPARE) stays free. Whether INT8 pays off on a CPU is measured, not read from its feature flags.
 """
+import functools
+import importlib.metadata
 import logging
+import re
 import statistics
 import threading
 import time
@@ -39,6 +45,7 @@ import torch
 
 from . import metal_int8
 from .dispatch import HAS_TRITON, Gate, is_compiling, is_oom  # noqa: F401 - is_compiling is read by ops.py
+from .rotation import fp32_products_crash, rotate
 
 try:
     import comfy_kitchen
@@ -50,6 +57,7 @@ FUSED = ("Q8_0", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q2_K", "Q3_K", "Q4_K", "Q5_K",
 CONVROT = ("INT8_CR", "INT4_CR")  # molbal's ConvRot types: the file holds rotated codes with one scale per row
 MIN_CAPABILITY = (7, 5)  # INT8 tensor cores: RTX 20xx and newer
 AUTO_GAIN = 1.15  # as the default, INT8 has to be this much faster than float math on a GPU
+AMD_FAULTY = ((0, 2, 42), (0, 2, 44))  # comfy_kitchen from, up to: wrong INT8 products on RDNA4 (its #380 and #399)
 MIN_TOKENS = 64  # a layer called with fewer rows of activations (modulation) gains nothing
 GROUPS, WARPS = 8, 2  # groups per program and warps per program: the fastest for every type on an RTX 3050
 SCALE_CHUNK = 4 * 1024 * 1024  # values rotated per step while the row scales are computed
@@ -58,6 +66,7 @@ CPU_ENGINE = "onednn"
 CPU_GAIN = 1.3  # INT8 has to be this much faster than fp32 on a CPU to be used there
 RAM_FLOOR = 2 * 1024 ** 3  # RAM the kept INT8 weights leave free
 AUTO_SPARE = 0.25  # as the default, without having been asked for: a quarter of all RAM
+PROBE_TOKENS = 200  # rows of activations in the probe: not a multiple of any kernel's tile
 MAX_ERROR = 0.05  # int8_linear against the float product on the probe's random data
 _kernel = None
 _engine_lock = threading.Lock()
@@ -224,27 +233,30 @@ def _build():
     return _kernel
 
 
-def kind_of(name, device):
-    """How a quantized weight of this type becomes INT8 on a device: its own name for a type the kernel decodes or whose
-    codes are used as stored, else "dense", through fp16; "cpu" there."""
+def kinds_of(name, device):
+    """The ways a quantized weight of this type can become INT8 on a device, the best first: its own name for a type the
+    kernel decodes or whose codes are used as stored; "dense" and "kitchen", through fp16; "cpu" there."""
     if device.type == "cpu":
-        return "cpu"
-    if device.type == "cuda" and (name == "INT8_CR" or HAS_TRITON and name in FUSED + CONVROT):
-        return name
-    return "dense"
+        return ("cpu",)
+    if device.type != "cuda":
+        return ("dense",)
+    if name == "INT8_CR":
+        return (name,)
+    return ((name if name in FUSED + CONVROT else "dense",) if HAS_TRITON else ()) + ("kitchen",)
 
 
 def multiply(x, source, kind, shape, scale, inv_scale, bias):
-    """x · Wᵀ + bias on a GPU. source: as in rotate_quantize."""
+    """x · Wᵀ + bias on a GPU. source: as in rotate_quantize; the fp16 weight with kind "kitchen", which finds the row
+    scales itself."""
     if x.device.type == "mps":
         return metal_int8.linear(x, metal_int8.codes(source, inv_scale, transposed=True), scale, bias)
-    if HAS_TRITON:
-        return linear(x, rotate_quantize(source, kind, shape, inv_scale), scale, bias)
-    return linear(x, *kitchen_quantize(source), bias)
+    if kind == "kitchen":
+        return linear(x, *kitchen_quantize(source), bias)
+    return linear(x, rotate_quantize(source, kind, shape, inv_scale), scale, bias)
 
 
 def kitchen_quantize(weight):
-    """(codes, row scales) of an fp16 weight by comfy_kitchen's own rotating quantizer, where there is no Triton."""
+    """(codes, row scales) of an fp16 weight by comfy_kitchen's own rotating quantizer."""
     args = {"weight": weight, "group_size": GROUP, "stochastic_rounding": 0}
     codes, scale = comfy_kitchen.registry.get_implementation("quantize_int8_convrot_weight", kwargs=args)(**args)
     return codes, scale.reshape(-1)
@@ -274,9 +286,15 @@ def unpack4(source, shape):
     return out
 
 
-def rotated(weight, h):
+def rotated(weight):
     """weight [rows, cols] in fp32 times H, group by group."""
-    return torch.matmul(weight.float().reshape(-1, GROUP), h).reshape(weight.shape)
+    return rotate(weight.float(), GROUP)
+
+
+def float_product(x, weight):
+    """x · Wᵀ in fp32, to compare with; in bf16 where fp32 products crash."""
+    dtype = torch.bfloat16 if fp32_products_crash(x.device) else torch.float32
+    return torch.nn.functional.linear(x.to(dtype), weight.to(dtype)).float()
 
 
 def _chunks(weight):
@@ -288,10 +306,10 @@ def chunk_rows(cols):
     return max(1, SCALE_CHUNK // cols)
 
 
-def row_scales(weight, h):
+def row_scales(weight):
     """fp32 [rows]: the largest |value| of each rotated row over 127 (1 for a row of zeros). weight: a tensor or its
     row chunks."""
-    s = torch.cat([rotated(w, h).abs().amax(1) for w in _chunks(weight)]) / 127
+    s = torch.cat([rotated(w).abs().amax(1) for w in _chunks(weight)]) / 127
     return torch.where(s > 0, s, torch.ones_like(s))
 
 
@@ -300,18 +318,18 @@ def linear(x, codes, scale, bias, group=GROUP):
                                      convrot_groupsize=group or GROUP)
 
 
-def _probe_with(dequantize, blocks_of, h_of):
+def _probe_with(dequantize, blocks_of):
     """The Gate's probe. dequantize(type name, blocks, shape): the weight in fp16; blocks_of(type name, n blocks):
-    probe blocks; h_of(device): the rotation. They come from dequant.py, which imports this package."""
+    probe blocks. They come from dequant.py, which imports this package."""
     def probe(device, kind):
         reason = unsupported(device)
         if reason:
             return reason
         if device.type == "cpu":
-            return _probe_cpu(h_of(device))
-        shape = (24, 4 * GROUP)
-        if kind == "dense" and (device.type == "mps" or not HAS_TRITON):
-            return plain_product(device, shape, h_of(device))
+            return _probe_cpu()
+        shape = (96, 4 * GROUP)  # with PROBE_TOKENS: enough for the kernel comfy_kitchen has for large layers on RDNA4
+        if kind == "kitchen" or device.type == "mps":
+            return plain_product(device, kind, shape)
         gen = torch.Generator().manual_seed(7)
         if kind == "dense":
             source = weight = (torch.randn(shape, generator=gen) * 0.02).to(device, torch.float16)
@@ -319,7 +337,7 @@ def _probe_with(dequantize, blocks_of, h_of):
             top = 128 if kind == "INT8_CR" else 8
             want = torch.randint(1 - top, top, shape, generator=gen).to(device, torch.int8)
             scale = (torch.rand(shape[0], generator=gen) * 0.02 + 0.001).to(device)
-            weight = rotated(want * scale[:, None], h_of(device))
+            weight = rotated(want * scale[:, None])
             nibbles = want.view(torch.uint8) & 15
             codes = want if kind == "INT8_CR" else unpack4(nibbles[:, ::2].contiguous() | (nibbles[:, 1::2] << 4), shape)
             if not torch.equal(codes, want):
@@ -328,10 +346,9 @@ def _probe_with(dequantize, blocks_of, h_of):
         else:
             source = blocks_of(kind, shape[0] * shape[1]).to(device)
             weight = dequantize(kind, source, shape)
-        h = h_of(device)
-        scale = row_scales(weight, h)
+        scale = row_scales(weight)
         codes = rotate_quantize(source, kind, shape, 1 / scale)
-        want = (rotated(weight, h) / scale[:, None]).round().clamp(-127, 127)
+        want = (rotated(weight) / scale[:, None]).round().clamp(-127, 127)
         off = (codes.float() - want).abs()
         # the kernel keeps the block's arithmetic in fp32 where the eager one rounds to fp16: codes next to a
         # rounding boundary may move by one
@@ -340,27 +357,27 @@ def _probe_with(dequantize, blocks_of, h_of):
         return product(device, weight, codes, scale, gen)
 
     def product(device, weight, codes, scale, gen):
-        x = torch.randn((128, weight.shape[1]), generator=gen).to(device, torch.bfloat16)
+        x = torch.randn((PROBE_TOKENS, weight.shape[1]), generator=gen).to(device, torch.bfloat16)
         return off(linear(x, codes, scale, None), x, weight)
 
-    def plain_product(device, shape, h):
+    def plain_product(device, kind, shape):
         """multiply() as a whole, where the codes aren't Triton's: on random values, in both dtypes, with a bias."""
         gen = torch.Generator().manual_seed(7)
         weight = (torch.randn(shape, generator=gen) * 0.02).to(device, torch.float16)
         weight[:, 3] *= 20
         weight[1] = 0
         bias = torch.linspace(-1, 1, shape[0]).to(device)
-        scale = row_scales(weight, h)
+        scale = row_scales(weight)
         for dtype in (torch.float16, torch.bfloat16):
-            x = torch.randn((200, shape[1]), generator=gen).to(device, dtype)
+            x = torch.randn((PROBE_TOKENS, shape[1]), generator=gen).to(device, dtype)
             x[5] = 0
-            reason = off(multiply(x, weight, "dense", shape, scale, 1 / scale, bias.to(dtype)), x, weight, bias.to(dtype))
+            reason = off(multiply(x, weight, kind, shape, scale, 1 / scale, bias.to(dtype)), x, weight, bias.to(dtype))
             if reason:
                 return reason
         return None
 
     def off(out, x, weight, bias=None):
-        ref = torch.nn.functional.linear(x.float(), weight.float())
+        ref = float_product(x, weight)
         if bias is not None:
             out = out.float() - bias.float()
         err = float((out.float() - ref).norm() / ref.norm())
@@ -374,12 +391,12 @@ class Gain:
     clock or another program's load hits both."""
     ROWS, COLS, TOKENS, ROUNDS = 2048, 2048, 2048, 7
 
-    def __init__(self, dequantize, blocks_of, h_of):
-        self._dequantize, self._blocks_of, self._h_of = dequantize, blocks_of, h_of
+    def __init__(self, dequantize, blocks_of):
+        self._dequantize, self._blocks_of = dequantize, blocks_of
         self._state, self._lock = {}, threading.Lock()
 
     def enough(self, device, kind, name):
-        """kind: kind_of(name, device)."""
+        """kind: one of kinds_of(name, device)."""
         key = (str(device), kind)
         gain = self._state.get(key)
         if gain is None:
@@ -394,7 +411,7 @@ class Gain:
                         logging.info(f"ComfyUI-GGUF: INT8 compute couldn't be timed on {device} ({type(e).__name__}: {str(e)[:200]})")
                         gain = 0.0
                     self._state[key] = gain
-                    what = {"dense": "weights unpacked to fp16"}.get(kind, kind)
+                    what = "weights unpacked to fp16" if kind in ("dense", "kitchen") else kind
                     logging.info(f"ComfyUI-GGUF: INT8 compute is {gain:.2f} times as fast as float on {device} for {what}"
                                  + ("" if gain >= AUTO_GAIN else "; staying with float (compute = int8 in GGUF Backend "
                                     "Options uses it anyway)"))
@@ -405,22 +422,21 @@ class Gain:
         blocks = self._blocks_of(name, shape[0] * shape[1]).to(device)
         x = (torch.randn(self.TOKENS, shape[1], generator=torch.Generator().manual_seed(1))).to(device, torch.float16)
         weight = self._dequantize(name, blocks, shape)
-        scale = row_scales(weight, self._h_of(device))
+        scale = row_scales(weight)
         inv = 1 / scale
-        codes = rotate_quantize(blocks, name, shape, inv) if kind in CONVROT else None
-        if kind == "INT4_CR":
-            nibbles = torch.zeros((shape[0], shape[1] // 2), dtype=torch.uint8, device=device)
+        if kind in CONVROT:  # used as stored: the values don't matter
+            stored = torch.zeros((shape[0], shape[1] if kind == "INT8_CR" else shape[1] // 2), dtype=torch.int8, device=device)
 
         def int8():
             if kind == "INT8_CR":
-                return linear(x, codes, scale, None)
+                return linear(x, stored, scale, None)
             if kind == "INT4_CR":
-                return linear(x, unpack4(nibbles, shape), scale, None)
-            return multiply(x, self._dequantize(name, blocks, shape) if kind == "dense" else blocks, kind, shape, scale, inv, None)
+                return linear(x, unpack4(stored, shape), scale, None)
+            return multiply(x, self._dequantize(name, blocks, shape) if kind in ("dense", "kitchen") else blocks, kind, shape, scale, inv, None)
 
         def in_float():
             return torch.nn.functional.linear(x, self._dequantize(name, blocks, shape))
-        sync = torch.mps.synchronize if device.type == "mps" else torch.cuda.synchronize
+        sync = torch.mps.synchronize if device.type == "mps" else functools.partial(torch.cuda.synchronize, device)
         times = ([], [])
         for i in range(self.ROUNDS + 2):
             for f, t in zip((in_float, int8), times):
@@ -439,12 +455,12 @@ class Gain:
 
 def layer_error(x, out, weight, bias):
     """The INT8 output against the float product of the dequantized weight, relative, on up to CHECK_TOKENS tokens
-    spread over the input. weight: a tensor or its row chunks. In fp32, some rows of the weight at a time: activations
+    spread over the input. weight: a tensor or its row chunks. Not in fp16, some rows of the weight at a time: activations
     can be beyond fp16's range (MiniMax H3), and a whole large weight may not fit in VRAM."""
     x = x.reshape(-1, x.shape[-1])
     step = max(1, x.shape[0] // CHECK_TOKENS)
-    xs = x[::step].float()
-    ref = torch.cat([torch.nn.functional.linear(xs, w.float()) for w in _chunks(weight)], dim=1)
+    xs = x[::step]
+    ref = torch.cat([float_product(xs, w) for w in _chunks(weight)], dim=1)
     got = out.reshape(-1, out.shape[-1])[::step].float()
     if bias is not None:
         got = got - bias.float()
@@ -452,9 +468,9 @@ def layer_error(x, out, weight, bias):
 
 
 # ------------------------------------------------------------------------------------------------------------- the CPU
-def pack_cpu(weight, scale, h):
+def pack_cpu(weight, scale):
     """The rotated INT8 weight in oneDNN's layout. weight: fp32 on the CPU."""
-    w = torch.quantize_per_channel(rotated(weight, h), scale.double(), torch.zeros(len(scale), dtype=torch.long), 0,
+    w = torch.quantize_per_channel(rotated(weight), scale.double(), torch.zeros(len(scale), dtype=torch.long), 0,
                                    torch.qint8)
     with _engine_lock:  # the engine is a process-wide setting; the packed weight remembers its own
         before = torch.backends.quantized.engine
@@ -477,14 +493,15 @@ def linear_cpu(x, packed, h, bias):
     return out.reshape(*x.shape[:-1], out.shape[-1]).to(x.dtype)
 
 
-def _probe_cpu(h):
+def _probe_cpu():
     """None when INT8 is right and clearly faster than fp32 on this CPU. Without VNNI, oneDNN adds pairs of INT8
     products in 16 bits, which saturates near the ends of the range: values that are there after the rotation show
     it."""
+    h = rotate(torch.eye(GROUP), GROUP)
     gen = torch.Generator().manual_seed(7)
     weight, x = torch.randn((1024, 4 * GROUP), generator=gen) * 0.02, torch.randn((512, 4 * GROUP), generator=gen)
-    for w, y in ((rotated(weight.sign(), h), rotated(x.sign(), h)), (weight, x)):
-        packed = pack_cpu(w, row_scales(w, h), h)
+    for w, y in ((rotated(weight.sign()), rotated(x.sign())), (weight, x)):
+        packed = pack_cpu(w, row_scales(w))
         ref = torch.nn.functional.linear(y, w)
         err = float((linear_cpu(y, packed, h, None) - ref).norm() / ref.norm())
         if err > MAX_ERROR:
@@ -524,16 +541,38 @@ def unsupported(device):
     if comfy_kitchen is None or not hasattr(comfy_kitchen, "int8_linear"):
         return "needs a comfy_kitchen with int8_linear"
     if getattr(torch.version, "hip", None):
-        # comfy_kitchen's own rule: every visible GPU has matrix cores (RDNA3, RDNA4), or its kernels stay off
-        try:
-            from comfy_kitchen.backends import hip
-            return None if hip.has_wmma() else "needs an AMD GPU with matrix cores, RX 7000 or newer"
-        except Exception:
-            return "needs a comfy_kitchen with AMD kernels"
+        return _unsupported_amd(device)
     if torch.cuda.get_device_capability(device) < MIN_CAPABILITY:
         return "needs an RTX 20xx or newer"
     return None
 
 
-def make_gate(dequantize, blocks_of, h_of):
-    return Gate("INT8 compute", _probe_with(dequantize, blocks_of, h_of))
+@functools.lru_cache(maxsize=None)
+def _unsupported_amd(device):
+    """comfy_kitchen's own rule: every visible GPU has matrix cores (RDNA3, RDNA4), or its kernels stay off."""
+    try:
+        from comfy_kitchen.backends import hip
+        able = hip.has_wmma()
+    except Exception:
+        return "needs a comfy_kitchen with AMD kernels"
+    arch = str(getattr(torch.cuda.get_device_properties(device), "gcnArchName", ""))
+    if not able:
+        if arch.startswith(("gfx11", "gfx12")) and torch.cuda.device_count() > 1:
+            index = torch.cuda.current_device() if device.index is None else device.index
+            return ("can't run while another GPU here, often the one inside the processor, has no matrix cores: start "
+                    f"ComfyUI with --cuda-device {index} to hide it")
+        return "needs an AMD GPU with matrix cores, RX 7000 or newer"
+    if arch.startswith("gfx12") and AMD_FAULTY[0] <= _kitchen_version() < AMD_FAULTY[1]:
+        return "needs comfy-kitchen 0.2.44 or newer on this GPU: 0.2.42 and 0.2.43 now and then multiply wrongly on it"
+    return None
+
+
+def _kitchen_version():
+    try:
+        return tuple(int(n) for n in re.findall(r"\d+", importlib.metadata.version("comfy-kitchen"))[:3])
+    except importlib.metadata.PackageNotFoundError:
+        return ()
+
+
+def make_gate(dequantize, blocks_of):
+    return Gate("INT8 compute", _probe_with(dequantize, blocks_of))
