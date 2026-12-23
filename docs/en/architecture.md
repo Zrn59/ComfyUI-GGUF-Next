@@ -34,7 +34,7 @@ The console says once per model when a setting makes it compute differently from
 
 Two things change results only when you ask for them:
 
-- **GGUF Backend Options**: `precise_dequant`, `lora_mode` bypass, `lora_vram_reserve` ([models.md](models.md#gguf-backend-options-and-gguf-inspect-02));
+- **GGUF Backend Options**: `precise_dequant`, `lora_mode` bypass, `lora_vram_reserve`, `compute` int8 ([models.md](models.md#gguf-backend-options-and-gguf-inspect-02));
 - **`dynamic_vram`** on the Advanced loader: ComfyUI's dynamic VRAM loader. It is bit for bit the classic path whenever ComfyUI batches the same way, which it doesn't always under VRAM pressure (PLAN.md, D11). That is why the classic path stays the default.
 
 ### Supported versions

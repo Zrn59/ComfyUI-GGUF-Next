@@ -34,7 +34,7 @@
 
 Результаты меняют ещё две вещи, только если их включить:
 
-- **GGUF Backend Options**: `precise_dequant`, `lora_mode` bypass, `lora_vram_reserve` ([models.md](models.md#gguf-backend-options-и-gguf-inspect-02));
+- **GGUF Backend Options**: `precise_dequant`, `lora_mode` bypass, `lora_vram_reserve`, `compute` int8 ([models.md](models.md#gguf-backend-options-и-gguf-inspect-02));
 - **`dynamic_vram`** в расширенном загрузчике: загрузчик dynamic VRAM от ComfyUI. Он даёт биты классического пути, когда ComfyUI собирает батчи так же, а под давлением на VRAM это не всегда так (PLAN.md, D11). Поэтому по умолчанию остаётся классический путь.
 
 ### Поддерживаемые версии

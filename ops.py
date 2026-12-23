@@ -9,9 +9,10 @@ import contextlib
 import comfy.ops
 import comfy.lora
 import comfy.model_management
-from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions
+from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions, regular_hadamard
+from .gguf_next import options as gguf_options
 from .gguf_next.format import qtypes
-from .gguf_next.kernels import lora as lora_kernels
+from .gguf_next.kernels import dequant_compat, int8 as int8_kernels, lora as lora_kernels
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -176,6 +177,14 @@ def dequant_on_copy():
             if _load_ctx["depth"] == 0:
                 del GGMLTensor.__torch_function__
 
+def _int8_probe_blocks(kind, n):
+    block_size, type_size = qtypes.GGML_QUANT_SIZES[qtypes.member(kind)]
+    return dequant_compat.probe_blocks(kind, type_size, "sane", n // block_size)
+
+INT8_GATE = int8_kernels.make_gate(
+    lambda kind, blocks, shape: dequantize(blocks, qtypes.member(kind), shape, dtype=None, out_dtype=torch.float16, compile=False),
+    _int8_probe_blocks, lambda device: regular_hadamard(int8_kernels.GROUP, device))
+
 class GGMLLayer(torch.nn.Module):
     """
     This (should) be responsible for de-quantizing on the fly
@@ -210,6 +219,7 @@ class GGMLLayer(torch.nn.Module):
         for k,v in state_dict.items():
             if k[prefix_len:] == "weight":
                 self.weight = torch.nn.Parameter(v, requires_grad=False)
+                self.__dict__.pop("_gguf_int8_scales", None)
             elif k[prefix_len:] == "bias" and v is not None:
                 self.bias = torch.nn.Parameter(v, requires_grad=False)
             else:
@@ -408,12 +418,52 @@ class GGMLOps(comfy.ops.manual_cast):
             self.bias = None
 
         def forward_ggml_cast_weights(self, input):
+            slot = self.__dict__.get("_gguf_slot")
+            if slot is not None and slot.options.int8 and not slot.options.legacy:
+                out = self.forward_int8(input, slot)
+                if out is not None:
+                    return out
             terms = self.lora_side_terms()
             weight, bias = self.cast_bias_weight(input, bypass=terms)
             out = torch.nn.functional.linear(input, weight, bias)
             if terms:
                 out = lora_kernels.add_side_path(out, input, terms)
             return out
+
+        def forward_int8(self, input, slot):
+            """GGUF Backend Options' compute int8 (gguf_next/kernels/int8.py), or None where this call computes as
+            without it: an unsupported GPU, few tokens, a weight kept in high precision (BF16) or whose rows aren't
+            whole rotation groups, a patch other than a plain LoRA, a weight wrapper, under torch.compile."""
+            weight, shape = self.weight, getattr(self.weight, "tensor_shape", ())
+            if (int8_kernels.is_compiling() or not is_quantized(weight) or weight.tensor_type is qtypes.member("BF16")
+                    or len(shape) != 2 or shape[1] % int8_kernels.GROUP or input.dtype not in (torch.bfloat16, torch.float16)
+                    or input.numel() < int8_kernels.MIN_TOKENS * shape[1]
+                    or getattr(self, "weight_function", None) or getattr(self, "bias_function", None)):
+                return None
+            reason = int8_kernels.unsupported(input.device)
+            if reason:
+                gguf_options.warn_once(slot, "int8", f"INT8 compute {reason}; the model computes as without the option")
+                return None
+            terms = lora_kernels.side_terms(getattr(weight, "patches", []), shape)
+            kind = weight.tensor_type.name if weight.tensor_type.name in int8_kernels.FUSED else "dense"
+            if terms is None or not INT8_GATE.allowed(input.device, kind):
+                return None
+            weight = weight.to(input.device)
+            if kind != "dense" and not weight.data.is_contiguous():
+                kind = "dense"
+            scales = self.__dict__.get("_gguf_int8_scales")
+            fp16 = None
+            if kind == "dense" or scales is None or scales[0].device != input.device:
+                fp16 = _plain(dequantize_tensor(weight, dtype=torch.float16, compile=False))
+            if scales is None or scales[0].device != input.device:  # they depend on the file's weight only
+                scale = int8_kernels.row_scales(fp16, regular_hadamard(int8_kernels.GROUP, input.device))
+                self.__dict__["_gguf_int8_scales"] = scales = (scale, 1 / scale)
+            source = fp16 if kind == "dense" else torch.Tensor(weight.data)
+            codes = int8_kernels.rotate_quantize(source, kind, tuple(shape), scales[1])
+            del source, fp16
+            bias = None if self.bias is None else _plain(self.get_weight(self.bias.to(input.device), input.dtype))
+            out = int8_kernels.linear(input, codes, scales[0], bias)
+            return lora_kernels.add_side_path(out, input, terms) if terms else out
 
     class Conv1d(GGMLLayer, comfy.ops.manual_cast.Conv1d):
         def forward_ggml_cast_weights(self, input):

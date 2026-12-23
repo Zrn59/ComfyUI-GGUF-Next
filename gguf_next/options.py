@@ -28,6 +28,7 @@ class Options(NamedTuple):
     # GGUF Backend Options (M11), opt-ins that change the bits
     precise: bool = False         # every layer dequantizes in float32 and rounds once (the precise tier)
     lora_bypass: bool = False     # plain LoRAs on Linear layers as a side path on the activations
+    int8: bool = False            # Linear layers of the model multiply in INT8 (kernels/int8.py)
     lora_reserve: bool = False    # the sampler keeps VRAM free for the LoRA math (nodes_extra.lora_reserve_bytes)
 
 
