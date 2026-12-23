@@ -213,6 +213,10 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         if self.move_strays and getattr(self.model, "model_lowvram", False):
             self._strays_to(args[0] if args else kwargs.get("device_to"))
         slot = gguf_options.attach(self.model, GGMLLayer, self.gguf_options)
+        if not self.gguf_options.int8: # the INT8 weights kept in RAM on a CPU, one byte per value
+            for m in self.model.modules():
+                if getattr(m.__dict__.get("_gguf_int8"), "packed", None) is not None:
+                    del m.__dict__["_gguf_int8"]
         self._warn_divergence(slot)
 
     def _strays_to(self, device):

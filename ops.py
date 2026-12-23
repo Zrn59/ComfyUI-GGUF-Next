@@ -219,7 +219,7 @@ class GGMLLayer(torch.nn.Module):
         for k,v in state_dict.items():
             if k[prefix_len:] == "weight":
                 self.weight = torch.nn.Parameter(v, requires_grad=False)
-                self.__dict__.pop("_gguf_int8_scales", None)
+                self.__dict__.pop("_gguf_int8", None)
             elif k[prefix_len:] == "bias" and v is not None:
                 self.bias = torch.nn.Parameter(v, requires_grad=False)
             else:
@@ -432,58 +432,85 @@ class GGMLOps(comfy.ops.manual_cast):
 
         def forward_int8(self, input, slot):
             """GGUF Backend Options' compute int8 (gguf_next/kernels/int8.py), or None where this call computes as
-            without it: an unsupported GPU, few tokens, a weight kept in high precision (BF16) or whose rows aren't
-            whole rotation groups, a patch other than a plain LoRA, a weight wrapper, under torch.compile, or after
-            the kernels failed for this type."""
+            without it: an unsupported device, few tokens, a weight kept in high precision (BF16) or whose rows aren't
+            whole rotation groups, a patch other than a plain LoRA, a weight wrapper, under torch.compile, after the
+            kernels failed for this type, or a layer that was too far off at its first call."""
             weight, shape = self.weight, tuple(getattr(self.weight, "tensor_shape", ()))
             if (int8_kernels.is_compiling() or not is_quantized(weight) or weight.tensor_type is qtypes.member("BF16")
-                    or len(shape) != 2 or input.dtype not in (torch.bfloat16, torch.float16)
-                    or input.numel() < int8_kernels.MIN_TOKENS * shape[1]
+                    or len(shape) != 2 or input.numel() < int8_kernels.MIN_TOKENS * shape[1]
                     or getattr(self, "weight_function", None) or getattr(self, "bias_function", None)):
                 return None
             device, name = input.device, weight.tensor_type.name
+            on_cpu = device.type == "cpu"
+            if input.dtype not in (torch.bfloat16, torch.float16) and not (on_cpu and input.dtype == torch.float32):
+                return None
             reason = int8_kernels.unsupported(device)
             if reason:
                 gguf_options.warn_once(slot, "int8", f"INT8 compute {reason}; the model computes as without the option")
                 return None
             terms = lora_kernels.side_terms(getattr(weight, "patches", []), shape)
             kind = name if name in int8_kernels.FUSED + int8_kernels.CONVROT else "dense"
-            if terms is None or (kind not in int8_kernels.CONVROT and shape[1] % int8_kernels.GROUP):
+            if terms is None or ((on_cpu or kind not in int8_kernels.CONVROT) and shape[1] % int8_kernels.GROUP):
+                return None
+            kind = "cpu" if on_cpu else kind
+            state = self.__dict__.get("_gguf_int8")
+            if state is None or state.device != device:
+                state = int8_kernels.LayerState(device)
+            if state.error is not None and not state.error <= slot.options.int8_max_error:
                 return None
             if not INT8_GATE.allowed(device, kind):
                 return None
             try:
-                codes, scale, group = self.int8_codes(weight.to(device), kind, shape)
                 bias = None if self.bias is None else _plain(self.get_weight(self.bias.to(device), input.dtype))
-                out = int8_kernels.linear(input, codes, scale, bias, group)
+                run = self.int8_on_cpu if on_cpu else self.int8_on_cuda
+                out, dense = run(input, weight.to(device), kind, shape, bias, state, slot)
+                if out is None:
+                    return None
+                if state.error is None:
+                    if dense is None:
+                        dense = _plain(dequantize_tensor(weight.to(device), dtype=input.dtype, compile=False))
+                    state.error = int8_kernels.layer_error(input, out, dense, bias)
             except comfy.model_management.OOM_EXCEPTION:
                 raise
             except Exception as e:  # a launch error after the probe passed
                 INT8_GATE.disable(device, kind, reason=e)
                 return None
+            self.__dict__["_gguf_int8"] = state
+            if not state.error <= slot.options.int8_max_error: # also for NaN
+                state.packed = None
+                return None
             return lora_kernels.add_side_path(out, input, terms) if terms else out
 
-        def int8_codes(self, weight, kind, shape):
-            """(INT8 codes, fp32 row scales, rotation group) of the weight. The scales depend on the file's weight
-            alone, so the first call keeps them; they stay on the GPU (4 bytes per row, twice)."""
-            kept = self.__dict__.get("_gguf_int8_scales")
-            if kept is not None and kept[0].device != weight.device:
-                kept = None
+        def int8_on_cuda(self, input, weight, kind, shape, bias, state, slot):
+            """(output, the weight in fp16 if it was needed): the weight becomes INT8 on every call. The row scales
+            depend on the file's weight alone, so the first call keeps them (4 bytes per row, twice)."""
             data = torch.Tensor(weight.data)
             if kind in int8_kernels.CONVROT:  # rotated codes as they are in the file
-                if kept is None:
-                    scale = weight.comfy_scale.to(weight.device, torch.float32).reshape(-1).expand(shape[0]).contiguous()
-                    self.__dict__["_gguf_int8_scales"] = kept = (scale, None)
+                if state.scale is None:
+                    state.scale = weight.comfy_scale.to(weight.device, torch.float32).reshape(-1).expand(shape[0]).contiguous()
                 codes = data.view(torch.int8).reshape(shape) if kind == "INT8_CR" else int8_kernels.unpack4(data, shape)
-                return codes, kept[0], getattr(weight, "convrot_groupsize", 0)
-            fp16 = None
-            if kind == "dense" or kept is None:
-                fp16 = _plain(dequantize_tensor(weight, dtype=torch.float16, compile=False))
-            if kept is None:
-                scale = int8_kernels.row_scales(fp16, regular_hadamard(int8_kernels.GROUP, weight.device))
-                self.__dict__["_gguf_int8_scales"] = kept = (scale, 1 / scale)
-            codes = int8_kernels.rotate_quantize(fp16 if kind == "dense" else data, kind, shape, kept[1])
-            return codes, kept[0], int8_kernels.GROUP
+                return int8_kernels.linear(input, codes, state.scale, bias, getattr(weight, "convrot_groupsize", 0)), None
+            dense = None
+            if kind == "dense" or state.scale is None:
+                dense = _plain(dequantize_tensor(weight, dtype=torch.float16, compile=False))
+            if state.scale is None:
+                state.scale = int8_kernels.row_scales(dense, regular_hadamard(int8_kernels.GROUP, weight.device))
+                state.inv_scale = 1 / state.scale
+            codes = int8_kernels.rotate_quantize(dense if kind == "dense" else data, kind, shape, state.inv_scale)
+            return int8_kernels.linear(input, codes, state.scale, bias), dense
+
+        def int8_on_cpu(self, input, weight, kind, shape, bias, state, slot):
+            """(output, the weight in fp32 at the first call): the INT8 weight is kept in RAM, or (None, None) when
+            that would leave too little of it."""
+            h, dense = regular_hadamard(int8_kernels.GROUP, weight.device), None
+            if state.packed is None:
+                if not int8_kernels.fits_in_ram(shape[0] * shape[1]):
+                    gguf_options.warn_once(slot, ("int8", "ram"), "not enough free RAM to keep every layer in INT8; the "
+                                           "remaining layers compute as without the option")
+                    return None, None
+                dense = _plain(dequantize_tensor(weight, dtype=torch.float32, compile=False))
+                state.packed = int8_kernels.pack_cpu(dense, int8_kernels.row_scales(dense, h), h)
+            return int8_kernels.linear_cpu(input, state.packed, h, bias), dense
 
     class Conv1d(GGMLLayer, comfy.ops.manual_cast.Conv1d):
         def forward_ggml_cast_weights(self, input):

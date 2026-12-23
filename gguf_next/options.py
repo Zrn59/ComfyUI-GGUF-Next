@@ -29,6 +29,7 @@ class Options(NamedTuple):
     precise: bool = False         # every layer dequantizes in float32 and rounds once (the precise tier)
     lora_bypass: bool = False     # plain LoRAs on Linear layers as a side path on the activations
     int8: bool = False            # Linear layers of the model multiply in INT8 (kernels/int8.py)
+    int8_max_error: float = 0.03  # a layer whose INT8 output is further off at its first call stays as without int8
     lora_reserve: bool = False    # the sampler keeps VRAM free for the LoRA math (nodes_extra.lora_reserve_bytes)
 
 

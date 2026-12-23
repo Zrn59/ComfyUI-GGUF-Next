@@ -219,7 +219,7 @@ The nodes are in the `bootleg` category, as in upstream:
 | Unet Loader (GGUF/Advanced) | the same, plus `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant`, `mmap_policy`, `model_dtype`, `dynamic_vram` |
 | CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | the stock CLIP loaders, for `.gguf` and `.safetensors`, with the same `device` option (default / cpu) |
 | GGUF Legacy Processing (v0.1.3) | new in 0.2: a model and/or text encoder passed through it computes exactly as with 0.1.3 |
-| GGUF Backend Options | new in 0.2: opt-in processing for a GGUF model or text encoder that changes its results a little: `precise_dequant`, `lora_mode` (exact / bypass), `lora_vram_reserve`, and on `main` `compute` int8, up to about 2× faster steps on NVIDIA RTX cards ([details](docs/en/models.md#gguf-backend-options-and-gguf-inspect-02)) |
+| GGUF Backend Options | new in 0.2: opt-in processing for a GGUF model or text encoder that changes its results a little: `precise_dequant`, `lora_mode` (exact / bypass), `lora_vram_reserve`, and on `main` `compute` int8, up to about 2× faster steps on NVIDIA RTX cards and recent x86 CPUs ([details](docs/en/models.md#gguf-backend-options-and-gguf-inspect-02)) |
 | GGUF Inspect | new in 0.2: a text report on a model or text encoder (quant types, options in effect, kernels, LoRAs, placement); connect its output to Preview Any |
 
 - Diffusion models go in `models/unet` or `models/diffusion_models`. Text encoders go in `models/text_encoders` or `models/clip`.

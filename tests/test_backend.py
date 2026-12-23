@@ -113,8 +113,8 @@ def test_backend_node_interface(extra):
     assert list(t["required"]) == ["precise_dequant", "lora_mode", "lora_vram_reserve"]
     assert t["required"]["lora_mode"][0] == ["exact", "bypass"] and t["required"]["lora_mode"][1]["default"] == "exact"
     assert t["required"]["precise_dequant"][1]["default"] is False and t["required"]["lora_vram_reserve"][1]["default"] is False
-    # compute came after 0.2.1: optional and last, so the widget values saved by 0.2.0 / 0.2.1 keep their places
-    assert list(t["optional"]) == ["model", "clip", "compute"]
+    # compute and int8_max_error came after 0.2.1: optional and last, so the widget values saved by 0.2.0 / 0.2.1 keep their places
+    assert list(t["optional"]) == ["model", "clip", "compute", "int8_max_error"]
     assert t["optional"]["model"] == ("MODEL",) and t["optional"]["clip"] == ("CLIP",)
     assert t["optional"]["compute"][0] == ["default", "int8"] and t["optional"]["compute"][1]["default"] == "default"
     assert N.RETURN_TYPES == ("MODEL", "CLIP") and N.TITLE == "GGUF Backend Options"

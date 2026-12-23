@@ -1,6 +1,6 @@
 # ComfyUI-GGUF-Next || Apache-2.0 (apache.org/licenses/LICENSE-2.0)
 """
-INT8 compute for GGUF weights on NVIDIA GPUs (GGUF Backend Options, compute = int8). Changes the results.
+INT8 compute for GGUF weights on NVIDIA GPUs and on CPUs (GGUF Backend Options, compute = int8). Changes the results.
 
 The weight stays packed in VRAM as the file stores it. For each layer call one kernel turns its blocks into INT8 with
 one scale per row, and comfy_kitchen's int8_linear multiplies it with activations it quantizes on the fly:
@@ -17,7 +17,15 @@ one scale per row loses less. The row scales s depend only on the weight and are
   usual kernels first ("dense").
 - Gate (dispatch.Gate): a (device, type) runs only after its codes matched the same steps in plain torch on that
   device, and int8_linear came out close to the float product. Otherwise the layer computes as without the option.
+- Every layer is also checked on the model's own activations at its first call (layer_error): a layer that is further
+  off than the option int8_max_error allows computes as without the option from then on.
+- On the CPU, oneDNN multiplies (AVX-512 VNNI, AVX-VNNI, AMX, whichever it finds). Unpacking a layer costs more there
+  than the product, so the INT8 weight is kept in RAM, in oneDNN's layout: one byte per value, as long as RAM_FLOOR
+  stays free. Whether INT8 pays off on a CPU is measured, not read from its feature flags.
 """
+import threading
+import time
+
 import torch
 
 from .dispatch import HAS_TRITON, Gate, is_compiling  # noqa: F401 - is_compiling is read by ops.py
@@ -34,8 +42,22 @@ MIN_CAPABILITY = (7, 5)  # INT8 tensor cores: RTX 20xx and newer
 MIN_TOKENS = 64  # a layer called with fewer rows of activations (modulation) gains nothing
 GROUPS, WARPS = 8, 2  # groups per program and warps per program: the fastest for every type on an RTX 3050
 SCALE_CHUNK = 4 * 1024 * 1024  # values rotated per step while the row scales are computed
+CHECK_TOKENS = 512  # rows of activations the check of a layer looks at
+CPU_ENGINE = "onednn"
+CPU_GAIN = 1.3  # INT8 has to be this much faster than fp32 on a CPU to be used there
+RAM_FLOOR = 2 * 1024 ** 3  # RAM the kept INT8 weights leave free
 MAX_ERROR = 0.05  # int8_linear against the float product on the probe's random data
 _kernel = None
+_engine_lock = threading.Lock()
+
+
+class LayerState:
+    """What a layer keeps for INT8 compute: its row scales on a device, on the CPU the packed weight, and how far its
+    INT8 output was off at the first call (None before it)."""
+    __slots__ = ("device", "scale", "inv_scale", "packed", "error")
+
+    def __init__(self, device):
+        self.device, self.scale, self.inv_scale, self.packed, self.error = device, None, None, None, None
 
 
 def _build():
@@ -214,6 +236,8 @@ def _probe_with(dequantize, blocks_of, h_of):
         reason = unsupported(device)
         if reason:
             return reason
+        if device.type == "cpu":
+            return _probe_cpu(h_of(device))
         shape = (24, 4 * GROUP)
         gen = torch.Generator().manual_seed(7)
         if kind == "dense":
@@ -250,10 +274,88 @@ def _probe_with(dequantize, blocks_of, h_of):
     return probe
 
 
+def layer_error(x, out, weight, bias):
+    """The INT8 output against the float product of the dequantized weight, relative, on up to CHECK_TOKENS tokens
+    spread over the input. In fp32, some rows of the weight at a time: activations can be beyond fp16's range
+    (MiniMax H3), and a whole large weight in fp32 may not fit in VRAM."""
+    x = x.reshape(-1, x.shape[-1])
+    step = max(1, x.shape[0] // CHECK_TOKENS)
+    xs = x[::step].float()
+    rows = max(1, SCALE_CHUNK // weight.shape[1])
+    ref = torch.cat([torch.nn.functional.linear(xs, w.float()) for w in weight.split(rows)], dim=1)
+    got = out.reshape(-1, out.shape[-1])[::step].float()
+    if bias is not None:
+        got = got - bias.float()
+    return float((got - ref).norm() / ref.norm().clamp_min(1e-12))
+
+
+# ------------------------------------------------------------------------------------------------------------- the CPU
+def pack_cpu(weight, scale, h):
+    """The rotated INT8 weight in oneDNN's layout. weight: fp32 on the CPU."""
+    w = torch.quantize_per_channel(rotated(weight, h), scale.double(), torch.zeros(len(scale), dtype=torch.long), 0,
+                                   torch.qint8)
+    with _engine_lock:  # the engine is a process-wide setting; the packed weight remembers its own
+        before = torch.backends.quantized.engine
+        torch.backends.quantized.engine = CPU_ENGINE
+        try:
+            return torch.ops.quantized.linear_prepack(w, None)
+        finally:
+            torch.backends.quantized.engine = before
+
+
+def linear_cpu(x, packed, h, bias):
+    """x · Wᵀ + bias with a packed weight. torch quantizes the whole input with one scale, so every token is brought to
+    the same range first, which gives it a scale of its own."""
+    r = torch.matmul(x.float().reshape(-1, GROUP), h).reshape(-1, x.shape[-1])
+    s = r.abs().amax(1, keepdim=True)
+    s = torch.where(s > 0, s, torch.ones_like(s))
+    out = torch.ops.quantized.linear_dynamic(r.div_(s), packed, False).mul_(s)
+    if bias is not None:
+        out += bias.float()
+    return out.reshape(*x.shape[:-1], out.shape[-1]).to(x.dtype)
+
+
+def _probe_cpu(h):
+    """None when INT8 is right and clearly faster than fp32 on this CPU."""
+    gen = torch.Generator().manual_seed(7)
+    weight = torch.randn((1024, 4 * GROUP), generator=gen) * 0.02
+    weight[::3] = weight[::3].sign() * 0.02  # rows at the ends of the INT8 range: a 16-bit saturation would show
+    scale = row_scales(weight, h)
+    packed = pack_cpu(weight, scale, h)
+    x = torch.randn((512, 4 * GROUP), generator=gen)
+    x[::5] = x[::5].sign()
+    ref = torch.nn.functional.linear(x, weight)
+    err = float((linear_cpu(x, packed, h, None) - ref).norm() / ref.norm())
+    if err > MAX_ERROR:
+        return f"INT8 is {err:.1%} off the float product"
+
+    def best(f):
+        times = []
+        for _ in range(7):
+            t = time.perf_counter()
+            f()
+            times.append(time.perf_counter() - t)
+        return min(times)
+    gain = best(lambda: torch.nn.functional.linear(x, weight)) / best(lambda: linear_cpu(x, packed, h, None))
+    return None if gain >= CPU_GAIN else f"INT8 is only {gain:.1f} times as fast as fp32 on this CPU"
+
+
+def fits_in_ram(size):
+    try:
+        import psutil
+        return psutil.virtual_memory().available - size > RAM_FLOOR
+    except Exception:
+        return False
+
+
 def unsupported(device):
     """Why INT8 compute can't run on this device, or None."""
+    if device.type == "cpu":
+        if CPU_ENGINE not in torch.backends.quantized.supported_engines or not hasattr(torch.ops.quantized, "linear_dynamic"):
+            return "needs a torch with oneDNN's quantized layers on a CPU"
+        return None
     if device.type != "cuda":
-        return f"needs an NVIDIA GPU, not {device.type}"
+        return f"needs an NVIDIA GPU or a CPU, not {device.type}"
     if getattr(torch.version, "hip", None):
         return "needs an NVIDIA GPU"
     if comfy_kitchen is None or not hasattr(comfy_kitchen, "int8_linear"):

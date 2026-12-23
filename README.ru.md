@@ -219,7 +219,7 @@ git clone https://github.com/Zrn59/ComfyUI-GGUF-Next ComfyUI\custom_nodes\ComfyU
 | Unet Loader (GGUF/Advanced) | то же плюс `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant`, `mmap_policy`, `model_dtype`, `dynamic_vram` |
 | CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | стандартные загрузчики CLIP, для `.gguf` и `.safetensors`, с той же опцией `device` (default / cpu) |
 | GGUF Legacy Processing (v0.1.3) | новый в 0.2: модель и/или текстовый энкодер, прошедшие через него, считают ровно как в 0.1.3 |
-| GGUF Backend Options | новый в 0.2: обработка по желанию для GGUF-модели или текстового энкодера, которая немного меняет результат: `precise_dequant`, `lora_mode` (exact / bypass), `lora_vram_reserve`, а в `main` ещё `compute` int8: шаги до ~2 раз быстрее на NVIDIA RTX ([подробнее](docs/models.md#gguf-backend-options-и-gguf-inspect-02)) |
+| GGUF Backend Options | новый в 0.2: обработка по желанию для GGUF-модели или текстового энкодера, которая немного меняет результат: `precise_dequant`, `lora_mode` (exact / bypass), `lora_vram_reserve`, а в `main` ещё `compute` int8: шаги до ~2 раз быстрее на NVIDIA RTX и новых процессорах x86 ([подробнее](docs/models.md#gguf-backend-options-и-gguf-inspect-02)) |
 | GGUF Inspect | новый в 0.2: текстовый отчёт о модели или текстовом энкодере (типы квантов, действующие настройки, ядра, LoRA, размещение); подключи его выход к Preview Any |
 
 - Диффузионные модели кладутся в `models/unet` или `models/diffusion_models`. Текстовые энкодеры — в `models/text_encoders` или `models/clip`.
