@@ -28,9 +28,16 @@ class Options(NamedTuple):
     # GGUF Backend Options (M11), opt-ins that change the bits
     precise: bool = False         # every layer dequantizes in float32 and rounds once (the precise tier)
     lora_bypass: bool = False     # plain LoRAs on Linear layers as a side path on the activations
-    int8: bool = False            # Linear layers of the model multiply in INT8 (kernels/int8.py)
+    int8: object = False          # Linear layers multiply in INT8 (kernels/int8.py): True, False, or "auto", the
+                                  # loaders' default for diffusion models: unless another option asks for float math
     int8_max_error: float = 0.03  # a layer whose INT8 output is further off at its first call stays as without int8
     lora_reserve: bool = False    # the sampler keeps VRAM free for the LoRA math (nodes_extra.lora_reserve_bytes)
+
+    @property
+    def int8_on(self):
+        if self.legacy or not self.int8:
+            return False
+        return self.int8 != "auto" or not (self.precise or self.dequant_dtype is not None or self.patch_dtype is not None)
 
 
 DEFAULT = Options()
@@ -39,11 +46,18 @@ LEGACY = Options(legacy=True)
 
 class Slot:
     """Shared by every GGML layer of one model: the options in effect, and the warnings given for it."""
-    __slots__ = ("options", "warned")
+    __slots__ = ("options", "warned", "ring", "scales")
 
     def __init__(self, options):
         self.options = options
         self.warned = set()
+        self.ring = None  # classic/prefetch.WeightRing: the offloaded weights' way to the GPU
+        self.scales = None  # kernels/int8.ScaleStore: the layers' row scales on the GPU
+
+    def set_ring(self, ring):
+        if self.ring is not None:
+            self.ring.release()
+        self.ring = ring
 
 
 def attach(model, layer_types, options):
@@ -63,9 +77,9 @@ def slot_of(model):
     return model.__dict__.get("_gguf_slot")
 
 
-def warn_once(slot, key, message):
+def warn_once(slot, key, message, level=logging.WARNING):
     """A divergence warning, once per model and kind."""
     if slot is None or key in slot.warned:
         return
     slot.warned.add(key)
-    logging.warning(f"ComfyUI-GGUF: {message}")
+    logging.log(level, f"ComfyUI-GGUF: {message}")

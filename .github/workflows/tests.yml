@@ -100,6 +100,31 @@ jobs:
           COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
         run: python -m pytest -q
 
+  macos:
+    # The Metal kernels on a real Metal compiler and GPU (a virtual M1): values, not speed. Informational until it has
+    # passed once.
+    name: Metal kernels (macOS, ComfyUI v0.46.4)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Checkout ComfyUI
+        run: git clone --depth 1 --branch v0.46.4 https://github.com/comfyanonymous/ComfyUI ../ComfyUI
+      - name: Install
+        run: |
+          pip install torch torchvision torchaudio
+          pip install -r ../ComfyUI/requirements.txt
+          pip install pytest
+          pip install -r requirements.txt
+          python -c "import torch; print(torch.__version__, torch.backends.mps.is_available())"
+      - name: Tests
+        env:
+          COMFYUI_PATH: ${{ github.workspace }}/../ComfyUI
+        run: python -m pytest -q -rs tests/test_dequant.py tests/test_int8.py tests/test_int8_devices.py tests/test_prefetch.py
+
   benchmark:
     # Bit-for-bit comparison against 0.1.3 baseline (PLAN.md G2). Runs bench/compare.py which
     # executes scenarios in fresh interpreters. Needs bench/ repo and git history for 0.1.3 tag.

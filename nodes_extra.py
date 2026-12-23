@@ -17,10 +17,11 @@ with a patch identity of its own (like the Legacy node's):
   on a slice of a fused weight) are kept. Other patch types, and layers that carry one, stay exact;
 - lora_vram_reserve: while the model samples, ComfyUI keeps VRAM free for the LoRA math of its largest patched
   weight (memory.lora_reserve_bytes), so it isn't skipped for lack of memory on a nearly full card;
-- compute int8 (diffusion models, on an NVIDIA GPU or a CPU with fast INT8): Linear layers unpack their weight to INT8
-  instead of bf16 and multiply in INT8 (gguf_next/kernels/int8.py); plain LoRAs run as a side path there, as with
-  lora_mode bypass. Each layer is compared with its usual output at its first call, and one that is further off than
-  int8_max_error stays as without the option. The first generation ends with a line on what was used.
+- compute (diffusion models): auto, the loaders' default, and int8 unpack the weights of Linear layers to INT8 instead
+  of bf16 and multiply in INT8 where the hardware can, auto only where it is faster (gguf_next/kernels/int8.py); plain LoRAs run as
+  a side path there, as with lora_mode bypass. Each layer is compared with its float output at its first call, and one
+  that is further off than int8_max_error stays in float. The first generation ends with a line on what was used.
+  float: the results of 0.2.
 GGUF Legacy Processing wins: a model passed through both computes as 0.1.3.
 
 GGUF Inspect: a text report on a model or text encoder: file, quant types and sizes, options in effect and how the
@@ -38,7 +39,7 @@ import comfy.patcher_extension
 
 from . import memory
 from .dequant import dequantize_functions, get_compile_dequant, is_quantized
-from .gguf_next import options as gguf_options
+from .gguf_next.classic.after_sampling import int8_summary
 from .gguf_next.kernels import dequant_compat, int8 as int8_kernels, lora_tail
 from .gguf_next.kernels import lora as lora_kernels
 from .nodes import GGUFModelPatcher, GGUFModelPatcherDynamic
@@ -83,9 +84,8 @@ class GGUFLegacyProcessing:
 
 # ------------------------------------------------------------------------------------------------ GGUF Backend Options
 LORA_MODES = ("exact", "bypass")
-COMPUTE_MODES = ("default", "int8")
+COMPUTE_MODES = {"auto": "auto", "int8": True, "float": False}  # -> Options.int8
 RESERVE_KEY = "gguf_next_lora_reserve"
-INT8_KEY = "gguf_next_int8_report"
 
 
 def _lora_reserve_wrapper(executor, *args, **kwargs):
@@ -105,37 +105,6 @@ def _lora_reserve_wrapper(executor, *args, **kwargs):
         memory.reserve_lora_memory(patcher.model, 0)
 
 
-def int8_summary(model, max_error):
-    """How the model's layers fared at their INT8 check, or None before the first one."""
-    checked = sorted(((m.__dict__["_gguf_int8"].error, name) for name, m in model.named_modules()
-                      if m.__dict__.get("_gguf_int8") is not None), key=lambda e: (e[0] == e[0], e[0]))
-    if not checked:
-        return None
-    used = [e for e in checked if e[0] <= max_error]
-    off = [e for e in checked if not e[0] <= max_error]
-    text = f"{len(used)} of {len(checked)} layers in INT8"
-    if used:
-        text += f", off by {used[len(used) // 2][0]:.1%} in the median and {used[-1][0]:.1%} at most"
-    if off:
-        text += f"; {len(off)} above int8_max_error ({max_error:.1%}) stay as they were: " + ", ".join(
-            f"{name} {error:.1%}" for error, name in off[:-4:-1]) + (", ..." if len(off) > 3 else "")
-    return text
-
-
-def _int8_report_wrapper(executor, *args, **kwargs):
-    """WrappersMP.OUTER_SAMPLE of a model with compute int8: one line after its first generation."""
-    out = executor(*args, **kwargs)
-    patcher = getattr(executor.class_obj, "model_patcher", None)
-    o, model = getattr(patcher, "gguf_options", None), getattr(patcher, "model", None)
-    slot = None if model is None else gguf_options.slot_of(model)
-    if slot is not None and o is not None and o.int8 and not o.legacy and ("int8", o.int8_max_error) not in slot.warned:
-        summary = int8_summary(model, o.int8_max_error)
-        if summary:
-            slot.warned.add(("int8", o.int8_max_error))
-            logging.info(f"ComfyUI-GGUF: {summary}")
-    return out
-
-
 def backend_clone(patcher, **changes):
     """A clone with these GGUF Backend Options set and a patch identity of its own; anything that isn't a classic GGUF
     patcher comes back unchanged (with a warning for a GGUF model on dynamic VRAM, which has its own LoRA path)."""
@@ -151,10 +120,7 @@ def backend_clone(patcher, **changes):
     n.remove_wrappers_with_key(comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, RESERVE_KEY)
     if n.gguf_options.lora_reserve:
         n.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, RESERVE_KEY, _lora_reserve_wrapper)
-    n.remove_wrappers_with_key(comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, INT8_KEY)
-    if n.gguf_options.int8:
-        n.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, INT8_KEY, _int8_report_wrapper)
-    if n.gguf_options.legacy and any(v for k, v in changes.items() if k != "int8_max_error"):
+    if n.gguf_options.legacy and any(v for k, v in changes.items() if k != "int8_max_error" and v != "auto"):
         logging.warning("ComfyUI-GGUF: GGUF Backend Options have no effect on a model passed through GGUF Legacy "
                         "Processing (v0.1.3), which computes as 0.1.3")
     return n
@@ -182,15 +148,17 @@ class GGUFBackendOptions:
             "optional": {
                 "model": ("MODEL",),
                 "clip": ("CLIP",),
-                "compute": (list(COMPUTE_MODES), {"default": "default", "tooltip": (
-                    "int8: the model's large Linear layers multiply in INT8 instead of bf16, much faster on NVIDIA RTX "
-                    "cards and on CPUs with fast INT8 (AVX-512 VNNI, AMX). The weights stay packed in VRAM (on a CPU one "
-                    "byte per value is kept in RAM); activations are quantized on the fly. Images change a little: "
-                    "more than from bf16's own rounding, much less than between two quant types. Plain LoRAs run beside the layer; layers with other patches, and "
-                    "models under TorchCompileModel, compute as without it. Not applied to text encoders.")}),
+                "compute": (list(COMPUTE_MODES), {"default": "auto", "tooltip": (
+                    "auto: the model's large Linear layers multiply in INT8 where that is faster on this machine (a GPU is "
+                    "timed once; CPUs need AVX-512 VNNI or AMX), unless precise_dequant or the Advanced loader's dequant_dtype "
+                    "or patch_dtype ask for float math. This is also what the loaders do without this node. The weights "
+                    "stay packed in VRAM (on a CPU one byte per value is kept in RAM). int8: also with those options or "
+                    "without a gain, and a warning where the hardware can't. float: bf16 / fp16 as in 0.2, slower, the same images as 0.2. "
+                    "Plain LoRAs run beside an INT8 layer; layers with other patches, and models under "
+                    "TorchCompileModel, compute in float. Not applied to text encoders.")}),
                 "int8_max_error": ("FLOAT", {"default": 3.0, "min": 0.0, "max": 100.0, "step": 0.1, "tooltip": (
-                    "For compute int8, in percent. At its first call every layer is compared with its usual output; a "
-                    "layer that is further off keeps computing as before. Lower: closer images, fewer layers in INT8. "
+                    "For INT8 compute, in percent. At its first call every layer is compared with its float output; a "
+                    "layer that is further off keeps computing in float. Lower: closer images, fewer layers in INT8. "
                     "The console says after the first generation how many layers run in INT8.")}),
             },
         }
@@ -201,13 +169,13 @@ class GGUFBackendOptions:
     CATEGORY = "bootleg"
     TITLE = "GGUF Backend Options"
     DESCRIPTION = ("Opt-in processing for a GGUF model or text encoder that changes its results: precise dequantization, "
-                   "LoRAs as a side path, a VRAM reserve for the LoRA math, INT8 compute. With everything off the model computes as "
+                   "LoRAs as a side path, a VRAM reserve for the LoRA math, INT8 or float compute. On its defaults the model computes as "
                    "without this node. Models from other loaders pass through unchanged.")
 
     def apply(self, precise_dequant=False, lora_mode="exact", lora_vram_reserve=False, model=None, clip=None,
-              compute="default", int8_max_error=3.0):
+              compute="auto", int8_max_error=3.0):
         changes = {"precise": bool(precise_dequant), "lora_bypass": lora_mode == "bypass",
-                   "lora_reserve": bool(lora_vram_reserve), "int8": compute == "int8",
+                   "lora_reserve": bool(lora_vram_reserve), "int8": COMPUTE_MODES[compute],
                    "int8_max_error": float(int8_max_error) / 100}
         if model is not None:
             model = backend_clone(model, **changes)
@@ -270,8 +238,10 @@ def _differences(patcher):
     if o.legacy:
         return ["none: GGUF Legacy Processing (v0.1.3) runs it with 0.1.3's processing"]
     lines = []
+    if o.int8_on:
+        lines.append("compute: Linear layers multiply in INT8 where the hardware allows it (compute = float turns it off)")
     chosen = [n for n, on in (("precise_dequant", o.precise), ("lora_mode bypass", o.lora_bypass),
-                              ("lora_vram_reserve", o.lora_reserve), ("compute int8", o.int8)) if on]
+                              ("lora_vram_reserve", o.lora_reserve), ("compute int8", o.int8 is True)) if on]
     if chosen:
         lines.append("GGUF Backend Options: " + ", ".join(chosen))
     L = GGMLOps.Linear
@@ -297,18 +267,20 @@ def _lora_lines(patcher):
     keys = [k for k, v in patcher.patches.items() if v]
     if not keys:
         return ["none"]
+    o = patcher.gguf_options
+    beside = not o.legacy and (o.lora_bypass or (o.int8_on and not int8_kernels.unsupported(torch.device(patcher.load_device))))
     quantized, side = 0, 0
     for k in keys:
         module, w = _resolve(patcher.model, k)
         if not is_quantized(w):
             continue
         quantized += 1
-        if (patcher.gguf_options.lora_bypass and not patcher.gguf_options.legacy and k.endswith(".weight")
+        if (beside and k.endswith(".weight")
                 and isinstance(module, GGMLOps.Linear)
                 and lora_kernels.side_terms([(patcher.patches[k], k)], tuple(getattr(w, "tensor_shape", w.shape))) is not None):
             side += 1
     line = f"{len(keys)} patched weights; {quantized} quantized ones take their patches on every call"
-    if patcher.gguf_options.lora_bypass and not patcher.gguf_options.legacy:
+    if beside:
         line += f" ({side} as a side path, {quantized - side} in the weight)"
     return [line, f"{len(keys) - quantized} others were patched once at load"]
 
@@ -351,7 +323,7 @@ def _int8_lines(device, model=None, max_error=0.03):
     device = torch.device(device)
     reason = int8_kernels.unsupported(device)
     if reason:
-        return [f"off: {reason}; the model computes as without the option"]
+        return [f"off: {reason}; the model computes in float"]
     if device.type == "cuda" and device.index is None:
         device = torch.device(device.type, torch.cuda.current_device())
     found = {k[1]: ok for k, ok in INT8_GATE.state().items() if k[0] == str(device)}
@@ -412,7 +384,7 @@ def inspect_report(patcher, what):
             dq = (f"dequant_dtype={o.dequant_dtype!r} on Linear layers, " if o.dequant_dtype is not None else "") + \
                  ("compile_dequant (float32, rounded once)" if o.compile_dequant else "each kernel's native precision")
         sections.append(("dequantization", [dq] + _kernel_lines(types, patcher.load_device)))
-        if o.int8 and not o.legacy:
+        if o.int8_on:
             sections.append(("INT8 compute", _int8_lines(patcher.load_device, patcher.model, o.int8_max_error)))
         sections.append(("LoRA", _lora_lines(patcher)))
         sections.append(("placement", _placement_lines(patcher)))

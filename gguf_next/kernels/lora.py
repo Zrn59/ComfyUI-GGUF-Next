@@ -23,7 +23,7 @@ import comfy.lora
 import comfy.model_management
 
 from . import lora_tail
-from .dispatch import is_compiling
+from .dispatch import is_compiling, is_oom, retry_oom
 
 try:
     from comfy.weight_adapter.lora import LoRAAdapter
@@ -63,19 +63,32 @@ def _apply_plain(p, weight, key):
     mat1 = comfy.model_management.cast_to_device(v[0], weight.device, torch.float32)
     mat2 = comfy.model_management.cast_to_device(v[1], weight.device, torch.float32)
     alpha = v[2] / mat2.shape[0] if v[2] is not None else 1.0
-    try:
-        lora_diff = torch.mm(mat1.flatten(start_dim=1), mat2.flatten(start_dim=1)).reshape(weight.shape)
-    except Exception as e:  # what LoRAAdapter logs, leaving the weight as it was
-        logging.error("ERROR {} {} {}".format(adapter.name, key, e))
-        return weight
-    del mat1, mat2
+    mat1, mat2 = mat1.flatten(start_dim=1), mat2.flatten(start_dim=1)
     scale = strength * alpha
+    lora_diff = None
+    try:
+        lora_diff = retry_oom(lambda: torch.mm(mat1, mat2).reshape(weight.shape), weight.device)
+    except Exception as e:
+        if not (is_oom(e) and mat1.shape[0] == weight.shape[0]):  # what LoRAAdapter logs, leaving the weight as it was
+            logging.error("ERROR {} {} {}".format(adapter.name, key, e))
+            return weight
+    if lora_diff is None:
+        # no room for the whole product: ComfyUI's code would leave this layer without the LoRA; some rows at a time
+        # need a fraction of it
+        for r0 in range(0, weight.shape[0], max(1, weight.shape[0] // 16)):
+            w = weight[r0:r0 + max(1, weight.shape[0] // 16)]
+            _tail(w, torch.mm(mat1[r0:r0 + w.shape[0]], mat2).reshape(w.shape), scale)
+        return weight
+    _tail(weight, lora_diff, scale)
+    return weight
+
+
+def _tail(weight, lora_diff, scale):
     try:
         lora_tail.tail_(weight, lora_diff, scale)
     except Exception as e:  # passed its probe but failed now: ComfyUI's expression, and the reference from now on
         lora_tail.GATE.disable(weight.device, weight.dtype, reason=e)
         lora_tail.reference_tail_(weight, lora_diff, scale)
-    return weight
 
 
 def calculate_weight(patches, weight, key, intermediate_dtype=torch.float32, original_weights=None):

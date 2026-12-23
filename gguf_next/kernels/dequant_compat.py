@@ -25,7 +25,7 @@ import types
 
 import torch
 
-from .dispatch import HAS_TRITON, Gate, is_compiling
+from .dispatch import HAS_TRITON, Gate, is_compiling, is_oom
 
 # types whose eager kernel is a cast, a view or nothing: no kernels to fuse
 SKIP = frozenset({"F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64", "F8_E4M3"})
@@ -157,6 +157,8 @@ def _probe(device, qtype, dtype, out_dtype):
         try:
             got = _compiled_fn(qtype, dtype, out_dtype)(blocks, block_size, type_size, dtype, out_dtype)
         except Exception as e:  # can't compile here (no working Triton toolchain, an inductor bug)
+            if is_oom(e):
+                raise
             _failed.add(qtype.name)
             if len(_failed) >= FAILED_TYPES_LIMIT and not _off:
                 _off.append(f"{len(_failed)} types failed to compile")

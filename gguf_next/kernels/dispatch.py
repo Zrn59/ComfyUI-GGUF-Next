@@ -31,6 +31,23 @@ def is_compiling():
     return bool(_dynamo_is_compiling and _dynamo_is_compiling())
 
 
+def is_oom(e):
+    """Out of memory, in any of the ways torch reports it: no verdict on a kernel."""
+    return isinstance(e, getattr(torch, "OutOfMemoryError", torch.cuda.OutOfMemoryError)) or "out of memory" in str(e).lower()
+
+
+def retry_oom(f, device):
+    """f(), once more after an out-of-memory error with torch's cached memory given back: on a nearly full card the
+    cache can hold the space in pieces too small for this call."""
+    try:
+        return f()
+    except Exception as e:
+        if device.type != "cuda" or not is_oom(e):
+            raise
+    torch.cuda.empty_cache()  # outside the handler, which keeps the failed call's tensors alive
+    return f()
+
+
 def _describe(parts):
     return ", ".join(getattr(p, "name", None) or str(p).replace("torch.", "") for p in parts)
 
@@ -54,6 +71,8 @@ class Gate:
                     try:
                         reason = self._probe(torch.device(device), *rest)
                     except Exception as e:  # the kernel can't be built or launched here
+                        if is_oom(e):  # says nothing about the kernel: the reference now, another probe next time
+                            return False
                         reason = f"{type(e).__name__}: {e}"
                     ok = reason is None
                     if not ok:

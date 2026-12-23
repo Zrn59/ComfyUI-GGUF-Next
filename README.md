@@ -4,7 +4,30 @@
 
 **English** · [Русский](README.ru.md) · [Docs](docs/en/README.md) · [Документация](docs/README.md)
 
-<br>
+</div>
+
+**GGUF models in ComfyUI: about half the size of an INT8 file, at INT8 speed.**
+
+GGUF loader nodes for ComfyUI. A regular GGUF file (Q4_K_M, Q8_0, any quant) stays packed in memory, and its layers multiply in INT8 straight from it. No conversion, no special file, nothing to switch on.
+
+| RTX 3050 Laptop (4 GB), s/step | GGUF Q4_K_M in float, as in 0.2 | **GGUF Q4_K_M, now** | ComfyUI's INT8 ConvRot file |
+| --- | --- | --- | --- |
+| Anima 1024², cfg 4.5 | 2.84 | **1.53** | 1.58 |
+| Anima 2048² with a LoRA, cfg 4.5 | 18.2 | **14.1** | 14.8 |
+| Qwen-Image 2.1 1024², cfg 1, doesn't fit in VRAM | 4.96 | **2.4** | 2.2–2.7 |
+| File size, Anima / Qwen-Image 2.1 | 1.4 / 4.2 GB | **1.4 / 4.2 GB** | 2.7 / 7.3 GB |
+
+ComfyUI 0.46.4, 2–4 runs each. A Q4 file holds less of the original model than an INT8 one: this is about size at the same speed, not about better images. In float, or with INT8, the same GGUF file gives slightly different images ([how much](docs/en/models.md#gguf-backend-options-and-gguf-inspect-02)).
+
+- **NVIDIA RTX 20xx and newer**: INT8, also without Triton (Windows), then about 1.6× instead of 1.9× faster than float. Measured on one RTX 3050 so far, not on Windows. Reports from other cards are welcome in [Discussions](https://github.com/Zrn59/ComfyUI-GGUF-Next/discussions).
+- **CPUs with AVX-512 VNNI or AMX**: INT8 too. Anima 512² on a Core i5-11400H: 11.1 → 6.2 s/step after a slower first step.
+- **AMD RX 7000 and 9000 on ROCm**: INT8 if it proves faster on your card, which RX 9000 should. Written without an AMD GPU at hand: please report.
+- **Macs**: dequantization in Metal, several times faster than before (measured on an M4). INT8 with torch 2.16 or newer if it proves faster on your chip, which only the M5 is likely to: please report.
+- **Other GPUs and older CPUs**: float, as in 0.2.
+
+> **This is on `main` (nightly), not in a release yet.** ComfyUI-Manager installs 0.2.1 unless you pick nightly. For the images of 0.2, set `compute` to `float` in GGUF Backend Options.
+
+<div align="center">
 
 [![zrn59.me](https://img.shields.io/badge/⚡_Powered_by-zrn59.me-f59e0b?style=for-the-badge&labelColor=18181b)](https://zrn59.me)
 [![Donate](https://img.shields.io/badge/☕_Support_/_Donate-ff5f57?style=for-the-badge&labelColor=18181b)](https://www.donationalerts.com/r/zrn59)
@@ -15,17 +38,11 @@
 
 ---
 
-<p align="center">
-  <img src="docs/screenshot-identical.png" alt="Anima generated with city96/ComfyUI-GGUF and with GGUF-Next" width="720"><br>
-  Anima Q4_K_M, same workflow and seed. Left: city96/ComfyUI-GGUF. Middle: GGUF-Next. Right: the difference, 0 values differ.
-</p>
 
 > **0.1.3 stays available**: pick it in ComfyUI-Manager's version list, or take the [v0.1.3 release](https://github.com/Zrn59/ComfyUI-GGUF-Next/releases/tag/v0.1.3) (`git checkout v0.1.3` in a clone). To reproduce an image made with 0.1.3, use the GGUF Legacy Processing node.  
 > The [benchmark repo](https://github.com/Zrn59/ComfyUI-GGUF-Next-benchmark) contains results for v0.1.0 (Nov 2026); 0.2's measurements against 0.1.3 are below.
 
----
-
-GGUF loader nodes for ComfyUI. This is a fork of [city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) with more quant types, more diffusion models and more text encoders. Node IDs, inputs and the category are the same, so existing workflows open unchanged. All 35 ggml storage types, 26 of them quantized, are handled in torch, on the GPU.
+This is a fork of [city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) with more quant types, more diffusion models and more text encoders. Node IDs, inputs and the category are the same, so existing workflows open unchanged. All 35 ggml storage types, 26 of them quantized, are handled in torch, on the GPU.
 
 **0.2** rebuilt everything behind those six nodes ([architecture](docs/en/architecture.md)). Images stay bit for bit those of 0.1.3, except for four fixes [listed below](#same-images-as-013), and the GGUF Legacy Processing node brings even those back.
 
@@ -51,12 +68,19 @@ Measured on an RTX 3050 Laptop (4 GB) with 15 GB of RAM, ComfyUI 0.46.4, against
 - **Saving and merging GGUF models work** (ModelSave, CheckpointSave, CLIPSave, the merge nodes); in 0.1.3 they failed.
 - **New text encoders**: GPT-OSS (Lens) from llama.cpp's GGUFs, Ming-Image from GGUFs with ComfyUI tensor names, and image input for Qwen3.5 and Gemma 4 through their `mmproj` files.
 - **`dynamic_vram` reads GGUF weights straight from the file**, as ComfyUI does for safetensors, instead of copying them out of the memory map.
-- **Three new nodes**: GGUF Legacy Processing (v0.1.3), GGUF Backend Options (opt-in processing: precise dequantization, LoRAs as a side path, a VRAM reserve for the LoRA math) and GGUF Inspect (a report on a loaded model).
+- **Three new nodes**: GGUF Legacy Processing (v0.1.3), GGUF Backend Options (processing options: precise dequantization, LoRAs as a side path, a VRAM reserve for the LoRA math) and GGUF Inspect (a report on a loaded model).
 - **Tools**: `convert.py` holds one tensor at a time (a 4.2 GB model: 0.4 GB of RAM instead of 4.4 GB, 21 s → 7.5 s, the same output), Wan and HunyuanVideo need no `fix_5d_tensors.py` step any more, and the llama.cpp patch is generated from the pack's architecture list.
 
 Everything else, with its numbers: [CHANGELOG.md](CHANGELOG.md).
 
 ### Same images as 0.1.3
+
+<p align="center">
+  <img src="docs/screenshot-identical.png" alt="Anima generated with city96/ComfyUI-GGUF and with GGUF-Next" width="720"><br>
+  Anima Q4_K_M, same workflow and seed. Left: city96/ComfyUI-GGUF. Middle: GGUF-Next. Right: the difference, 0 values differ.
+</p>
+
+This section is about 0.2 (and about `main` with `compute` = `float`).
 
 On the defaults of the six nodes, 0.2 gives 0.1.3's results bit for bit. Two automated comparisons check this against 0.1.3 extracted from git: every kernel, state dict, layer, LoRA type and node output, and 15 whole generations with the memory decisions that can change an image ([testing](docs/en/testing.md#comparison-with-013)). Four things differ on purpose, because 0.1.3 did them wrong:
 
@@ -74,6 +98,8 @@ The console says when one of these makes a model compute differently from 0.1.3.
 | Storage types handled in torch | 15, of them 12 quantized | 35 (all ggml storage types), of them 26 quantized |
 | IQ1/IQ2/IQ3, TQ (Unsloth "UD" files) | numpy on the CPU, every layer, every step | torch, bit-exact with gguf-py |
 | Dequantization on NVIDIA GPUs | eager torch | one compiled kernel per weight, same bits, 1.3–29× faster than 0.1.3 |
+| Multiplication | bf16 / fp16 | on `main`: INT8 where the hardware is fast at it |
+| Weights that don't fit in VRAM | copied while the GPU waits | on `main`: copied while the layer before computes (NVIDIA) |
 | Diffusion architectures | whitelist of 12 | whatever your ComfyUI detects |
 | Text encoders | T5, Llama, Qwen2.5-VL, Qwen3, Gemma 3 | + Gemma 2, Gemma 4, Qwen2, Qwen3-VL incl. 32B, Qwen3.5, Mistral 3, GPT-OSS, Ming-Image, ComfyUI-layout GGUFs |
 | Quantized `scale_shift_table`, `modulation` | raw blocks copied into the weight | dequantized on load |
@@ -219,13 +245,13 @@ The nodes are in the `bootleg` category, as in upstream:
 | Unet Loader (GGUF/Advanced) | the same, plus `dequant_dtype`, `patch_dtype`, `patch_on_device`, `compile_dequant`, `mmap_policy`, `model_dtype`, `dynamic_vram` |
 | CLIPLoader (GGUF), Dual/Triple/QuadrupleCLIPLoader (GGUF) | the stock CLIP loaders, for `.gguf` and `.safetensors`, with the same `device` option (default / cpu) |
 | GGUF Legacy Processing (v0.1.3) | new in 0.2: a model and/or text encoder passed through it computes exactly as with 0.1.3 |
-| GGUF Backend Options | new in 0.2: opt-in processing for a GGUF model or text encoder that changes its results a little: `precise_dequant`, `lora_mode` (exact / bypass), `lora_vram_reserve`, and on `main` `compute` int8, up to about 2× faster steps on NVIDIA RTX cards and recent x86 CPUs ([details](docs/en/models.md#gguf-backend-options-and-gguf-inspect-02)) |
+| GGUF Backend Options | new in 0.2: how a GGUF model or text encoder computes: `precise_dequant`, `lora_mode` (exact / bypass), `lora_vram_reserve`, and on `main` `compute` (auto / int8 / float) ([details](docs/en/models.md#gguf-backend-options-and-gguf-inspect-02)) |
 | GGUF Inspect | new in 0.2: a text report on a model or text encoder (quant types, options in effect, kernels, LoRAs, placement); connect its output to Preview Any |
 
 - Diffusion models go in `models/unet` or `models/diffusion_models`. Text encoders go in `models/text_encoders` or `models/clip`.
 - Qwen2.5-VL, Qwen3-VL, Qwen3.5 and Gemma 4 take their `mmproj-*.gguf` from the same folder (image input for Qwen3.5 and Gemma 4 is new in 0.2). The loader matches it by file name without the quant suffix. A single `mmproj` in the folder is used only if its projector type and width fit the encoder.
 - `compile_dequant` dequantizes the model in float32 and rounds once, the closest an fp16 or bf16 value can be to the float32 result: one compiled kernel per weight on NVIDIA GPUs (needs `triton`), the regular kernels in float32 on the CPU. Since 0.2 it applies to the model that loader loads. Images differ from those of 0.1.3's `compile_dequant` in small details ([comparison](docs/en/quants.md#compile_dequant)); GGUF Legacy Processing brings 0.1.3's back. It works together with the TorchCompileModel node.
-- LoRAs work with the stock LoRA loaders and, since 0.2, with the hook (scheduled) LoRA nodes on quantized weights too. By default a LoRA is applied after dequantization on every step, as upstream does. That loses part of a LoRA whose change is smaller than bf16 can resolve: of Anima's turbo LoRA, 71% arrives in the median layer. GGUF Backend Options' `lora_mode` bypass (also faster at image sizes) and `precise_dequant` keep all of it.
+- LoRAs work with the stock LoRA loaders and, since 0.2, with the hook (scheduled) LoRA nodes on quantized weights too. In INT8 (on `main`) a plain LoRA runs beside the layer and arrives whole. In float a LoRA is by default applied after dequantization on every step, as upstream does. That loses part of a LoRA whose change is smaller than bf16 can resolve: of Anima's turbo LoRA, 71% arrives in the median layer. GGUF Backend Options' `lora_mode` bypass (also faster at image sizes) and `precise_dequant` keep all of it.
 - Saving (ModelSave, CheckpointSave, CLIPSave) and merging work with GGUF models since 0.2. A GGUF weight is saved as the model computes with it, dequantized and with its LoRA applied, in an ordinary safetensors checkpoint.
 - A model bigger than free RAM is not copied into RAM. Its weights stay memory-mapped and are read from the file; since 0.2, unloading it costs no RAM. When ComfyUI detects a slow disk (an HDD), the model is copied if RAM and swap can hold it. The `mmap_policy` option of the advanced loader forces either way: `copy to RAM` (as upstream) or `keep mmap`.
 - `model_dtype` sets the dtype of the unquantized weights and of the computation; `default` lets ComfyUI pick it for your GPU.
@@ -250,18 +276,24 @@ Fixed in 0.1.1, found by the [benchmark](#benchmark-against-other-packs-v010) in
 - **From a slow disk, a model bigger than free RAM was 2–3× slower than upstream**, because the weights that did not fit in the page cache were re-read on every step (Flux Q8_0 598 s against 294 s on an HDD). Now, when ComfyUI's `comfy.storage.fast_storage()` reports the disk as slow, the model is copied into RAM and swap as upstream does, if they can hold it. In the benchmark this brought the HDD runs level with upstream. ComfyUI cannot tell the disk type everywhere (on btrfs it reports "unknown"); there, set `mmap_policy` to `copy to RAM` for a model on a slow disk.
 - **`test_compile_path` failed on gguf master on RTX 30xx.** F8_E4M3 is a single cast with nothing to fuse, so it is no longer compiled.
 
+Fixed on `main`, after 0.2.1:
+
+- **One out-of-memory error turned a type's fast dequantization kernel off for the rest of the session** and fell back to one that needs more memory. The kernel is now tried again with torch's cache emptied and stays in use.
+- **A LoRA whose math didn't fit in VRAM was skipped for that layer** while the job reported success. It is now applied in pieces.
+
 Still open:
 
 - **With few steps, a model kept in mmap can be slower** than copying it: Qwen-Image 20B with 8 steps (225 s against 193 s), HunyuanVideo 1.5 with 4 steps (380 s against 310 s), measured with v0.1.0. `mmap_policy` = `copy to RAM` copies it, as upstream does.
 - **The first steps of a session are slower**: they compile the dequantization kernels for the model's quant types, 0.4–3 s per type. Later sessions take them from inductor's disk cache.
 - **A model larger than RAM on the regular path** stays slow in its second job of a session (LTX-2.5: 25–70 s/step, as in 0.1.3). `dynamic_vram` runs it at 9.5 s/step.
 - **Ideogram 4 on 4 GB** ran out of VRAM in v0.1.0 and was not re-tested since. If it still happens, start ComfyUI with `--reserve-vram 1`.
-- **Windows**: CI runs the tests there on the CPU; nothing was measured on Windows.
+- **Windows**: CI runs the tests there on the CPU; nothing was measured on Windows, and INT8 on a Windows GPU wasn't tried.
+- **AMD GPUs and M5 Macs**: INT8 compute there has never run on the hardware itself. Each kernel is checked on the device before it is used, and INT8 is used only if it measures faster.
 
 ## What it does not do
 
 - Large text-encoder token embeddings (64k rows or more) are dequantized to fp16 on load, as in upstream. Since 0.2 this happens a few thousand rows at a time, so Gemma 4 12B's table needs 2.0 GB of RAM instead of 6.9 GB.
-- By default, a quantized weight with a LoRA is dequantized and patched on every step, as in upstream. This saves VRAM.
+- In float, by default, a quantized weight with a LoRA is dequantized and patched on every step, as in upstream. This saves VRAM.
 - Gemma 4's audio tower, in its `mmproj` file, is not loaded.
 - Ming-Image's text encoder loads only from GGUFs with ComfyUI tensor names; llama.cpp doesn't convert it.
 - On the `dynamic_vram` path `compile_dequant` is still one switch for the whole process, as in 0.1.3, and GGUF Backend Options don't apply.

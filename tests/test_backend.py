@@ -116,7 +116,7 @@ def test_backend_node_interface(extra):
     # compute and int8_max_error came after 0.2.1: optional and last, so the widget values saved by 0.2.0 / 0.2.1 keep their places
     assert list(t["optional"]) == ["model", "clip", "compute", "int8_max_error"]
     assert t["optional"]["model"] == ("MODEL",) and t["optional"]["clip"] == ("CLIP",)
-    assert t["optional"]["compute"][0] == ["default", "int8"] and t["optional"]["compute"][1]["default"] == "default"
+    assert t["optional"]["compute"][0] == ["auto", "int8", "float"] and t["optional"]["compute"][1]["default"] == "auto"
     assert N.RETURN_TYPES == ("MODEL", "CLIP") and N.TITLE == "GGUF Backend Options"
     assert N().apply() == (None, None)
     assert set(extra.NODE_CLASS_MAPPINGS) == {"GGUFLegacyProcessing", "GGUFBackendOptions", "GGUFInspect"}
@@ -126,12 +126,13 @@ def test_defaults_change_nothing(nodes, extra, ops):
     import comfy.model_patcher
     net = _Net(ops)
     p = _patcher(nodes, net)
+    p.gguf_options = p.gguf_options._replace(int8="auto")
     p.add_patches({"qkv.weight": _lora(96, 256, 8, 4, alpha=4.0)}, 0.8)
     x = _x()
     ref = _with(p, x)
     model, _ = extra.GGUFBackendOptions().apply(model=p)
     assert model is not p and model.model is net and model.patches_uuid != p.patches_uuid
-    assert model.gguf_options == p.gguf_options
+    assert model.gguf_options == p.gguf_options._replace(int8="auto")  # what the loaders set
     assert _bits(_with(model, x), ref)
     other = comfy.model_patcher.ModelPatcher(torch.nn.Linear(2, 2), load_device=CPU, offload_device=CPU)
     assert extra.backend_clone(other, precise=True) is other  # not a GGUF model: unchanged

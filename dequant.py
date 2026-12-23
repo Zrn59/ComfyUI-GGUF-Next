@@ -10,6 +10,7 @@ from tqdm import tqdm
 from .gguf_next.format import iq_tables, qtypes
 from .gguf_next.kernels import dequant_compat as exact_tier
 from .gguf_next.kernels import metal as metal_tier
+from .gguf_next.kernels.dispatch import is_oom, retry_oom
 from .gguf_next.classic.offload import trim_heap as _trim_heap # the chunks' temporaries are heap allocations
 
 try:
@@ -249,6 +250,8 @@ def dequantize(data, qtype, oshape, dtype=None, out_dtype=None, compile=None):
             try:
                 return metal(blocks).reshape(oshape)
             except Exception as e:
+                if is_oom(e):
+                    raise
                 metal_tier.disable(blocks.device, qtype, reason=e)
         # CUDA: 0.1.3's kernel compiled exactly (gguf_next/kernels/dequant_compat.py), the cast fused into it;
         # None while torch.compile traces, on the CPU, or where its check against the eager kernel failed
@@ -256,8 +259,10 @@ def dequantize(data, qtype, oshape, dtype=None, out_dtype=None, compile=None):
         if exact is not None:
             exact_tier.mark_dynamic(blocks) # one graph for every tensor size
             try:
-                return exact(blocks, block_size, type_size, dtype, out_dtype).reshape(oshape)
+                return retry_oom(lambda: exact(blocks, block_size, type_size, dtype, out_dtype), blocks.device).reshape(oshape)
             except Exception as e:
+                if is_oom(e): # the eager kernel would need more memory still
+                    raise
                 exact_tier.GATE.disable(blocks.device, qtype, dtype, out_dtype, reason=e)
 
     fn = _get_block_fn(qtype, legacy_compiled)

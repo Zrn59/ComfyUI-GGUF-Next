@@ -9,10 +9,11 @@ import contextlib
 import comfy.ops
 import comfy.lora
 import comfy.model_management
-from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions, regular_hadamard
+from .dequant import dequantize_tensor, dequantize, is_quantized, dequantize_functions, regular_hadamard, COMFY_QTYPES
 from .gguf_next import options as gguf_options
 from .gguf_next.format import qtypes
 from .gguf_next.kernels import dequant_compat, int8 as int8_kernels, lora as lora_kernels
+from .gguf_next.kernels.dispatch import is_oom, retry_oom
 
 def chained_hasattr(obj, chained_attr):
     probe = obj
@@ -181,9 +182,25 @@ def _int8_probe_blocks(kind, n):
     block_size, type_size = qtypes.GGML_QUANT_SIZES[qtypes.member(kind)]
     return dequant_compat.probe_blocks(kind, type_size, "sane", n // block_size)
 
-INT8_GATE = int8_kernels.make_gate(
+def weight_rows(weight, dtype):
+    """A quantized 2-D weight dequantized some rows at a time (int8_kernels.SCALE_CHUNK values): the first INT8 call of a
+    layer looks at its whole weight, and in one piece that takes more VRAM than any later call."""
+    rows, cols = weight.tensor_shape
+    raw = torch.Tensor(weight.data)
+    step = int8_kernels.chunk_rows(cols)
+    if weight.tensor_type in COMFY_QTYPES or raw.dim() != 2 or raw.shape[0] != rows:
+        yield from _plain(dequantize_tensor(weight, dtype=dtype, compile=False)).split(step)
+        return
+    for r0 in range(0, rows, step):
+        part = raw[r0:r0 + step]
+        yield _plain(dequantize_tensor(GGMLTensor(part, tensor_type=weight.tensor_type, tensor_shape=torch.Size((part.shape[0], cols))),
+                                       dtype=dtype, compile=False))
+
+_int8_probe_tools = (
     lambda kind, blocks, shape: dequantize(blocks, qtypes.member(kind), shape, dtype=None, out_dtype=torch.float16, compile=False),
     _int8_probe_blocks, lambda device: regular_hadamard(int8_kernels.GROUP, device))
+INT8_GATE = int8_kernels.make_gate(*_int8_probe_tools)
+INT8_GAIN = int8_kernels.Gain(*_int8_probe_tools)
 
 class GGMLLayer(torch.nn.Module):
     """
@@ -332,7 +349,7 @@ class GGMLLayer(torch.nn.Module):
         return weight
 
     @torch_compiler_disable()
-    def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, bypass=None):
+    def cast_bias_weight(s, input=None, dtype=None, device=None, bias_dtype=None, bypass=None, weight=None):
         if input is not None:
             if dtype is None:
                 dtype = getattr(input, "dtype", torch.float32)
@@ -355,7 +372,7 @@ class GGMLLayer(torch.nn.Module):
             for f in bias_fns:
                 bias = f(bias)
 
-        weight = s.get_weight(s.weight.to(device), dtype, bypass=bypass)
+        weight = s.get_weight(s.weight.to(device) if weight is None else weight, dtype, bypass=bypass)
         weight = _cast_to(weight, dtype, device, non_blocking=non_blocking, copy=bool(weight_fns))
         for f in weight_fns:
             weight = f(weight)
@@ -419,20 +436,48 @@ class GGMLOps(comfy.ops.manual_cast):
 
         def forward_ggml_cast_weights(self, input):
             slot = self.__dict__.get("_gguf_slot")
-            if slot is not None and slot.options.int8 and not slot.options.legacy:
-                out = self.forward_int8(input, slot)
-                if out is not None:
-                    return out
+            if slot is not None and not int8_kernels.is_compiling():
+                if slot.options.int8_on:
+                    out = self.forward_int8(input, slot)
+                    if out is not None:
+                        return out
+                if slot.ring is not None:
+                    return self.forward_offloaded(input, slot)
+            return self.forward_float(input)
+
+        def forward_float(self, input, weight=None):
+            """weight: the layer's weight already on the input's device, or None."""
             terms = self.lora_side_terms()
-            weight, bias = self.cast_bias_weight(input, bypass=terms)
+            weight, bias = self.cast_bias_weight(input, bypass=terms, weight=weight)
             out = torch.nn.functional.linear(input, weight, bias)
             if terms:
                 out = lora_kernels.add_side_path(out, input, terms)
             return out
 
+        def offloaded_data(self):
+            """The raw blocks of a quantized weight that is in RAM, or None."""
+            return _plain(self.weight.data) if is_quantized(self.weight) and self.weight.device.type == "cpu" else None
+
+        def weight_on(self, device, slot):
+            """The layer's weight on the device: an offloaded one through the model's WeightRing, valid until the next
+            layer asks for its own."""
+            weight = self.weight
+            if slot.ring is not None and slot.ring.device == device:
+                data = slot.ring.take(self, GGMLOps.Linear.offloaded_data)
+                if data is not None:
+                    new = GGMLTensor(data, tensor_type=weight.tensor_type, tensor_shape=weight.tensor_shape,
+                                     patches=list(getattr(weight, "patches", [])))
+                    _copy_convrot_attrs(weight, new)
+                    return new
+            return weight.to(device)
+
+        def forward_offloaded(self, input, slot):
+            if self.offloaded_data() is None or input.device.type != "cuda":
+                return self.forward_float(input)
+            return self.forward_float(input, self.weight_on(input.device, slot))
+
         def forward_int8(self, input, slot):
-            """GGUF Backend Options' compute int8 (gguf_next/kernels/int8.py), or None where this call computes as
-            without it: an unsupported device, few tokens, a weight kept in high precision (BF16) or whose rows aren't
+            """The layer in INT8 (gguf_next/kernels/int8.py), or None where this call computes in float: an unsupported device, few tokens, a weight kept in high precision (BF16) or whose rows aren't
             whole rotation groups, a patch other than a plain LoRA, a weight wrapper, under torch.compile, after the
             kernels failed for this type, or a layer that was too far off at its first call."""
             weight, shape = self.weight, tuple(getattr(self.weight, "tensor_shape", ()))
@@ -446,13 +491,13 @@ class GGMLOps(comfy.ops.manual_cast):
                 return None
             reason = int8_kernels.unsupported(device)
             if reason:
-                gguf_options.warn_once(slot, "int8", f"INT8 compute {reason}; the model computes as without the option")
+                gguf_options.warn_once(slot, "int8", f"INT8 compute {reason}; the model computes in float",
+                                       logging.INFO if slot.options.int8 == "auto" else logging.WARNING)
                 return None
             terms = lora_kernels.side_terms(getattr(weight, "patches", []), shape)
-            kind = name if name in int8_kernels.FUSED + int8_kernels.CONVROT else "dense"
-            if terms is None or ((on_cpu or kind not in int8_kernels.CONVROT) and shape[1] % int8_kernels.GROUP):
+            kind = int8_kernels.kind_of(name, device)
+            if terms is None or (kind not in int8_kernels.CONVROT and shape[1] % int8_kernels.GROUP):
                 return None
-            kind = "cpu" if on_cpu else kind
             state = self.__dict__.get("_gguf_int8")
             if state is None or state.device != device:
                 state = int8_kernels.LayerState(device)
@@ -460,57 +505,70 @@ class GGMLOps(comfy.ops.manual_cast):
                 return None
             if not INT8_GATE.allowed(device, kind):
                 return None
+            if slot.options.int8 == "auto" and not on_cpu and not INT8_GAIN.enough(device, kind, name):
+                return None
+            on_device = weight if on_cpu else self.weight_on(device, slot)
             try:
                 bias = None if self.bias is None else _plain(self.get_weight(self.bias.to(device), input.dtype))
-                run = self.int8_on_cpu if on_cpu else self.int8_on_cuda
-                out, dense = run(input, weight.to(device), kind, shape, bias, state, slot)
+                run = self.int8_on_cpu if on_cpu else self.int8_on_gpu
+
+                def compute():
+                    out = run(input, on_device, kind, shape, bias, state, slot)
+                    if out is not None and state.error is None:
+                        rows = weight_rows(on_device, torch.float32 if on_cpu else torch.float16)
+                        state.error = int8_kernels.layer_error(input, out, rows, bias)
+                    return out
+                out = retry_oom(compute, device)
                 if out is None:
                     return None
-                if state.error is None:
-                    if dense is None:
-                        dense = _plain(dequantize_tensor(weight.to(device), dtype=input.dtype, compile=False))
-                    state.error = int8_kernels.layer_error(input, out, dense, bias)
             except comfy.model_management.OOM_EXCEPTION:
                 raise
             except Exception as e:  # a launch error after the probe passed
+                if is_oom(e):
+                    raise
                 INT8_GATE.disable(device, kind, reason=e)
                 return None
             self.__dict__["_gguf_int8"] = state
             if not state.error <= slot.options.int8_max_error: # also for NaN
                 state.packed = None
-                return None
+                # the weight is here already
+                return None if on_cpu else self.forward_float(input, on_device)
             return lora_kernels.add_side_path(out, input, terms) if terms else out
 
-        def int8_on_cuda(self, input, weight, kind, shape, bias, state, slot):
-            """(output, the weight in fp16 if it was needed): the weight becomes INT8 on every call. The row scales
-            depend on the file's weight alone, so the first call keeps them (4 bytes per row, twice)."""
+        def int8_on_gpu(self, input, weight, kind, shape, bias, state, slot):
+            """The weight becomes INT8 on every call. The row scales depend on the file's weight alone, so the first
+            call keeps them (4 bytes per row, twice)."""
             data = torch.Tensor(weight.data)
             if kind in int8_kernels.CONVROT:  # rotated codes as they are in the file
                 if state.scale is None:
-                    state.scale = weight.comfy_scale.to(weight.device, torch.float32).reshape(-1).expand(shape[0]).contiguous()
+                    self.keep_scale(state, slot, weight.comfy_scale.to(weight.device, torch.float32).reshape(-1).expand(shape[0]))
                 codes = data.view(torch.int8).reshape(shape) if kind == "INT8_CR" else int8_kernels.unpack4(data, shape)
-                return int8_kernels.linear(input, codes, state.scale, bias, getattr(weight, "convrot_groupsize", 0)), None
-            dense = None
-            if kind == "dense" or state.scale is None:
-                dense = _plain(dequantize_tensor(weight, dtype=torch.float16, compile=False))
+                return int8_kernels.linear(input, codes, state.scale, bias, getattr(weight, "convrot_groupsize", 0))
             if state.scale is None:
-                state.scale = int8_kernels.row_scales(dense, regular_hadamard(int8_kernels.GROUP, weight.device))
-                state.inv_scale = 1 / state.scale
-            codes = int8_kernels.rotate_quantize(dense if kind == "dense" else data, kind, shape, state.inv_scale)
-            return int8_kernels.linear(input, codes, state.scale, bias), dense
+                self.keep_scale(state, slot, int8_kernels.row_scales(
+                    weight_rows(weight, torch.float16), regular_hadamard(int8_kernels.GROUP, weight.device)))
+            if kind == "dense":
+                data = _plain(dequantize_tensor(weight, dtype=torch.float16, compile=False))
+            return int8_kernels.multiply(input, data, kind, shape, state.scale, state.inv_scale, bias)
+
+        @staticmethod
+        def keep_scale(state, slot, scale):
+            if slot.scales is None: # a layer without a GGUF patcher
+                slot.scales = int8_kernels.ScaleStore(scale.numel())
+            state.scale, state.inv_scale = slot.scales.keep(scale)
 
         def int8_on_cpu(self, input, weight, kind, shape, bias, state, slot):
-            """(output, the weight in fp32 at the first call): the INT8 weight is kept in RAM, or (None, None) when
-            that would leave too little of it."""
-            h, dense = regular_hadamard(int8_kernels.GROUP, weight.device), None
+            """The INT8 weight is kept in RAM; None when that would leave too little of it."""
+            h = regular_hadamard(int8_kernels.GROUP, weight.device)
             if state.packed is None:
-                if not int8_kernels.fits_in_ram(shape[0] * shape[1]):
+                auto = slot.options.int8 == "auto"
+                if not int8_kernels.fits_in_ram(shape[0] * shape[1], int8_kernels.AUTO_SPARE if auto else 0.0):
                     gguf_options.warn_once(slot, ("int8", "ram"), "not enough free RAM to keep every layer in INT8; the "
-                                           "remaining layers compute as without the option")
-                    return None, None
+                                           "remaining layers compute in float", logging.INFO if auto else logging.WARNING)
+                    return None
                 dense = _plain(dequantize_tensor(weight, dtype=torch.float32, compile=False))
                 state.packed = int8_kernels.pack_cpu(dense, int8_kernels.row_scales(dense, h), h)
-            return int8_kernels.linear_cpu(input, state.packed, h, bias), dense
+            return int8_kernels.linear_cpu(input, state.packed, h, bias)
 
     class Conv1d(GGMLLayer, comfy.ops.manual_cast.Conv1d):
         def forward_ggml_cast_weights(self, input):

@@ -18,6 +18,7 @@ import comfy.utils
 import comfy.hooks
 import comfy.model_patcher
 import comfy.model_management
+import comfy.patcher_extension
 import folder_paths
 
 from .ops import GGMLOps, GGMLLayer, GGMLTensor, move_patch_to_device, dequant_on_copy, dequantize_bare_tensors
@@ -26,8 +27,8 @@ from .loader import gguf_sd_loader, gguf_clip_loader, guard_missing_vision
 from .dequant import dequantize_tensor, get_compile_dequant, is_quantized, is_torch_compatible, set_compile_dequant, supported_qtypes
 from .memory import MMAP_POLICIES, annotate_file_path, dequant_reserve_bytes, release_mmap_policy, reserve_dequant_memory
 from . import dynamic
-from .gguf_next.kernels import lora as lora_kernels
-from .gguf_next.classic import offload
+from .gguf_next.kernels import int8 as int8_kernels, lora as lora_kernels
+from .gguf_next.classic import after_sampling, offload, prefetch
 from .gguf_next import options as gguf_options
 from .gguf_next.dynamic import fileslice
 
@@ -85,6 +86,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
     mmap_kept = False # this patcher's load kept the model memory-mapped: restore on unload
     gguf_options = gguf_options.DEFAULT # the loader's options, per model (gguf_next/options.py)
     move_strays = False # text encoders: see _strays_to
+    read_ahead = False # diffusion models: offloaded weights go to the GPU ahead of their layer (_weight_ring)
 
     def patch_weight_to_device(self, key, device_to=None, inplace_update=False, return_weight=False, force_cast=False):
         # return_weight / force_cast: ComfyUI's current signature. return_weight=True is how ComfyUI saves a model
@@ -134,6 +136,10 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
             backing = self._restore_on_unload(device_to)
             if backing is not None: # ComfyUI's .to() below then has nothing to copy for these weights
                 backing.repoint_all(self.model, self._patched_keys())
+            slot = gguf_options.slot_of(self.model)
+            if slot is not None:
+                slot.set_ring(None)
+                self._drop_scales(slot)
         # TODO: Find another way to not unload after patches
         out = super().unpatch_model(device_to=device_to, unpatch_weights=unpatch_weights)
         if unpatch_weights:
@@ -213,11 +219,43 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         if self.move_strays and getattr(self.model, "model_lowvram", False):
             self._strays_to(args[0] if args else kwargs.get("device_to"))
         slot = gguf_options.attach(self.model, GGMLLayer, self.gguf_options)
-        if not self.gguf_options.int8: # the INT8 weights kept in RAM on a CPU, one byte per value
+        slot.set_ring(self._weight_ring())
+        if slot.scales is None and self.gguf_options.int8_on:
+            slot.scales = int8_kernels.ScaleStore(sum(tuple(m.weight.tensor_shape)[0] for m in self.model.modules()
+                                                      if isinstance(m, GGMLOps.Linear) and is_quantized(m.weight)))
+        for m in self.model.modules():
+            if isinstance(m, GGMLOps.Linear):
+                # with --fast fp16_accumulation, ComfyUI's model code takes some layers' weights itself instead of
+                # calling them (comfy.ops.linear_input_act): INT8 compute needs the call
+                m.comfy_force_forward = self.gguf_options.int8_on
+        if not self.gguf_options.int8_on: # the INT8 weights kept in RAM on a CPU, one byte per value
             for m in self.model.modules():
                 if getattr(m.__dict__.get("_gguf_int8"), "packed", None) is not None:
                     del m.__dict__["_gguf_int8"]
         self._warn_divergence(slot)
+
+    def _drop_scales(self, slot):
+        """The model leaves the GPU: so do its layers' INT8 row scales. What their check found stays."""
+        slot.scales = None
+        for m in self.model.modules():
+            state = m.__dict__.get("_gguf_int8")
+            if state is not None:
+                state.scale = state.inv_scale = None
+
+    def _weight_ring(self):
+        """The buffers this model's offloaded weights go to the GPU through (gguf_next/classic/prefetch.py), or None:
+        all of it is on the GPU, not an NVIDIA or AMD GPU, ComfyUI started with --disable-async-offload, or LoRAs that take
+        their VRAM next to the dequantized weight (without INT8 compute, where they run beside the layer)."""
+        o, device = self.gguf_options, self.load_device
+        if (not self.read_ahead or o.legacy or getattr(device, "type", None) != "cuda"
+                or not getattr(comfy.model_management, "NUM_STREAMS", 0) or not (o.int8_on or not self.patches)):
+            return None
+        data = [m.weight for m in self.model.modules() if isinstance(m, GGMLOps.Linear) and is_quantized(m.weight)]
+        if not any(w.device.type == "cpu" for w in data):
+            return None
+        if device.index is None:
+            device = torch.device("cuda", torch.cuda.current_device())
+        return prefetch.WeightRing(device, max(_plain(w).numel() * w.element_size() for w in data))
 
     def _strays_to(self, device):
         """After a partial load, the parameters and buffers of modules that can't cast their weights on the fly, on
@@ -253,7 +291,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         """Once per model and setting, when this model computes with its own options where 0.1.3 would have used the
         process-wide ones the last loader set (E1, E2), and when its compile_dequant rounds otherwise than 0.1.3's (E5)."""
         o = self.gguf_options
-        if o.int8 and not o.legacy and any("torch.compile" in by_key for by_key in getattr(self, "wrappers", {}).values()):
+        if o.int8 is True and not o.legacy and any("torch.compile" in by_key for by_key in getattr(self, "wrappers", {}).values()):
             gguf_options.warn_once(slot, ("int8", "compile"), "compute int8 has no effect together with TorchCompileModel; "
                                    "the model computes as without it")
         if o.legacy or o.precise: # GGUF Backend Options' precise_dequant replaces these settings, by the user's choice
@@ -302,6 +340,7 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         n.mmap_kept = getattr(self, "mmap_kept", False)
         n.gguf_options = getattr(self, "gguf_options", gguf_options.DEFAULT)
         n.move_strays = getattr(self, "move_strays", False)
+        n.read_ahead = getattr(self, "read_ahead", False)
         n.gguf_files = getattr(self, "gguf_files", ())
         # shared, as ComfyUI shares hook_backup: the clones share the module (a ComfyUI patcher has none yet)
         n._hook_base = GGUFModelPatcher._hook_state(self) if issubclass(src_cls, GGUFModelPatcher) else {}
@@ -621,7 +660,9 @@ class UnetLoaderGGUF:
         # this model's own options (E1, E2); the class attributes and the switch above stay 0.1.3's global record,
         # which GGUF Legacy Processing (v0.1.3) and layers built outside these loaders read
         model.gguf_options = gguf_options.Options(dequant_dtype=_dtype_option(dequant_dtype), patch_dtype=_dtype_option(patch_dtype),
-                                                  compile_dequant=bool(compile_dequant))
+                                                  compile_dequant=bool(compile_dequant), int8="auto")
+        model.read_ahead = True
+        model.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.OUTER_SAMPLE, after_sampling.KEY, after_sampling.wrapper)
         return (model,)
 
     def load_unet_dynamic(self, unet_name, dequant_dtype, patch_dtype, patch_on_device, mmap_policy, model_dtype):

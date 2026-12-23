@@ -5,7 +5,6 @@ Integration tests that need a ComfyUI checkout (CPU is fine):
     COMFYUI_PATH=/path/to/ComfyUI python tests/test_ops.py
 """
 import os
-import shutil
 import sys
 import importlib
 

@@ -194,10 +194,14 @@ def test_calls_that_compute_as_without_the_option(ops, options, _comfy, monkeypa
 
 
 def test_unsupported_device_warns_once(ops, options, int8, _comfy, caplog, monkeypatch):
-    """Without Triton, comfy_kitchen or an RTX card the layer computes as usual, with one warning."""
+    """Without Triton, comfy_kitchen or an RTX card the layer computes as usual, with one warning when INT8 was asked
+    for and none when it is the default."""
     monkeypatch.setattr(int8, "unsupported", lambda device: "needs an RTX 20xx or newer")
     w = blocks_weight(ops, "Q8_0")
     x = tokens("cpu")
+    with caplog.at_level("WARNING"):
+        assert torch.equal(layer(ops, options, w, "cpu", int8="auto")(x), layer(ops, options, w, "cpu")(x))
+    assert not caplog.records
     lin = layer(ops, options, w, "cpu", int8=True)
     with caplog.at_level("WARNING"):
         out = lin(x), lin(x)
@@ -269,7 +273,13 @@ def test_cpu_without_vnni_is_refused(int8, _comfy, isa):
 
 
 def test_cpu_keeps_ram_free(ops, options, int8, cpu, monkeypatch, caplog):
-    monkeypatch.setattr(int8, "fits_in_ram", lambda size: False)
+    import psutil
+    ram = type("RAM", (), {"available": 6 * 2**30, "total": 16 * 2**30})
+    with monkeypatch.context() as m:
+        m.setattr(psutil, "virtual_memory", lambda: ram)
+        assert int8.fits_in_ram(3 * 2**30) and not int8.fits_in_ram(3 * 2**30, int8.AUTO_SPARE)  # less as the default
+        assert int8.fits_in_ram(1 * 2**30, int8.AUTO_SPARE) and not int8.fits_in_ram(5 * 2**30)
+    monkeypatch.setattr(int8, "fits_in_ram", lambda size, spare=0.0: False)
     w = blocks_weight(ops, "Q8_0")
     x = tokens(cpu)
     lin = layer(ops, options, w, cpu, int8=True)
@@ -381,13 +391,115 @@ def test_node_sets_the_option_on_the_model_only(_comfy, monkeypatch):
     node = extra.GGUFBackendOptions()
     node.apply(model=object(), clip=Clip(), compute="int8", int8_max_error=2.5)
     node.apply(model=object())
-    assert [c["int8"] for c in seen] == [True, False, False] and [c["int8_max_error"] for c in seen] == [0.025, 0.025, 0.03]
-    assert node.INPUT_TYPES()["optional"]["compute"][0] == ["default", "int8"]
+    node.apply(model=object(), compute="float")
+    assert [c["int8"] for c in seen] == [True, False, "auto", False]
+    assert [c["int8_max_error"] for c in seen] == [0.025, 0.025, 0.03, 0.03]
+
+
+def test_auto_steps_aside_for_float_options(options):
+    """auto, the loaders' default, gives way to the options that ask for float math; int8 doesn't; Legacy
+    Processing wins over both."""
+    O = options.Options
+    assert O(int8="auto").int8_on and O(int8=True).int8_on and not O().int8_on
+    for asks in ({"precise": True}, {"dequant_dtype": torch.float32}, {"patch_dtype": "target"}):
+        assert not O(int8="auto", **asks).int8_on and O(int8=True, **asks).int8_on
+    assert O(int8="auto", lora_bypass=True, compile_dequant=True).int8_on
+    assert not O(int8="auto", legacy=True).int8_on and not O(int8=True, legacy=True).int8_on
+
+
+def test_the_loader_turns_it_on(_comfy, options, ops, monkeypatch):
+    import comfy.model_patcher
+    import comfy.patcher_extension
+    nodes = importlib.import_module("gguf_pack.nodes")
+
+    class Model(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.diffusion_model = ops.GGMLOps.Linear(COLS, ROWS, bias=False)
+            self.diffusion_model.load_state_dict({"weight": blocks_weight(ops, "Q8_0")})
+
+        def get_dtype(self):
+            return torch.bfloat16
+
+        def memory_required(self, *args, **kwargs):
+            return 0
+    cpu = torch.device("cpu")
+    monkeypatch.setattr(nodes, "_read_unet", lambda name: (name, {}, {}))
+    monkeypatch.setattr(nodes, "_load_diffusion_model", lambda *a: comfy.model_patcher.ModelPatcher(Model(), cpu, cpu))
+    monkeypatch.setattr(ops.GGMLOps.Linear, "dequant_dtype", None)
+    monkeypatch.setattr(ops.GGMLOps.Linear, "patch_dtype", None)
+    p = nodes.UnetLoaderGGUF().load_unet("m.gguf")[0]
+    for patcher in (p, p.clone()):
+        assert patcher.gguf_options == options.Options(int8="auto") and patcher.read_ahead
+        assert nodes.after_sampling.KEY in patcher.wrappers[comfy.patcher_extension.WrappersMP.OUTER_SAMPLE]
+
+
+def test_scales_are_one_allocation(int8, options, ops, gpu):
+    """Small tensors that outlive a step each pin a piece of torch's pool: 280 layers' scales held 1.3 GB."""
+    store = int8.ScaleStore(300)
+    a = torch.rand(100, device=gpu) + 0.1
+    s, inv = store.keep(a)
+    s2, _ = store.keep(torch.full((200,), 2.0, device=gpu))
+    assert torch.equal(s, a) and torch.equal(inv, 1 / a) and (s2 == 2).all()
+    assert s.untyped_storage().data_ptr() == inv.untyped_storage().data_ptr() == s2.untyped_storage().data_ptr()
+    s3, _ = store.keep(a)  # more than was announced: another block, the first ones stay valid
+    assert torch.equal(s3, a) and torch.equal(s, a)
+    import copy
+    assert copy.deepcopy(store).data is None
+
+
+def test_unloading_takes_the_scales_along(_comfy, int8, options, ops, gpu):
+    nodes = importlib.import_module("gguf_pack.nodes")
+    net = torch.nn.Sequential(layer(ops, options, blocks_weight(ops, "Q8_0"), "cpu"))
+    del net[0].__dict__["_gguf_slot"]
+    p = nodes.GGUFModelPatcher(net, load_device=gpu, offload_device=torch.device("cpu"))
+    p.gguf_options = options.Options(int8=True)
+    p.patch_model(device_to=gpu)
+    out = net(tokens(gpu))
+    state, slot = net[0].__dict__["_gguf_int8"], options.slot_of(net)
+    error = state.error
+    assert slot.scales.used == slot.scales.rows == ROWS and state.scale is not None
+    p.unpatch_model(torch.device("cpu"))
+    assert slot.scales is None and state.scale is None and state.inv_scale is None and state.error == error
+    p.patch_model(device_to=gpu)
+    assert torch.equal(net(tokens(gpu)), out) and net[0].__dict__["_gguf_int8"].error == error  # the check stands
+
+
+def test_fused_activations_still_call_the_layer(_comfy, options, ops, monkeypatch):
+    """With --fast fp16_accumulation comfy.ops.linear_input_act computes with a layer's weight instead of calling the
+    layer, which would leave MLP outputs out of INT8."""
+    import comfy.ops
+    if not hasattr(comfy.ops, "linear_input_act"):
+        pytest.skip("a ComfyUI without linear_input_act")
+    nodes = importlib.import_module("gguf_pack.nodes")
+    monkeypatch.setattr(comfy.ops, "_fp16_linear_wanted", lambda x: True, raising=False)
+    net = torch.nn.Sequential(layer(ops, options, blocks_weight(ops, "Q8_0"), "cpu"))
+    cpu = torch.device("cpu")
+    calls = []
+    monkeypatch.setattr(ops.GGMLOps.Linear, "forward_int8", lambda self, x, slot: calls.append(1))
+    monkeypatch.setattr(ops.GGMLOps.Linear, "forward", lambda self, x: calls.append(2) or self.forward_comfy_cast_weights(x))
+    for int8, want in (("auto", [2, 1]), (False, None)):
+        p = nodes.GGUFModelPatcher(net, load_device=cpu, offload_device=cpu)
+        p.gguf_options = options.Options(int8=int8)
+        p.patch_model(device_to=cpu)
+        assert net[0].comfy_force_forward is bool(int8)
+        if want:
+            comfy.ops.linear_input_act(net[0], tokens("cpu"), "gelu_tanh")
+            assert calls == want
+
+
+def test_first_call_looks_at_the_weight_in_pieces(ops, dq, int8, monkeypatch):
+    monkeypatch.setattr(int8, "SCALE_CHUNK", 5 * COLS)
+    for name in ("Q4_K", "Q8_0", "IQ4_NL"):
+        w = blocks_weight(ops, name)
+        parts = list(ops.weight_rows(w, torch.float16))
+        assert [p.shape[0] for p in parts] == [5] * 25 + [3] and all(type(p) is torch.Tensor for p in parts)
+        assert torch.equal(torch.cat(parts), torch.Tensor(dq.dequantize_tensor(w, dtype=torch.float16)))
 
 
 def test_inspect_lines(ops, options, _comfy):
     extra = importlib.import_module("gguf_pack.nodes_extra")
-    assert extra._int8_lines("mps") == ["off: needs an NVIDIA GPU or a CPU, not mps; the model computes as without the option"]
+    assert extra._int8_lines("xpu") == ["off: has no kernels for xpu devices; the model computes in float"]
     if torch.cuda.is_available() and ops.int8_kernels.unsupported(torch.device("cuda")) is None:
         layer(ops, options, blocks_weight(ops, "Q8_0"), "cuda", int8=True)(tokens("cuda"))
         assert "Q8_0: on" in extra._int8_lines("cuda")

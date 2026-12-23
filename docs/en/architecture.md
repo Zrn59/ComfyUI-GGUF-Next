@@ -16,7 +16,7 @@ How ComfyUI-GGUF-Next 0.2 is built, what it promises to stay compatible with, an
 
 ### Results
 
-On the six nodes' defaults, 0.2 gives 0.1.3's results bit for bit: images, video, conditionings, and the memory decisions that can change them. Those decisions are how much of a model ComfyUI loads and whether it runs cond and uncond in one batch. One model can't be compared: 0.1.3 can't run Gemma 4 12B on a 4 GB GPU, and 0.2's conditioning there is 2.5·10⁻³ away from what 0.1.0 gave on the GPU. Two comparators check this against 0.1.3 extracted from git:
+On the six nodes' defaults, 0.2 gives 0.1.3's results bit for bit (since then with E6 below as the exception for diffusion models): images, video, conditionings, and the memory decisions that can change them. Those decisions are how much of a model ComfyUI loads and whether it runs cond and uncond in one batch. One model can't be compared: 0.1.3 can't run Gemma 4 12B on a 4 GB GPU, and 0.2's conditioning there is 2.5·10⁻³ away from what 0.1.0 gave on the GPU. Two comparators check this against 0.1.3 extracted from git:
 
 - `bench/compare.py` compares every dequantization kernel on every quant type with ordinary and special values, the state dicts of 29 synthetic files and all local model files, layer outputs, 24 LoRA runs over every adapter type, `torch.compile`, hook LoRAs, merging, saving, and what each node hands to ComfyUI.
 - `bench/e2e.py` runs whole generations in a throwaway ComfyUI server per side, 15 jobs in 4 configurations, and compares the latents and the memory decisions.
@@ -29,12 +29,13 @@ Where 0.2's default differs on purpose, the difference is an **exception**. Each
 | E2 | `compile_dequant` was one switch for the whole process | it belongs to the model the loader loads |
 | E3 | hook (scheduled) LoRAs skipped quantized weights: ComfyUI logged an error and ran the layer without the LoRA | they reach quantized weights |
 | E5 | `compile_dequant` used inductor's own roundings | it dequantizes in float32 and rounds once |
+| E6 (after 0.2.1) | diffusion models multiplied in bf16 / fp16 | their large Linear layers multiply in INT8 where that is faster. `compute` = `float` in GGUF Backend Options brings 0.2's images back, bit for bit |
 
 The console says once per model when a setting makes it compute differently from 0.1.3, and names the node. E4 was planned (new kernels under TorchCompileModel) and not taken: a compiled graph keeps 0.1.3's operations, because inductor fuses them as fast as the new kernels (PLAN.md, decision D10). TorchCompileModel gives 0.1.3's results.
 
 Two things change results only when you ask for them:
 
-- **GGUF Backend Options**: `precise_dequant`, `lora_mode` bypass, `lora_vram_reserve`, `compute` int8 ([models.md](models.md#gguf-backend-options-and-gguf-inspect-02));
+- **GGUF Backend Options**: `precise_dequant`, `lora_mode` bypass, `lora_vram_reserve` ([models.md](models.md#gguf-backend-options-and-gguf-inspect-02));
 - **`dynamic_vram`** on the Advanced loader: ComfyUI's dynamic VRAM loader. It is bit for bit the classic path whenever ComfyUI batches the same way, which it doesn't always under VRAM pressure (PLAN.md, D11). That is why the classic path stays the default.
 
 ### Supported versions
@@ -81,9 +82,12 @@ Nothing in `gguf_next/` imports the root modules; most of it doesn't import Comf
   - While `torch.compile` traces a model (TorchCompileModel), the eager kernels are traced, as in 0.1.3.
   - On the CPU and other devices, 0.1.3's kernels run.
   - `compile_dequant` and `precise_dequant` compute in float32 and round once.
+- **INT8 compute** (`gguf_next/kernels/int8.py`, after 0.2.1), the default for diffusion models where the hardware is fast at it: a Linear layer's blocks become INT8 instead of bf16 on every call and are multiplied by comfy_kitchen's `int8_linear` (NVIDIA, AMD), by torch on a Mac, by oneDNN on a CPU. A GPU has to prove faster in INT8 than in float first. Every layer is checked against its float output at its first call ([models.md](models.md#gguf-backend-options-and-gguf-inspect-02)).
 - **LoRA**. A LoRA patch stays outside the quantized weight and is applied after dequantization on every call, as in 0.1.3. The end of a plain LoRA's math (scale, round, add, round) runs as one fused kernel that gives ComfyUI's bits. The turbo LoRA's cost on an Anima step fell by a third (0.30 → 0.19–0.21 s).
   - That default loses part of a LoRA whose change is smaller than bf16 can resolve, a turbo LoRA for example: in 0.1.3 and in city96's pack too. GGUF Backend Options offers two ways that keep it whole: `lora_mode` bypass, and `precise_dequant`.
 - **VRAM**. ComfyUI only budgets a weight's dequantized output (2 bytes per element). The loader makes the model's `memory_required` include what dequantizing the largest weight needs, as 0.1.3 did and with 0.1.3's formula, since a different amount changes how much of the model ComfyUI loads. GGUF weights are never pinned.
+  - Weights that don't fit in VRAM go to an NVIDIA or AMD GPU ahead of their layer (`gguf_next/classic/prefetch.py`, after 0.2.1): while one layer computes, a helper thread copies the next one's blocks through a pinned buffer on a stream of its own. Two buffers of the largest weight's size are all it takes, and they are given back when sampling ends. Same bits. Off with `--disable-async-offload`, and for models with LoRAs that compute in float, which need that VRAM.
+  - A kernel that runs out of memory is tried once more with torch's cache emptied, and stays in use for later calls.
 - **RAM** (classic path):
   - A model larger than free RAM stays memory-mapped instead of being copied into RAM. Since 0.2, unloading it points its weights back to the file instead of copying them into RAM.
   - Freed weight buffers go back to the system after every load and unload (glibc).
