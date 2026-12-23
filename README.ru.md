@@ -308,5 +308,5 @@ Apache-2.0. См. [LICENSE](LICENSE), [NOTICE](NOTICE) и [THIRD_PARTY_NOTICES.m
 - Чтение форматов ConvRot в GGUF (Q8_CR, Q4_CR, Q4_CR_L, Q1_CR_XL), карта ключей Gemma 4 в раскладке llama.cpp, ключи токенизаторов в виде сырых байтов и заглушки Qwen3-VL без mmproj сделаны по [molbal/ComfyUI-GGUF](https://github.com/molbal/ComfyUI-GGUF) (Apache-2.0).
 - Пересборка токенизатора Gemma 4 из метаданных GGUF сделана по [Nif00/ComfyUI-GGUF](https://github.com/Nif00/ComfyUI-GGUF) (Apache-2.0).
 - Шаблон пре-токенизатора GPT-OSS и имена тензоров визуальной части Gemma 4 взяты из [llama.cpp](https://github.com/ggml-org/llama.cpp) и его gguf-py (MIT).
-- Поворот Адамара для ConvRot совпадает с [comfy_kitchen](https://github.com/Comfy-Org/comfy-kitchen) (Comfy-Org, Apache-2.0).
+- Поворот Адамара для ConvRot совпадает с [comfy_kitchen](https://github.com/Comfy-Org/comfy-kitchen) (Comfy-Org, Apache-2.0); `compute` int8 умножает его функцией `int8_linear`.
 - Ядра деквантования портированы с эталонного кода gguf-py / ggml из [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).

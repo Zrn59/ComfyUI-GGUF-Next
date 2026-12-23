@@ -308,5 +308,5 @@ Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md
 - Reading the ConvRot GGUF formats (Q8_CR, Q4_CR, Q4_CR_L, Q1_CR_XL), the Gemma 4 llama.cpp key map, the raw-byte tokenizer keys and the Qwen3-VL text-only placeholders follow [molbal/ComfyUI-GGUF](https://github.com/molbal/ComfyUI-GGUF) (Apache-2.0).
 - Rebuilding the Gemma 4 tokenizer from GGUF metadata follows [Nif00/ComfyUI-GGUF](https://github.com/Nif00/ComfyUI-GGUF) (Apache-2.0).
 - The GPT-OSS pre-tokenizer pattern and the Gemma 4 vision tower's tensor names follow [llama.cpp](https://github.com/ggml-org/llama.cpp) and its gguf-py (MIT).
-- The ConvRot Hadamard rotation matches [comfy_kitchen](https://github.com/Comfy-Org/comfy-kitchen) (Comfy-Org, Apache-2.0).
+- The ConvRot Hadamard rotation matches [comfy_kitchen](https://github.com/Comfy-Org/comfy-kitchen) (Comfy-Org, Apache-2.0); `compute` int8 multiplies with its `int8_linear`.
 - The dequant kernels are ports of the gguf-py / ggml reference code from [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT).

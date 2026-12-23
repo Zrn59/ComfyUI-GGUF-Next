@@ -67,7 +67,7 @@ def rel(a, b):
     return float((a.float() - b.float()).norm() / b.float().norm())
 
 
-@pytest.mark.parametrize("kind", ["dense", "Q8_0", "Q4_0", "Q4_K", "Q5_K", "Q6_K"])
+@pytest.mark.parametrize("kind", ["dense", "Q8_0", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q2_K", "Q3_K", "Q4_K", "Q5_K", "Q6_K"])
 def test_kernel_matches_plain_torch(int8, ops, dq, gpu, kind):
     """Dequantize, rotate, scale, round: one kernel against the same steps in torch, on a ragged number of groups."""
     assert kind == "dense" or kind in int8.FUSED
@@ -96,7 +96,7 @@ def test_row_of_zeros(int8, dq, gpu):
     assert torch.isfinite(scale).all() and not codes[0].any() and codes[1].any()
 
 
-@pytest.mark.parametrize("name", ["Q8_0", "Q4_K", "Q6_K", "Q3_K", "IQ4_NL"])  # the last two: no decoder in the kernel
+@pytest.mark.parametrize("name", ["Q8_0", "Q4_1", "Q4_K", "Q6_K", "Q2_K", "IQ4_NL"])  # the last one: no decoder in the kernel
 @pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float16])
 def test_layer_is_close_and_scales_are_cached(ops, options, gpu, name, dtype):
     w = blocks_weight(ops, name)
@@ -186,6 +186,65 @@ def test_unsupported_device_warns_once(ops, options, int8, _comfy, caplog):
         out = lin(x), lin(x)
     assert torch.equal(out[0], layer(ops, options, w, "cpu")(x)) and torch.equal(*out)
     assert len([r for r in caplog.records if "INT8 compute needs an NVIDIA GPU" in r.getMessage()]) == 1
+
+
+@pytest.mark.parametrize("name, group", [("INT8_CR", 256), ("INT8_CR", 0), ("INT4_CR", 256)])
+def test_convrot_codes_are_used_as_they_are(ops, dq, options, gpu, name, group):
+    """molbal's Q8_CR and Q4_CR weights are rotated INT8 / INT4 codes already: no new rounding of the weight."""
+    g = torch.Generator().manual_seed(2)
+    top = 128 if name == "INT8_CR" else 8
+    q = torch.randint(1 - top, top, (ROWS, COLS), dtype=torch.int8, generator=g)
+    raw = q if name == "INT8_CR" else (q[:, ::2].view(torch.uint8) & 15) | ((q[:, 1::2].view(torch.uint8) & 15) << 4)
+    qtype = dq.INT8_CONVROT if name == "INT8_CR" else dq.INT4_CONVROT
+    w = ops.GGMLTensor(raw, tensor_type=qtype, tensor_shape=torch.Size((ROWS, COLS)))
+    w.comfy_scale, w.convrot_groupsize, w.comfy_quant_group = torch.rand(ROWS, generator=g) * 0.01 + 0.001, group, 0
+    lin = layer(ops, options, w, gpu, int8=True)
+    codes, scale, used = lin.int8_codes(lin.weight, name, (ROWS, COLS))
+    assert torch.equal(codes.cpu(), q) and used == group and torch.equal(scale.cpu(), w.comfy_scale)
+    x = tokens(gpu)
+    # without the rotation the outlier channel takes most of the activations' INT8 range, as in ComfyUI
+    assert rel(lin(x), layer(ops, options, w, gpu)(x)) < (0.03 if group else 0.06)
+
+
+def test_a_launch_failure_falls_back(ops, options, int8, gpu, monkeypatch, caplog):
+    """The kernels failing in the middle of a generation: the layer goes on as without the option; running out of
+    memory is ComfyUI's to handle."""
+    import comfy.model_management
+    oom = comfy.model_management.OOM_EXCEPTION
+    oom = oom[0] if isinstance(oom, tuple) else oom
+    gate = int8.Gate("INT8 compute", lambda device, kind: None)
+    monkeypatch.setattr(ops, "INT8_GATE", gate)
+    w = blocks_weight(ops, "Q4_K")
+    x = tokens(gpu)
+    ref = layer(ops, options, w, gpu)(x)
+    lin = layer(ops, options, w, gpu, int8=True)
+
+    def fails(error):
+        def linear(*args):
+            raise error
+        return linear
+    monkeypatch.setattr(int8, "linear", fails(oom("full")))
+    with pytest.raises(oom):
+        lin(x)
+    monkeypatch.setattr(int8, "linear", fails(RuntimeError("launch")))
+    with caplog.at_level("WARNING"):
+        assert torch.equal(lin(x), ref) and torch.equal(lin(x), ref)
+    assert list(gate.state().values()) == [False] and len([r for r in caplog.records if "launch" in r.getMessage()]) == 1
+
+
+def test_warns_with_torch_compile(ops, options, _comfy, caplog):
+    """TorchCompileModel traces the default path, so int8 does nothing there: say it once."""
+    nodes = importlib.import_module("gguf_pack.nodes")
+    net = torch.nn.Module()
+    slot = options.attach(net, ops.GGMLLayer, options.Options(int8=True))
+
+    class Patcher:
+        gguf_options = options.Options(int8=True, precise=True)
+        wrappers = {"apply_model": {"torch.compile": [None]}}
+    with caplog.at_level("WARNING"):
+        for _ in range(2):
+            nodes.GGUFModelPatcher._warn_divergence(Patcher(), slot)
+    assert len([r for r in caplog.records if "no effect together with TorchCompileModel" in r.getMessage()]) == 1
 
 
 def test_a_failed_check_turns_the_type_off(ops, options, int8, gpu, monkeypatch):

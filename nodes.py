@@ -249,6 +249,9 @@ class GGUFModelPatcher(comfy.model_patcher.ModelPatcher):
         """Once per model and setting, when this model computes with its own options where 0.1.3 would have used the
         process-wide ones the last loader set (E1, E2), and when its compile_dequant rounds otherwise than 0.1.3's (E5)."""
         o = self.gguf_options
+        if o.int8 and not o.legacy and any("torch.compile" in by_key for by_key in getattr(self, "wrappers", {}).values()):
+            gguf_options.warn_once(slot, ("int8", "compile"), "compute int8 has no effect together with TorchCompileModel; "
+                                   "the model computes as without it")
         if o.legacy or o.precise: # GGUF Backend Options' precise_dequant replaces these settings, by the user's choice
             return
         L = GGMLOps.Linear

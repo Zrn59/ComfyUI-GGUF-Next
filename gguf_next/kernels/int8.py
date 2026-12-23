@@ -28,10 +28,11 @@ except ImportError:
     comfy_kitchen = None
 
 GROUP = 256
-FUSED = ("Q8_0", "Q4_0", "Q4_K", "Q5_K", "Q6_K")  # decoded inside the kernel
+FUSED = ("Q8_0", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q2_K", "Q3_K", "Q4_K", "Q5_K", "Q6_K")  # decoded inside the kernel
+CONVROT = ("INT8_CR", "INT4_CR")  # molbal's ConvRot types: the file holds rotated codes with one scale per row
 MIN_CAPABILITY = (7, 5)  # INT8 tensor cores: RTX 20xx and newer
 MIN_TOKENS = 64  # a layer called with fewer rows of activations (modulation) gains nothing
-LAUNCH = {"Q8_0": (1, 2)}  # groups per program and warps where (8, 2) isn't the fastest
+GROUPS, WARPS = 8, 2  # groups per program and warps per program: the fastest for every type on an RTX 3050
 SCALE_CHUNK = 4 * 1024 * 1024  # values rotated per step while the row scales are computed
 MAX_ERROR = 0.05  # int8_linear against the float product on the probe's random data
 _kernel = None
@@ -44,7 +45,7 @@ def _build():
         import triton.language as tl
 
         @triton.jit
-        def rotate_quantize_kernel(u8, i8, f16, inv_ptr, out_ptr, groups_per_row, n_groups, G: tl.constexpr,
+        def rotate_quantize_kernel(u8, i8, i16, f16, inv_ptr, out_ptr, groups_per_row, n_groups, G: tl.constexpr,
                                    TYPE: tl.constexpr):
             # every byte of a block is loaded once and split into its values inside the kernel
             g = tl.program_id(0).to(tl.int64) * G + tl.arange(0, G)
@@ -57,13 +58,59 @@ def _build():
             elif TYPE == "Q8_0":  # d, 32 int8
                 b = g3 * 8 + tl.arange(0, 8)[None, :, None]
                 d = tl.load(f16 + b * 17, mask=m3, other=0.0).to(tl.float32)
-                x = d * tl.load(i8 + b * 34 + 2 + tl.arange(0, 32)[None, None, :], mask=m3, other=0)
-            elif TYPE == "Q4_0":  # d, 16 bytes: values 0-15 in the low nibbles, 16-31 in the high ones
+                q = tl.load(i16 + b * 17 + 1 + tl.arange(0, 16)[None, None, :], mask=m3, other=0).to(tl.int32)
+                q = (q[:, :, :, None] << (24 - tl.arange(0, 2) * 8)[None, None, None, :]) >> 24  # sign-extended bytes
+                x = d * tl.reshape(q, (G, 8, 32))
+            elif TYPE == "Q4_0" or TYPE == "Q4_1" or TYPE == "Q5_0" or TYPE == "Q5_1":
+                # d, the min m of Q4_1 / Q5_1, 4 bytes of high bits of Q5_0 / Q5_1, then 16 bytes: values 0-15 in
+                # the low nibbles, 16-31 in the high ones
+                if TYPE == "Q4_0":
+                    words = 9
+                    first = 2
+                elif TYPE == "Q4_1":
+                    words = 10
+                    first = 4
+                elif TYPE == "Q5_0":
+                    words = 11
+                    first = 6
+                else:
+                    words = 12
+                    first = 8
                 b = g3 * 8 + tl.arange(0, 8)[None, :, None]
-                d = tl.load(f16 + b * 9, mask=m3, other=0.0).to(tl.float32)
-                q = tl.load(u8 + b * 18 + 2 + tl.arange(0, 16)[None, None, :], mask=m3, other=0).to(tl.int32)
+                d = tl.load(f16 + b * words, mask=m3, other=0.0).to(tl.float32)
+                q = tl.load(u8 + b * (words * 2) + first + tl.arange(0, 16)[None, None, :], mask=m3, other=0).to(tl.int32)
                 q = (q[:, :, None, :] >> (tl.arange(0, 2) * 4)[None, None, :, None]) & 15
-                x = d * (tl.reshape(q, (G, 8, 32)) - 8)
+                q = tl.reshape(q, (G, 8, 32))
+                if TYPE == "Q5_0" or TYPE == "Q5_1":
+                    qh = tl.load(u8 + b * (words * 2) + (first - 4) + tl.arange(0, 4)[None, None, :], mask=m3, other=0).to(tl.int32)
+                    qh = (qh[:, :, :, None] >> tl.arange(0, 8)[None, None, None, :]) & 1
+                    q = q | (tl.reshape(qh, (G, 8, 32)) << 4)
+                if TYPE == "Q4_0":
+                    x = d * (q - 8)
+                elif TYPE == "Q5_0":
+                    x = d * (q - 16)
+                else:
+                    x = d * q + tl.load(f16 + b * words + 1, mask=m3, other=0.0).to(tl.float32)
+            elif TYPE == "Q2_K":  # scales[16]: scale | min << 4, qs[64], d, dmin
+                b = g2 * 84
+                sm = tl.load(u8 + b + tl.arange(0, 16)[None, :], mask=m2, other=0).to(tl.int32)
+                q = tl.load(u8 + b + 16 + tl.arange(0, 64)[None, :], mask=m2, other=0).to(tl.int32)
+                q = (tl.reshape(q, (G, 2, 1, 32)) >> (tl.arange(0, 4) * 2)[None, None, :, None]) & 3
+                d = tl.load(f16 + g * 42 + 40, mask=m, other=0.0).to(tl.float32)[:, None]
+                dmin = tl.load(f16 + g * 42 + 41, mask=m, other=0.0).to(tl.float32)[:, None]
+                x = (d * (sm & 15))[:, :, None] * tl.reshape(q, (G, 16, 16)) - (dmin * (sm >> 4))[:, :, None]
+            elif TYPE == "Q3_K":  # hmask[32], qs[64], scales[12]: 4 low bits, then 2 high bits of 16 scales, d
+                b = g2 * 110
+                ql = tl.load(u8 + b + 32 + tl.arange(0, 64)[None, :], mask=m2, other=0).to(tl.int32)
+                ql = (tl.reshape(ql, (G, 2, 1, 32)) >> (tl.arange(0, 4) * 2)[None, None, :, None]) & 3
+                qh = tl.load(u8 + b + tl.arange(0, 32)[None, :], mask=m2, other=0).to(tl.int32)
+                qh = ((qh[:, None, :] >> tl.arange(0, 8)[None, :, None]) & 1) ^ 1
+                q = tl.reshape(ql, (G, 16, 16)) - (tl.reshape(qh, (G, 16, 16)) << 2)
+                k = tl.arange(0, 16)[None, :]
+                lo = (tl.load(u8 + b + 96 + (k & 7), mask=m2, other=0).to(tl.int32) >> ((k >> 3) * 4)) & 15
+                hi = (tl.load(u8 + b + 104 + (k & 3), mask=m2, other=0).to(tl.int32) >> ((k >> 2) * 2)) & 3
+                d = tl.load(f16 + g * 55 + 54, mask=m, other=0.0).to(tl.float32)[:, None]
+                x = (d * ((lo | (hi << 4)) - 32))[:, :, None] * q
             elif TYPE == "Q6_K":  # ql[128], qh[64], scales[16] (int8), d
                 b = g2 * 210
                 ql = tl.load(u8 + b + tl.arange(0, 128)[None, :], mask=m2, other=0).to(tl.int32)
@@ -107,23 +154,39 @@ def _build():
             c = tl.minimum(tl.maximum(tl.floor(x * inv + 0.5), -127.0), 127.0).to(tl.int8)
             tl.store(out_ptr + g2 * 256 + (255 - i), c, mask=m2)
 
-        _kernel = (rotate_quantize_kernel, triton.cdiv)
+        @triton.jit
+        def unpack4_kernel(u8, out_ptr, n, BLOCK: tl.constexpr):
+            offs = tl.program_id(0).to(tl.int64) * BLOCK + tl.arange(0, BLOCK)
+            m = offs < n
+            v = tl.load(u8 + offs, mask=m, other=0).to(tl.int32)
+            tl.store(out_ptr + offs * 2, ((v << 28) >> 28).to(tl.int8), mask=m)  # even columns: the low nibble
+            tl.store(out_ptr + offs * 2 + 1, ((v << 24) >> 28).to(tl.int8), mask=m)
+
+        _kernel = (rotate_quantize_kernel, triton.cdiv, unpack4_kernel)
     return _kernel
 
 
 def rotate_quantize(source, kind, shape, inv_scale):
     """INT8 [rows, cols] codes of the rotated weight. source: contiguous uint8 GGUF blocks of a type in FUSED, or the
     weight itself in fp16 with kind "dense"; inv_scale: fp32 [rows], one over the row scales."""
-    kernel, cdiv = _build()
+    kernel, cdiv, _ = _build()
     out = torch.empty(shape, dtype=torch.int8, device=source.device)
     groups = out.numel() // GROUP
-    G, warps = LAUNCH.get(kind, (8, 2))
     dense = kind == "dense"
     source = source.reshape(-1)
     u8 = source.view(torch.uint8) if dense else source
     f16 = source if dense else source.view(torch.float16)
-    kernel[(cdiv(groups, G),)](u8, u8.view(torch.int8), f16, inv_scale, out, shape[1] // GROUP, groups, G=G, TYPE=kind,
-                               num_warps=warps)
+    kernel[(cdiv(groups, GROUPS),)](u8, u8.view(torch.int8), u8.view(torch.int16), f16, inv_scale, out, shape[1] // GROUP, groups, G=GROUPS,
+                                    TYPE=kind, num_warps=WARPS)
+    return out
+
+
+def unpack4(source, shape):
+    """INT8 [rows, cols] codes from the INT4_CR nibbles [rows, cols / 2]."""
+    _, cdiv, kernel = _build()
+    source = source.reshape(-1).view(torch.uint8)
+    out = torch.empty(shape, dtype=torch.int8, device=source.device)
+    kernel[(cdiv(source.numel(), 1024),)](source, out, source.numel(), BLOCK=1024)
     return out
 
 
@@ -139,9 +202,9 @@ def row_scales(weight, h):
     return torch.where(s > 0, s, torch.ones_like(s))
 
 
-def linear(x, codes, scale, bias):
-    return comfy_kitchen.int8_linear(x, codes, scale[:, None], bias, out_dtype=x.dtype, convrot=True,
-                                     convrot_groupsize=GROUP)
+def linear(x, codes, scale, bias, group=GROUP):
+    return comfy_kitchen.int8_linear(x, codes, scale[:, None], bias, out_dtype=x.dtype, convrot=bool(group),
+                                     convrot_groupsize=group or GROUP)
 
 
 def _probe_with(dequantize, blocks_of, h_of):
@@ -155,6 +218,16 @@ def _probe_with(dequantize, blocks_of, h_of):
         gen = torch.Generator().manual_seed(7)
         if kind == "dense":
             source = weight = (torch.randn(shape, generator=gen) * 0.02).to(device, torch.float16)
+        elif kind in CONVROT:
+            top = 128 if kind == "INT8_CR" else 8
+            want = torch.randint(1 - top, top, shape, generator=gen).to(device, torch.int8)
+            scale = (torch.rand(shape[0], generator=gen) * 0.02 + 0.001).to(device)
+            weight = rotated(want * scale[:, None], h_of(device))
+            nibbles = want.view(torch.uint8) & 15
+            codes = want if kind == "INT8_CR" else unpack4(nibbles[:, ::2] | (nibbles[:, 1::2] << 4), shape)
+            if not torch.equal(codes, want):
+                return "codes differ from the reference"
+            return product(device, weight, codes, scale, gen)
         else:
             source = blocks_of(kind, shape[0] * shape[1]).to(device)
             weight = dequantize(kind, source, shape)
@@ -167,7 +240,10 @@ def _probe_with(dequantize, blocks_of, h_of):
         # rounding boundary may move by one
         if off.max() > 1 or (off > 0).float().mean() > 0.05:
             return f"codes differ from the reference by up to {int(off.max())}, {float((off > 0).float().mean()):.1%} of them"
-        x = torch.randn((128, shape[1]), generator=gen).to(device, torch.bfloat16)
+        return product(device, weight, codes, scale, gen)
+
+    def product(device, weight, codes, scale, gen):
+        x = torch.randn((128, weight.shape[1]), generator=gen).to(device, torch.bfloat16)
         ref = torch.nn.functional.linear(x.float(), weight.float())
         err = float((linear(x, codes, scale, None).float() - ref).norm() / ref.norm())
         return None if err < MAX_ERROR else f"int8_linear is {err:.1%} off the float product"
